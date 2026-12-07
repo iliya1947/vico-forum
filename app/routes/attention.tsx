@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import {complaintAppealContext} from "../complaints/appeal-context";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
 import {strictPageQuery} from "../complaints/page-query";
@@ -210,7 +211,7 @@ export async function action({ request, context }: {
   const denied = forumMutationGuard(request, context);
   if (denied) return denied;
   let formData: FormData;
-  try { formData = await request.formData(); } catch { return mutationFailure("invalid", 400); }
+  try { formData = await readBoundedFormData(request); } catch { return mutationFailure("invalid", 400); }
   const intent = requiredFormText(formData, "intent");
   const topicId = requiredFormText(formData, "topicId");
   const caseId = requiredFormText(formData, "caseId");
@@ -219,6 +220,7 @@ export async function action({ request, context }: {
   if (intent === "acceptHelpSignal" || intent === "rejectHelpSignal") {
     // Do not read an arbitrary private signal ID for actors without any
     // current Help-review entitlement (including sanctioned admins).
+    const permitted = new Set<ReturnType<typeof signalPermission>>();
     try {
       const resolver = authorizationForRequest(context).forUser(authSessionForRequest(context)!.user.id);
       const allowed = await Promise.all([
@@ -226,7 +228,10 @@ export async function action({ request, context }: {
         resolver.has("forum.helpDuplicate.manage"),
         resolver.has("forum.solution.manageAny"),
       ]);
-      if (!allowed.some(Boolean)) return mutationFailure("forbidden", 403);
+      if (allowed[0]) permitted.add("forum.helpNeedsDetails.manage");
+      if (allowed[1]) permitted.add("forum.helpDuplicate.manage");
+      if (allowed[2]) permitted.add("forum.solution.manageAny");
+      if (!permitted.size) return mutationFailure("forbidden", 403);
     } catch (error) {
       if (error instanceof AuthorizationUnavailableError) return mutationFailure("unavailable", 503);
       throw error;
@@ -238,7 +243,7 @@ export async function action({ request, context }: {
       if (error instanceof ForumStorageUnavailableError) return mutationFailure("unavailable", 503);
       throw error;
     }
-    if (!signal || signal.topicId !== topicId) return mutationFailure("notFound", 404);
+    if (!signal || signal.topicId !== topicId || !permitted.has(signalPermission(signal.kind))) return mutationFailure("notFound", 404);
     const forbidden = await requireForumPermission(context, signalPermission(signal.kind));
     if (forbidden) return forbidden;
     return runForumMutation(request, context, async (writer, actorId) => {

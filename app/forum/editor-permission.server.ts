@@ -33,7 +33,7 @@ export async function authorizeEditorWrite(
     const reader = forumReaderForRequest(context);
     if (draftContext.kind === "section" && (draftContext.id === HELP_SOLUTIONS_SERVICE_SECTION_ID
       || !await reader.readSection(draftContext.id))) return {outcome: "notFound", status: 404};
-    if (draftContext.kind === "topic" && !await reader.readTopicPage(draftContext.id)) return {outcome: "notFound", status: 404};
+    if (draftContext.kind === "topic" && !await reader.readTopicPage(draftContext.id, { postId: null })) return {outcome: "notFound", status: 404};
     return { outcome: "allowed" };
   } catch (error) {
     if (error instanceof AuthorizationUnavailableError || error instanceof ForumStorageUnavailableError) {

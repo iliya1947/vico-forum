@@ -1,3 +1,4 @@
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -17,17 +18,20 @@ export function headers({ parentHeaders }: HeadersArgs): Headers {
   return result;
 }
 
-export const loader = forumReadLoader(async function loader({ params, context }: {
+export const loader = forumReadLoader(async function loader({ params, context, request }: {
   params: { locale?: string; tagKey?: string };
   context: RouterContextProvider;
+  request?: Request;
 }) {
-  const page = await forumReaderForRequest(context).readTag(params.tagKey ?? "");
+  const routePage=discoveryPage(request);
+  const page = await forumReaderForRequest(context).readTag(params.tagKey ?? "", discoveryWindow(routePage));
   if (!page) throw new Response("Not Found", { status: 404 });
   return data({
+    routePage,more:page.topics.length>DISCOVERY_PAGE_SIZE,
     locale: params.locale ?? "en",
     page: {
       tag: page.tag,
-      topics: page.topics.map(({
+      topics: page.topics.slice(0,DISCOVERY_PAGE_SIZE).map(({
         id, title, authorName, authorIdentityKind, postCount, createdAt, section, category, tags,
       }) => ({
         id, title,
@@ -41,7 +45,7 @@ export const loader = forumReadLoader(async function loader({ params, context }:
 
 export default function TagRoute() {
   const data = useLoaderData<typeof loader>();
-  return <TagView {...data} />;
+  return <TagView {...data} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

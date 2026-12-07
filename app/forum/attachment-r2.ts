@@ -120,6 +120,8 @@ function privateObjectSource(
   return {
     size,
     async read(offset, length) {
+      if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(length) ||
+          offset < 0 || length < 0 || offset > size - length) throw new AttachmentStorageError();
       if (length === 0) return new Uint8Array();
       let object;
       try {
@@ -128,16 +130,27 @@ function privateObjectSource(
         throw new AttachmentStorageError({ cause: error });
       }
       if (!object?.body || object.size !== size) {
+        if (object?.body) void object.body.cancel().catch(() => {});
         throw new AttachmentStorageError();
       }
+      const reader = object.body.getReader();
       try {
-        const bytes = new Uint8Array(await new Response(object.body).arrayBuffer());
-        if (bytes.byteLength !== length) throw new AttachmentStorageError();
+        const bytes = new Uint8Array(length);
+        let consumed = 0;
+        for (;;) {
+          const next = await reader.read();
+          if (next.done) break;
+          if (next.value.byteLength > length - consumed) throw new AttachmentStorageError();
+          bytes.set(next.value, consumed);
+          consumed += next.value.byteLength;
+        }
+        if (consumed !== length) throw new AttachmentStorageError();
         return bytes;
       } catch (error) {
+        void reader.cancel().catch(() => {});
         if (error instanceof AttachmentStorageError) throw error;
         throw new AttachmentStorageError({ cause: error });
-      }
+      } finally { reader.releaseLock(); }
     },
   };
 }
@@ -161,7 +174,6 @@ async function validateStoredStructure(
       inspection.detected,
     );
   }
-  if (inspection.detected === "text") return true;
   throw new Error("accepted attachment has no structural validator");
 }
 

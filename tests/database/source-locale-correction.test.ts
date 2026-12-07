@@ -275,7 +275,7 @@ describe("manual source-locale correction", () => {
     const postResponse = await correctPost("author-a", "post-a", "post-a-r1", "ka");
     expect(status(postResponse)).toBe(302);
     if (!(postResponse instanceof Response)) throw new Error("expected redirect");
-    expect(postResponse.headers.get("Location")).toBe("/he/topics/topic-1#post-post-a");
+    expect(postResponse.headers.get("Location")).toBe("/he/topics/topic-1?post=post-a#post-post-a");
     const post = await repository.readPost("post-a");
     expect(post?.body.originalContent).toBe("Original body");
     expect(post?.body.sourceLocale).toBe("ka");

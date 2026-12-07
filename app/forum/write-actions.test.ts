@@ -936,7 +936,7 @@ describe("forum write route actions", () => {
       parentPostId: "post-1",
     });
     if (!(response instanceof Response)) throw new Error("expected redirect response");
-    expect(response.headers.get("Location")).toBe("/en/topics/topic-1#post-server-post");
+    expect(response.headers.get("Location")).toBe("/en/topics/topic-1?post=server-post#post-server-post");
   });
 
   it("rejects authenticated users without topic/reply permissions before writing", async () => {
@@ -1521,7 +1521,7 @@ describe("forum write route actions", () => {
       context: context(solvedWriter, true, ["forum.solution.manageOwn"]),
     });
     if (!(solvedResponse instanceof Response)) throw new Error("expected solved-topic redirect");
-    expect(solvedResponse.headers.get("Location")).toBe("/en/topics/topic-1#post-post-3");
+    expect(solvedResponse.headers.get("Location")).toBe("/en/topics/topic-1?post=post-3#post-post-3");
 
     const managerWriter = writer();
     managerWriter.selectBestAnswer.mockResolvedValueOnce({ topicAuthorId: "topic-author", isSolved: false });
@@ -1531,7 +1531,7 @@ describe("forum write route actions", () => {
       context: context(managerWriter, true, ["forum.solution.manageAny"]),
     });
     if (!(managerResponse instanceof Response)) throw new Error("expected manager redirect");
-    expect(managerResponse.headers.get("Location")).toBe("/en/topics/topic-1#post-post-4");
+    expect(managerResponse.headers.get("Location")).toBe("/en/topics/topic-1?post=post-4#post-post-4");
   });
 
   it("denies solution mutations when no solution permission is effective", async () => {
@@ -1609,7 +1609,7 @@ describe("forum write route actions", () => {
       scope: "any",
     });
     if (!(anyResponse instanceof Response)) throw new Error("expected correction redirect");
-    expect(anyResponse.headers.get("Location")).toBe("/he/topics/topic-1#post-post-2");
+    expect(anyResponse.headers.get("Location")).toBe("/he/topics/topic-1?post=post-2#post-post-2");
   });
 
   it("rejects unauthorized/guest/cross-origin source-locale corrections before writing", async () => {
@@ -2238,7 +2238,7 @@ describe("explicit own admission requires Own independently of Any",()=>{
   it("does not redirect an Any-only author into own confirmation",async()=>{
     const writer={selectBestAnswer:vi.fn(async()=>({topicAuthorId:session.user.id,isSolved:false}))} as unknown as ForumWriter;
     const response=await topicAction({request:request('/en/topics/t',{intent:'selectBestAnswer',operationScope:'any',postId:'p'}),params:{locale:'en',topicId:'t'},context:context(writer,true,['forum.solution.manageAny'])});
-    expect((response as Response).headers.get('Location')).toBe('/en/topics/t#post-p');
+    expect((response as Response).headers.get('Location')).toBe('/en/topics/t?post=p#post-p');
     expect(writer.selectBestAnswer).toHaveBeenCalledWith(expect.objectContaining({scope:'any'}));
   });
 });

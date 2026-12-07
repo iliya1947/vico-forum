@@ -1,3 +1,5 @@
+import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useActionData, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -28,26 +30,29 @@ export function headers({ parentHeaders, loaderHeaders, actionHeaders, errorHead
 }
 
 
-export const loader = forumReadLoader(async function loader({ params, context }: {
+export const loader = forumReadLoader(async function loader({ params, context, request }: {
   params: { locale?: string; sectionId?: string };
   context: RouterContextProvider;
+  request?: Request;
 }) {
-  const loadedSection = await forumReaderForRequest(context).readSection(params.sectionId ?? "");
+  const routePage=discoveryPage(request);
+  const loadedSection = await forumReaderForRequest(context).readSection(params.sectionId ?? "",discoveryWindow(routePage));
   if (!loadedSection) throw new Response("Not Found", { status: 404 });
-  const section = loadedSection.topics.some((topic) => topic.authorIdentityKind === "deleted")
+  const window={...loadedSection,topics:loadedSection.topics.slice(0,DISCOVERY_PAGE_SIZE)};
+  const section = window.topics.some((topic) => topic.authorIdentityKind === "deleted")
     ? {
-        ...loadedSection,
-        topics: loadedSection.topics.map((topic) => topic.authorIdentityKind === "deleted"
+        ...window,
+        topics: window.topics.map((topic) => topic.authorIdentityKind === "deleted"
           ? { ...topic, authorName: DELETED_USER_NAME } : topic),
       }
-    : loadedSection;
+    : window;
   const session = authSessionForRequest(context);
   let canCreateTopic = false;
   let canUploadAttachments = false;
   let topicReadStates: Record<string, ForumTopicReadKind> | null = null;
   if (session) {
     try {
-      const unreadTopics = await forumReaderForRequest(context).readUnreadForUser(session.user.id);
+      const unreadTopics = await forumReaderForRequest(context).readUnreadForUser(session.user.id, undefined, section.topics.map(topic=>topic.id));
       const unreadByTopic = new Map(unreadTopics.map((topic) => [topic.id, topic.state] as const));
       topicReadStates = Object.fromEntries(
         section.topics.map((topic) => [topic.id, unreadByTopic.get(topic.id) ?? "read"]),
@@ -67,14 +72,17 @@ export const loader = forumReadLoader(async function loader({ params, context }:
       // Public section reads remain available when optional presentation authorization is unavailable.
     }
   }
-  return data({ locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates },
+  return data({accountId:session?.user.id,routePage,more:loadedSection.topics.length>DISCOVERY_PAGE_SIZE, locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates },
     { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
 });
 
 export default function SectionRoute() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<ForumMutationError>();
-  return <SectionView {...data} actionData={actionData} />;
+  const canShowPrivate=useOwnerSnapshot(data,data.accountId);
+  return <SectionView {...data} canCreateTopic={canShowPrivate && data.canCreateTopic}
+    canUploadAttachments={canShowPrivate && data.canUploadAttachments}
+    topicReadStates={canShowPrivate ? data.topicReadStates : null} actionData={canShowPrivate ? actionData : undefined} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

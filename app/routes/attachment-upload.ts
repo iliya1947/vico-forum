@@ -17,6 +17,7 @@ import { requireSameOrigin } from "../forum/mutations.server";
 import {
   InvalidForumAttachmentError,
   ForumAttachmentDraftConflictError,
+  ForumAttachmentRateLimitError,
   isForumAttachmentUuid,
   type ForumAttachmentMetadata,
 } from "../../db/forum-attachments";
@@ -132,6 +133,11 @@ function attachmentStoreFailure(error: unknown): Response | null {
   if (error instanceof ForumAttachmentDraftConflictError) {
     return json({ error: error.reason }, error.reason === "gone" ? 410 : 409);
   }
+  if (error instanceof ForumAttachmentRateLimitError) {
+    const response = json({ error: "rateLimited" }, 429);
+    response.headers.set("Retry-After", String(error.retryAfterSeconds));
+    return response;
+  }
   if (error instanceof InvalidForumAttachmentError) return json({ error: "invalid" }, 400);
   if (error instanceof UserMeasureRestrictedError) return json({ error: "forbidden" }, 403);
   if (error instanceof AccountStateUnavailableError || error instanceof ForumAttachmentStorageUnavailableError) {
@@ -188,10 +194,16 @@ export async function action({ request, context }: { request: Request; context: 
   // after R2 because a measure can become active during the upload.
   try {
     const committed = await store.admitUpload(scope.userId, scope.contextKey, scope.draftId, attachmentId);
-    if (committed) return json({ outcome: "stored", attachment: safeAttachment(committed) }, 201);
+    if (committed) {
+      void request.body.cancel().catch(() => {});
+      return json({ outcome: "stored", attachment: safeAttachment(committed) }, 201);
+    }
   } catch (error) {
     const failure = attachmentStoreFailure(error);
-    if (failure) return failure;
+    if (failure) {
+      if (failure.status === 429) void request.body.cancel().catch(() => {});
+      return failure;
+    }
     throw error;
   }
 
