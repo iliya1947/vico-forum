@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "schema": "public",
   "targetMigration": "0083_homepage_visible_counts",
   "tables": {
@@ -393,7 +393,8 @@
             {
               "name": null,
               "nulls": "last",
-              "order": "asc"
+              "order": "asc",
+              "expressionSha256": "05fd6a0e6c0f3379010b8bbc256c78731b62ae5550ff6788cda5d521f1b5d571"
             },
             {
               "name": "target_id",
