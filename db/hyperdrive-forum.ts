@@ -51,7 +51,7 @@ export interface ForumWriter {
   withdrawHelpSignal(input: { signalId: string; topicId: string; actorId: string }): Promise<void>;
   resolveHelpSignal(input: { signalId: string; actorId: string; resolution: HelpSignalResolution }): Promise<HelpSignalStatus>;
   correctTopicTitleSourceLocale(input: { topicId: string; expectedRevisionId: string; sourceLocale: string; actorId: string; scope: SourceLocaleCorrectionScope }): Promise<void>;
-  correctPostBodySourceLocale(input: { topicId: string; postId: string; expectedRevisionId: string; sourceLocale: string; actorId: string; scope: SourceLocaleCorrectionScope }): Promise<void>;
+  correctPostBodySourceLocale(input: { topicId: string; postId: string; expectedRevisionId: string; sourceLocale: string; actorId: string; scope: SourceLocaleCorrectionScope }): Promise<string | undefined>;
   advanceTopicReadState(input: { userId: string; topicId: string; postId: string }): Promise<void>;
   markReplyNotificationRead(input: { userId: string; notificationId: string }): Promise<import("./forum-repository").ForumReplyNotificationTarget>;
   markNotificationRead(input:{userId:string;notificationId:string}):Promise<import("./forum-repository").ForumNotificationTarget>;
@@ -301,7 +301,7 @@ export function createHyperdriveForumWriter(
       (forum) => forum.resolveHelpSignal(signalId, actorId, resolution),
     ),
     correctTopicTitleSourceLocale: (input) => writeCorrection(async (forum) => { await forum.correctTopicTitleSourceLocale(input); }),
-    correctPostBodySourceLocale: (input) => writeCorrection(async (forum) => { await forum.correctPostBodySourceLocale(input); }),
+    correctPostBodySourceLocale: (input) => writeCorrection(async (forum) => (await forum.correctPostBodySourceLocale(input))?.id),
     advanceTopicReadState: ({ userId, topicId, postId }) => writeCorrection(async (forum) => {
       await forum.advanceTopicReadState(userId, topicId, postId);
     }),

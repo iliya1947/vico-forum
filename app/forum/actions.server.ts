@@ -696,7 +696,7 @@ export async function topicAction({ request, params, context }: {
     const authorization = await sourceLocaleCorrectionScope(context, formData);
     if ("error" in authorization) return authorization.error;
     return runSourceLocaleCorrection(request, context, async (writer, actorId) => {
-      await writer.correctPostBodySourceLocale({
+      const revisionId = await writer.correctPostBodySourceLocale({
         topicId,
         postId,
         expectedRevisionId,
@@ -704,6 +704,12 @@ export async function topicAction({ request, params, context }: {
         actorId,
         scope: authorization.scope,
       });
+      if (inline) {
+        return data({
+          operation: "correctPostSourceLocale" as const, ok: true as const,
+          actorId, topicId, postId, revisionId: revisionId ?? expectedRevisionId, changed: revisionId !== undefined,
+        }, { headers: { "Cache-Control": "private, no-store" } });
+      }
       return completed(forumPostPath(locale, topicId, postId));
     });
   }

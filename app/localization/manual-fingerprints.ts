@@ -1929,6 +1929,7 @@ export const reviewedCommonFingerprints = {
   sourceLocaleCurrent: "28d482df463175306ddc424b722634343279eecbfedd21564731c807d814940c",
   sourceLocaleCorrectionInput: "ea6b5c75f06819921d9a5446f624fad047348e8b04bf70d812d9acbab38f35b9",
   sourceLocaleCorrectionSubmit: "ab1d3c56cab1c7584ba336c0e7e886bf3f5246c92633301c7a21b4597c24b214",
+  sourceLocaleCorrectionNoChange: "a26d119627ade4fbce50f42e7a9f4044f6ccf7cd5447481035fdd9b21d0edfad",
   sourceLocaleCorrectionError_invalid: "4a10b365d2310f0cafa9b6ecb687f7f197f01d611c34ee52b98d358bd5c3d3db",
   sourceLocaleCorrectionError_unauthenticated: "9d2f1830829c65bd6fed089ddd0d1de3e84c35df21db3169e3ad68f0215e72eb",
   sourceLocaleCorrectionError_origin: "49df7b63548e1497fc3a09a68c02e1e26ce7a4b0ff5d457370077babf9b45f2e",
