@@ -58,6 +58,7 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
           <div><dt>{t("profileOwnerEmail")}</dt><dd><bdi dir="auto">{account!.email}</bdi></dd></div>
           <div><dt>{t("profileOwnerEmailVerified")}</dt><dd>{t(account!.emailVerified ? "superAdminHistoryYes" : "superAdminHistoryNo")}</dd></div>
           <div><dt>{t("profileJoined")}</dt><dd><time dateTime={account!.createdAt}>{utc(account!.createdAt, locale)}</time></dd></div>
+          <div><dt>{t("profileOwnerAccountUpdatedAt")}</dt><dd><time dateTime={account!.updatedAt}>{utc(account!.updatedAt, locale)}</time></dd></div>
           <div><dt>{t("profileOwnerMethods")}</dt><dd>{
             account!.linkedMethods.length
               ? account!.linkedMethods.map(method => <span key={method}>{t(method === "password" ?
@@ -92,6 +93,9 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
         key={owner.viewerId + ":" + targetId + ":history"}>
         <h2 id="owner-history-heading">{t("superAdminHistory")}</h2>
         <p>{t("profileOwnerHistoryNote")}</p>
+        {owner.history.value.coverage?.filter(item=>BigInt(item.count)>0n).map(item=>
+          <p role="status" key={item.reason}>{t("profileOwnerAppealTerminalCoverage")}{" "}
+            <bdi>{new Intl.NumberFormat(locale).format(BigInt(item.count))}</bdi></p>)}
         {owner.history.value.entries.length ?
           <ol className="super-admin-history-list">{owner.history.value.entries.map(entry =>
             <HistoryEntry key={entry.origin + ":" + entry.id} entry={entry} locale={locale}/>)}</ol> :
