@@ -95,12 +95,12 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
     const actor = authSessionForRequest(context)?.user.id;
     if (!actor) return mutationFailure("unauthenticated", 401);
     const normalizedTitle = draft.title.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    if (!normalizedTitle || normalizedTitle.length > 200) {
+    if (!normalizedTitle || normalizedTitle.length > 200 || normalizedTitle.includes("\u0000")) {
       return helpSimilarQuestionsResult(actor, "invalid", draft, [], 400);
     }
     try {
       const results = await forumReaderForRequest(context).searchHelpSolutionsSimilar({
-        title: normalizedTitle,
+        title: draft.title,
         body: draft.body,
         tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       }, 5);

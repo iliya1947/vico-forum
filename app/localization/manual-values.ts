@@ -1489,6 +1489,7 @@ export const russianCommonValues = {
   helpSolutionMarkOutdated: "Отметить решение как устаревшее",
   helpSolutionClearModeration: "Снять пометку решения",
   helpSolutionsEmpty: "Вопросов пока нет.",
+  helpSolutionsFilteredEmpty: "Нет вопросов, подходящих под эти фильтры.",
   helpSolutionsOpen: "Открыт",
   helpSolutionsReplyCount: {
     one: "{{count}} ответ",
@@ -3493,6 +3494,7 @@ export const hebrewCommonValues = {
   helpSolutionMarkOutdated: "סימון הפתרון כמיושן",
   helpSolutionClearModeration: "ניקוי סטטוס הפתרון",
   helpSolutionsEmpty: "עדיין אין שאלות.",
+  helpSolutionsFilteredEmpty: "אין שאלות שתואמות למסננים האלה.",
   helpSolutionsOpen: "פתוח",
   helpSolutionsReplyCount: {
     one: "{{count}} תגובה",
