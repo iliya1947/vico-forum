@@ -2367,7 +2367,10 @@ export function TopicView({
           ? [{ id: post.id, number }] : [];
       })
     : [];
+  const ownBestAnswerReplacementUnavailable = canManageSolution && !canManageAnySolution
+    && !topic.duplicateOf && bestAnswerPost?.kind === "hidden";
   const selectableBestAnswerPosts = canManageSolution && !canManageAnySolution && !topic.duplicateOf
+    && !ownBestAnswerReplacementUnavailable
     ? topic.posts.slice(1).filter((post) => post.kind !== "hidden" && post.id !== topic.bestAnswerPostId)
     : [];
   const directRepliesByParent = new Map<string, string[]>();
@@ -2829,6 +2832,8 @@ export function TopicView({
           ) : null}
         </div>
 
+        {ownBestAnswerReplacementUnavailable && canShowTopicPrivateSnapshot
+          ? <p className="topic-page-alert">{t("bestAnswerReplacementUnavailable")}</p> : null}
         {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} revisionId={topic.title.id} />}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
         {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (

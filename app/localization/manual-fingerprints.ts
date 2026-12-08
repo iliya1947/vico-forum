@@ -1899,6 +1899,7 @@ export const reviewedCommonFingerprints = {
   solved: "d998539a2f0ef0c7382bd7feae03275fbd277d2ded34ef832e0d436d7fae40d9",
   markSolved: "17781e0bb2e0d5a5efefdcf81f7a11ae587e5486013754aceabc911729ae44fd",
   bestAnswer: "eb9cfa8403fd671127a6ddfb268df86898b1a67858c640431ed902aaf74668ba",
+  bestAnswerReplacementUnavailable: "d61500100b11198ec30dccf42b7783dce46a9f80e601783af9bd1325581167eb",
   selectBestAnswer: "72367acfdbe686397042c7d88f8156a1cdacae2007dd947b1c813abae6b6d0cc",
   problemSolvedPrompt: "f13c8651e0ca7b94d317ba593a223889a3f68fe6af13525700c933f1d1524c7a",
   problemSolvedYes: "428d2f7d5212ac41994fba6684d68eeb1d83bb008619e145e3ccc32a4f85c23e",

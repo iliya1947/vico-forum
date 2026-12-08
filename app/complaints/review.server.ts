@@ -18,7 +18,9 @@ export function reviewPages(url:string):ReviewPages {
 // Redact workflow identifiers before route data reaches the browser.
 export function presentReviewTopic(item: ReviewCase): ReviewCase["topic"] {
  const topic=item.topic;
- return {...topic,
+ const {bestAnswerHidden,...visibleTopic}=topic;
+ return {...visibleTopic,
+  ...(item.permissions.solution ? {bestAnswerHidden} : {}),
   bestAnswer:topic.bestAnswer?.solutionModerationStatus==="needs-review" && !item.permissions.solutionModeration
     ? {...topic.bestAnswer,solutionModerationStatus:null}:topic.bestAnswer,
   duplicateRelationshipId:item.permissions.duplicate?topic.duplicateRelationshipId:null,
