@@ -66,11 +66,6 @@ export async function deliverAttachment(
   context: RouterContextProvider, attachment: ForumAttachmentMetadata, view: string | null,
 ): Promise<Response> {
   try {
-    const bucket = attachmentBucketForRequest(context);
-    const object = await bucket.get(attachment.objectKey, {
-      range: { offset: 0, length: attachment.byteSize },
-    });
-    if (!object?.body || object.size !== attachment.byteSize) return failure(503);
     // Restrict inline rendering to signatures verified by the upload gate.
     // Source, SVG and HTML remain inert plain-text previews by explicit user action.
     const rasterMimes: Record<string, string> = {
@@ -80,6 +75,15 @@ export async function deliverAttachment(
     const textPreview = view === "text" && attachment.detectedType === "text"
       && attachment.byteSize <= 1_000_000;
     if (view && !raster && !textPreview) return failure(404);
+    const bucket = attachmentBucketForRequest(context);
+    const object = await bucket.get(attachment.objectKey, {
+      range: { offset: 0, length: attachment.byteSize },
+    });
+    if (!object?.body) return failure(503);
+    if (object.size !== attachment.byteSize) {
+      void object.body.cancel().catch(() => {});
+      return failure(503);
+    }
     return new Response(object.body, {
       status: 200,
       headers: {

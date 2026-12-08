@@ -100,6 +100,8 @@ export async function readProductionSchemaSnapshot(client) {
     SELECT table_relation.relname AS table_name,
       index_relation.relname AS name,
       index_row.indisunique AS unique,
+      index_row.indisvalid AS is_valid,
+      index_row.indisready AS is_ready,
       access_method.amname AS method,
       CASE WHEN index_row.indpred IS NULL
         THEN NULL
@@ -218,6 +220,10 @@ export async function readProductionSchemaSnapshot(client) {
   for (const row of indexRows.rows) {
     const table = tables[row.table_name];
     assert.ok(table, `Index references unexpected public table ${row.table_name}`);
+    assert.ok(
+      row.is_valid === true && row.is_ready === true,
+      `Index public.${row.name} on ${row.table_name} must be valid and ready`,
+    );
     table.indexes.push({
       name: row.name,
       unique: row.unique,

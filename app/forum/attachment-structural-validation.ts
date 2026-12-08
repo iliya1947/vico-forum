@@ -2,7 +2,7 @@ import type { AttachmentDetection } from "./attachment-validation";
 
 export type StreamStructuralDetection = Extract<
   AttachmentDetection,
-  "png" | "jpeg" | "gif" | "webp" | "pdf"
+  "png" | "jpeg" | "gif" | "webp" | "pdf" | "text"
 >;
 
 export interface AttachmentStructuralValidator {
@@ -322,11 +322,36 @@ class PdfStructuralValidator extends HeadTailStructuralValidator {
   }
 }
 
+// Follow the same UTF-8 and control-character rules as prefix detection, but
+// keep the decoder state across chunks until the entire object has arrived.
+class TextStructuralValidator implements AttachmentStructuralValidator {
+  private decoder = new TextDecoder("utf-8", { fatal: true });
+  private size = 0;
+  private valid = true;
+  constructor(private expectedSize: number) {}
+  push(chunk: Uint8Array): void {
+    this.size += chunk.byteLength;
+    if (!this.valid) return;
+    for (const byte of chunk) {
+      if (byte < 32 && byte !== 9 && byte !== 10 && byte !== 13) { this.valid = false; return; }
+    }
+    try {
+      for (let offset = 0; offset < chunk.length; offset += 16384)
+        this.decoder.decode(chunk.subarray(offset, offset + 16384), { stream: true });
+    } catch { this.valid = false; }
+  }
+  finish(): boolean {
+    if (!this.valid || !this.size || this.size !== this.expectedSize) return false;
+    try { this.decoder.decode(); return true; } catch { return false; }
+  }
+}
+
 export function createAttachmentStructuralValidator(
   detected: AttachmentDetection,
   expectedSize: number,
 ): AttachmentStructuralValidator | null {
   switch (detected) {
+    case "text": return new TextStructuralValidator(expectedSize);
     case "png": return new PngStructuralValidator(expectedSize);
     case "jpeg": return new JpegStructuralValidator(expectedSize);
     case "gif": return new GifStructuralValidator(expectedSize);

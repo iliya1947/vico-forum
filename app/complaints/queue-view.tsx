@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
-import { forumTopicPath } from "../forum/paths";
+import { forumTopicPath, forumPostPath } from "../forum/paths";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintQueueCase, ComplaintQueuePage } from "./queue-contract";
 
@@ -17,7 +17,7 @@ export function ComplaintCaseSummary({locale,item,openLink=true}:{locale:string;
   return <article className="attention-case complaint-case" data-case-id={item.id}>
     <div className="attention-case-heading"><strong>{t(item.kind==="post"?"complaintTargetPost":"complaintTargetTitle")}</strong>
       <span>{t("complaintCaseOpen")}</span><span>{t(`complaintPriority${item.priority}`)}</span></div>
-    <Link to={forumTopicPath(locale,item.topicId)+(item.postId?`#post-${encodeURIComponent(item.postId)}`:"")}>
+    <Link to={item.postId ? forumPostPath(locale,item.topicId,item.postId) : forumTopicPath(locale,item.topicId)}>
       <bdi dir={item.topicDirection??"auto"} lang={item.topicLocale==="und"?undefined:item.topicLocale}>{item.topicTitle}</bdi>
     </Link>
     <p className="complaint-excerpt" dir={item.excerptDirection??"auto"} lang={item.sourceLocale==="und"?undefined:item.sourceLocale}>{item.excerpt}</p>

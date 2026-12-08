@@ -29,6 +29,12 @@ export function forumTopicPath(locale: string, topicId: string) {
   return generatePath("/:locale/topics/:topicId", { locale, topicId });
 }
 
+/** Fragment scrolls the browser; the query lets SSR fetch the post's page. */
+export function forumPostPath(locale: string, topicId: string, postId: string) {
+  const anchor = encodeURIComponent(postId);
+  return forumTopicPath(locale, topicId) + "?post=" + anchor + "#post-" + anchor;
+}
+
 export function forumSearchPath(locale: string) {
   return generatePath("/:locale/search", { locale });
 }

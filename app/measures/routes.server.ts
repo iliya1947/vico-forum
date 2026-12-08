@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { data, type RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest } from "../authorization/request-context";
@@ -81,7 +82,9 @@ export async function readMeasureForm(request: Request, allowed: readonly string
   if (Number(request.headers.get("Content-Length") ?? 0) > 32768) {
     throw new InvalidUserMeasureInputError("form too large");
   }
-  const form = await request.formData();
+  let form: FormData;
+  try { form = await readBoundedFormData(request, 32768); }
+  catch { throw new InvalidUserMeasureInputError("invalid form"); }
   const keys = new Set(allowed);
   for (const key of form.keys()) {
     if (!keys.has(key)) throw new InvalidUserMeasureInputError("unexpected field");

@@ -32,7 +32,7 @@ function Post({locale,caseId,appealId,post}:{locale:string;caseId:string;appealI
    {fetcher.data?.source?<Source source={fetcher.data.source}/>:null}
  </li>;
 }
-export function ComplaintAppealReviewView({locale,result}:{locale:string;result:AppealReviewPage}){
+export function ComplaintAppealReviewView({locale,result,accountId}:{locale:string;result:AppealReviewPage;accountId:string}){
  const {t}=useTranslation("common");const {appeal,caseReview:item}=result;
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const base=appealReviewUrl(locale,item.id,appeal.id);
@@ -94,6 +94,7 @@ export function ComplaintAppealReviewView({locale,result}:{locale:string;result:
    </li>)}</ol>
    {appeal.status==="pending"?<resolve.Form method="post" onSubmit={submit}>
     <input type="hidden" name="intent" value="resolve"/>
+    <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="operationId" defaultValue=""/>
     <label>{t("complaintAppealResolution")}
       <select name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>

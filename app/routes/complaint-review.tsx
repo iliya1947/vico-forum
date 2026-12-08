@@ -4,7 +4,7 @@ import {registryForRequest} from "../localization/request-context";
 import {RegistryConnectionUnavailableError} from "../localization/persistent-registry";
 import {ComplaintStorageUnavailableError} from "../../db/hyperdrive-complaints";
 import {complaintReviewContext} from "../complaints/review-context";
-import {reviewPages,reviewHeaders} from "../complaints/review.server";
+import {presentReviewTopic,reviewPages,reviewHeaders} from "../complaints/review.server";
 import {complaintReviewer,complaintHttpError,complaintCommandFailure,requireComplaintViewAccount} from "../complaints/queue.server";
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
 import {requireSameOrigin} from "../forum/mutations.server";
@@ -30,7 +30,7 @@ export async function loader({url,params,context}:{request:Request;url:URL;param
   }
   const direction=(locale:string)=>locale==="und"?"auto" as const:registry.find(locale)?.locale.direction??"auto" as const;
   const present=(source:typeof page.reported)=>({...source,direction:direction(source.sourceLocale)});
-  const item={...page,reported:present(page.reported),current:present(page.current),
+  const item={...page,topic:presentReviewTopic(page),reported:present(page.reported),current:present(page.current),
     currentTopicTitle:present(page.currentTopicTitle),
     context:{...page.context,items:page.context.items.map(post=>({...post,direction:direction(post.sourceLocale)}))}};
   return data({accountId:actor,locale:params.locale??"en",item},{headers:reviewHeaders});

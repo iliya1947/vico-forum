@@ -1,3 +1,4 @@
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, redirect, useActionData, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -18,6 +19,7 @@ import { ForumRouteError } from "../forum/ui";
 import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import { forumAttentionPath } from "../forum/paths";
 import { CategoryView, HelpSolutionsView } from "../forum/views";
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 
 export { helpSolutionsCategoryAction as action } from "../forum/actions.server";
 /** Public category/Help discovery changes on Hide/Restore; signed-in Help is private.
@@ -140,6 +142,7 @@ export const loader = forumReadLoader(async function loader({ request, params, c
       mode,
       filters,
       isAuthenticated: Boolean(session),
+      viewerId: session?.user.id ?? null,
       canAskQuestion,
       canUploadAttachments,
       canViewSolutionModeration,
@@ -150,15 +153,16 @@ export const loader = forumReadLoader(async function loader({ request, params, c
         questions: helpSolutions.questions.map(({
           id, title, authorName, authorIdentityKind, replyCount, isSolved, hasBestAnswer,
           solutionModerationStatus, solutionOutdatedReason, solutionOutdatedReasonKind,
-          needsDetails, duplicateOf, duplicateDisputed, attention, createdAt, activityAt, tags,
+          needsDetails, duplicateOf, duplicateDisputed, createdAt, activityAt, tags,
         }) => ({
           id, title,
           authorName: authorIdentityKind === "deleted" ? DELETED_USER_NAME : authorName,
           ...(authorIdentityKind === "deleted" ? { authorIdentityKind } : {}),
           replyCount, isSolved, hasBestAnswer,
-          solutionModerationStatus, solutionOutdatedReason, solutionOutdatedReasonKind,
-          needsDetails, duplicateOf, duplicateDisputed,
-          ...(attention ? { attention } : {}),
+          solutionModerationStatus: !canViewSolutionModeration && solutionModerationStatus==="needs-review"
+            ? null : solutionModerationStatus,
+          solutionOutdatedReason, solutionOutdatedReasonKind,
+          needsDetails, duplicateOf, duplicateDisputed: canViewDuplicateDispute && duplicateDisputed,
           createdAt: createdAt.toISOString(),
           activityAt: activityAt.toISOString(),
           tags,
@@ -167,16 +171,17 @@ export const loader = forumReadLoader(async function loader({ request, params, c
     }, { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
   }
 
-  const category = await reader.readCategory(categoryId, 10);
+  const routePage=discoveryPage(request);
+  const category = await reader.readCategory(categoryId, 10, discoveryWindow(routePage));
   if (!category) throw new Response("Not Found", { status: 404 });
 
   return data({
-    kind: "category" as const,
+    kind: "category" as const,routePage,more:category.sections.length>DISCOVERY_PAGE_SIZE,
     locale,
     referenceTime,
     category: {
       ...category,
-      sections: category.sections.map((section) => ({
+      sections: category.sections.slice(0,DISCOVERY_PAGE_SIZE).map((section) => ({
         ...section,
         pinnedTopics: section.pinnedTopics.map((topic) => ({
           ...topic,
@@ -196,9 +201,15 @@ export const loader = forumReadLoader(async function loader({ request, params, c
 export default function CategoryRoute() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<HelpQuestionActionData>();
+  const canShowSnapshot = useOwnerSnapshot(data, data.kind === "help-solutions" ? data.viewerId ?? undefined : undefined);
   if (data.kind === "help-solutions") {
+    if (!canShowSnapshot) return null;
+    const scopedActionData = actionData && "operation" in actionData
+      && actionData.operation === "helpSimilarQuestions"
+      && actionData.actorId !== data.viewerId ? undefined : actionData;
     return (
       <HelpSolutionsView
+        key={JSON.stringify([data.viewerId])}
         locale={data.locale}
         mode={data.mode}
         filters={data.filters}
@@ -209,11 +220,11 @@ export default function CategoryRoute() {
         canUploadAttachments={data.canUploadAttachments}
         canViewSolutionModeration={data.canViewSolutionModeration}
         canViewDuplicateDispute={data.canViewDuplicateDispute}
-        actionData={actionData}
+        actionData={scopedActionData}
       />
     );
   }
-  return <CategoryView locale={data.locale} category={data.category} referenceTime={data.referenceTime} />;
+  return <CategoryView locale={data.locale} category={data.category} referenceTime={data.referenceTime} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

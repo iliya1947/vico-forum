@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Form, useActionData, useFetcher, useLoaderData, useNavigation, useRevalidator, type RouterContextProvider } from "react-router";
 import { useEffect, useRef } from "react";
@@ -61,7 +62,7 @@ export async function action({ request, context }: { request: Request; context: 
   const actorId = requireOwner(context);
   if (!requireSameOrigin(request)) return failure("forbidden", 403);
   let form: FormData;
-  try { form = await request.formData(); } catch { return failure("invalid", 400); }
+  try { form = await readBoundedFormData(request); } catch { return failure("invalid", 400); }
   const allowed = new Set(["expectedVersion", "googleRegistrationEnabled", "emailRegistrationEnabled"]);
   if ([...form.keys()].some(key => !allowed.has(key))) return failure("invalid", 400);
   const version = form.getAll("expectedVersion");

@@ -5,6 +5,7 @@ import {
   ConcurrentRevisionError,
   ForumAuthorizationError,
   ForumEntityNotFoundError,
+  ForumPublicationContentLimitError,
   ForumStateConflictError,
   ForumTopicClosedError,
   ForumVisibilityReasonError,
@@ -65,6 +66,7 @@ export interface HelpSimilarQuestionResult {
 
 export type HelpSimilarQuestionsActionData = {
   operation: "helpSimilarQuestions";
+  actorId: string;
   outcome: "results" | "empty" | "invalid" | "unavailable";
   draft: HelpQuestionDraft;
   results: readonly HelpSimilarQuestionResult[];
@@ -141,7 +143,7 @@ export async function runForumMutation<T>(
     // A persisted lifecycle change can win after the authenticated request preflight.
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError)
       return mutationFailure("unauthenticated", 401);
-    if (error instanceof InvalidForumContentError || error instanceof ForumVisibilityReasonError)
+    if (error instanceof InvalidForumContentError || error instanceof ForumPublicationContentLimitError || error instanceof ForumVisibilityReasonError)
       return mutationFailure("invalid", 400);
     if (error instanceof ForumEntityNotFoundError) return mutationFailure("notFound", 404);
     if (error instanceof ForumAuthorizationError || error instanceof UserMeasureRestrictedError) return mutationFailure("forbidden", 403);
@@ -249,9 +251,17 @@ export async function solutionScope(context: RouterContextProvider, form?: FormD
   }
 }
 
+export interface PostEditSuccessData {
+  operation: "postEdit";
+  ok: true;
+  topicId: string;
+  postId: string;
+  operationId: string;
+}
+
 export interface PostEditConflictData {
   operation: "postEdit";
   error: "conflict";
-  post: import("../../db/forum-repository").ForumVisibleThreadPost;
+  post: Pick<import("../../db/forum-repository").ForumVisibleThreadPost, "id" | "body" | "attachments" | "editedAt">;
   completedOperationId?: string;
 }

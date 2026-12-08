@@ -6,7 +6,7 @@ import { lockPrivacySubject } from "./user-privacy";
 import { isBoundOwner } from "../app/authorization/owner";
 import type {HelpSignalHistoryEffect} from "./admin-history";
 import { validateProfileFields, type ForumProfile, type ProfileFields } from "../app/forum/profile";
-import { publishedMentionRecipients } from "../app/forum/mentions";
+import { MAX_PUBLICATION_MENTION_RECIPIENTS, publishedMentionRecipients } from "../app/forum/mentions";
 import { recordOrdinaryPostNotifications } from "./personal-notification-policy";
 import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -17,6 +17,7 @@ import {
   authzUserPermissionOverrides,
   authzUserRoles,
   forumProfiles,
+  forumEditAdmission,
   forumAttachmentDraftRefs,
   forumAttachments,
   forumPostAttachments,
@@ -32,6 +33,7 @@ import {
   forumPosts,
   forumReplyNotifications,
   forumSections,
+  forumSectionVisibleCounts,
   forumTags,
   forumTopicReadStates,
   forumTopicBookmarks,
@@ -273,6 +275,7 @@ export interface ForumSectionSummary {
 }
 
 export interface ForumCategoryPage {
+  totals?: {sections:number;topics:number;messages:number};
   id: string;
   name: string;
   sections: ForumSectionSummary[];
@@ -426,6 +429,8 @@ export interface ForumTopicSummary {
 }
 
 export interface ForumSectionPage {
+  totalTopics?: number;
+  totalMessages?: number;
   id: string;
   name: string;
   category: { id: string; name: string };
@@ -455,7 +460,23 @@ export interface ForumHiddenThreadPost {
 
 export type ForumThreadPost = ForumVisibleThreadPost | ForumHiddenThreadPost;
 
+export type ForumTopicWindowRequest =
+  | { direction: "first" }
+  | { direction: "before" | "after" | "at"; anchor: string; replyList?: { after: string | null } };
+export type ForumTopicReadProjection = { postId: string | null } | { window: ForumTopicWindowRequest };
+export interface ForumTopicWindow {
+  firstPostId: string | null;
+  pagePostIds: string[];
+  firstOrdinal: number;
+  previous: string | null;
+  next: string | null;
+  externalOrdinals: Record<string, number>;
+  moreReplyParents: string[];
+  replyList?: { parent: string; ids: string[]; next: string | null };
+}
+
 export interface ForumTopicPage extends ForumTopic {
+  window?: ForumTopicWindow;
   /** Only supplied for a publicly visible topic, in the current read snapshot. */
   visibilityVersion?: number;
   authorIdentityKind?: "deleted";
@@ -535,6 +556,8 @@ export interface ForumAdminOverviewCounts {
   categories: number; sections: number; topics: number; posts: number;
 }
 
+export type ForumDiscoveryWindow = {offset:number;limit:number};
+
 export interface ForumReader {
   readAdminOverviewCounts(): Promise<ForumAdminOverviewCounts>;
   searchMentionableUsers(query: string): Promise<Array<{ id: string; name: string }>>;
@@ -543,18 +566,18 @@ export interface ForumReader {
   listCategories(): Promise<ForumCategorySummary[]>;
   readHomepage(): Promise<ForumHomepageCategorySummary[]>;
   readPopular(referenceTime?: Date, limitPerPeriod?: number): Promise<ForumPopularPage>;
-  readUnanswered(): Promise<ForumUnansweredTopicSummary[]>;
-  readTags(): Promise<ForumTagSummary[]>;
-  readTag(key: string): Promise<ForumTagPage | undefined>;
+  readUnanswered(window?: ForumDiscoveryWindow): Promise<ForumUnansweredTopicSummary[]>;
+  readTags(window?: ForumDiscoveryWindow): Promise<ForumTagSummary[]>;
+  readTag(key: string, window?: ForumDiscoveryWindow): Promise<ForumTagPage | undefined>;
   search(query: string, limit?: number): Promise<ForumSearchResult[]>;
-  readUnreadForUser(userId: string): Promise<ForumUnreadTopicSummary[]>;
+  readUnreadForUser(userId: string, window?: ForumDiscoveryWindow, topicIds?: readonly string[]): Promise<ForumUnreadTopicSummary[]>;
   readTopicReadState(userId: string, topicId: string): Promise<ForumTopicReadState | undefined>;
   readTopicWatch(userId: string, topicId: string): Promise<boolean>;
   readTopicMute(userId: string, topicId: string): Promise<boolean>;
   readMutedTopics(userId: string, before?: ForumPersonalFilterCursor): Promise<ForumPersonalPage<ForumMutedTopicSummary>>;
   readBlockedUsers(userId: string, before?: ForumPersonalFilterCursor): Promise<ForumPersonalPage<ForumBlockedUserSummary>>;
   readUserBlock(userId: string, blockedUserId: string): Promise<boolean>;
-  readTopicBlockedAuthors(userId: string, topicId: string): Promise<string[]>;
+  readTopicBlockedAuthors(userId: string, topicId: string, postIds?: readonly string[]): Promise<string[]>;
   readTopicBookmark(userId: string, topicId: string): Promise<boolean>;
   readTopicBookmarks(userId: string, before?: ForumTopicBookmarkCursor): Promise<ForumTopicBookmarksPage>;
   readNotifications(userId:string,page:number):Promise<ForumNotificationPage>;
@@ -575,9 +598,9 @@ export interface ForumReader {
   searchHelpSolutionsSimilar(query: ForumHelpSimilarQuestionQuery, limit?: number): Promise<ForumHelpSimilarQuestionSummary[]>;
   readPendingHelpDuplicateAppeal(topicId: string): Promise<ForumHelpDuplicateAppeal | undefined>;
   readHelpSignal(id: string): Promise<ForumHelpSignal | undefined>;
-  readCategory(id: string, pinnedTopicsPerSection?: number): Promise<ForumCategoryPage | undefined>;
-  readSection(id: string): Promise<ForumSectionPage | undefined>;
-  readTopicPage(id: string): Promise<ForumTopicPage | undefined>;
+  readCategory(id: string, pinnedTopicsPerSection?: number, window?: ForumDiscoveryWindow): Promise<ForumCategoryPage | undefined>;
+  readSection(id: string, window?: ForumDiscoveryWindow): Promise<ForumSectionPage | undefined>;
+  readTopicPage(id: string, projection: ForumTopicReadProjection): Promise<ForumTopicPage | undefined>;
   readPostLocation(postId: string): Promise<{ topicId: string; authorId: string } | undefined>;
   readPostHistory(postId: string, topicId: string): Promise<Array<{
     id: string; authorId: string; authorName: string; authorIdentityKind?: "deleted";
@@ -651,6 +674,7 @@ export class ForumAuthorizationError extends Error {}
 export class ForumStateConflictError extends Error {}
 export class ForumTopicClosedError extends ForumStateConflictError {}
 export class ForumVisibilityReasonError extends Error {}
+export class ForumPublicationContentLimitError extends Error {}
 export class ForumPublicationReplayConflictError extends ForumStateConflictError {}
 export type SolutionManagementScope = "own" | "any";
 
@@ -1145,7 +1169,13 @@ export class DrizzleForumRepository {
   ): Promise<void> {
     const identifiers = publishedMentionRecipients(input.body).filter((id) => id !== input.actorId);
     if (!identifiers.length) return;
-    const existing = await tx.select({ id: user.id }).from(user).where(inArray(user.id, identifiers));
+    const existing = await tx.select({ id: user.id }).from(user).where(inArray(user.id, identifiers))
+      .limit(MAX_PUBLICATION_MENTION_RECIPIENTS + 1);
+    if (existing.length > MAX_PUBLICATION_MENTION_RECIPIENTS) {
+      // The extra row detects overflow; it is never a silently truncated send.
+      // Nonexistent profile IDs and the author do not consume recipient slots.
+      throw new ForumPublicationContentLimitError("publication exceeds the distinct mention recipient limit");
+    }
     if (!existing.length) return;
     await recordOrdinaryPostNotifications(tx, {
       ...input, kind: "mention",
@@ -1262,70 +1292,52 @@ export class DrizzleForumRepository {
 
   async readHomepage(): Promise<ForumHomepageCategorySummary[]> {
     return this.database.transaction(async (tx) => {
-    const categories = await tx
-      .select({
-        id: forumCategories.id,
-        name: forumCategories.name,
-        topicCount: sql<number>`count(distinct ${forumTopics.id})::int`,
-        messageCount: sql<number>`count(distinct ${forumPosts.id})::int`,
+      const rows = await tx.select({
+        categoryId: forumCategories.id,
+        categoryName: forumCategories.name,
+        sectionId: forumSections.id,
+        sectionName: forumSections.name,
+        // Keep the DTO's previous PostgreSQL int range; the persisted counters are bigint.
+        topicCount: sql<number | null>`${forumSectionVisibleCounts.visibleTopicCount}::int`,
+        messageCount: sql<number | null>`${forumSectionVisibleCounts.visiblePostCount}::int`,
       })
-      .from(forumCategories)
-      .leftJoin(forumSections, eq(forumSections.categoryId, forumCategories.id))
-      .leftJoin(forumTopics, and(eq(forumTopics.sectionId, forumSections.id), eq(forumTopics.isHidden, false)))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .groupBy(forumCategories.id, forumCategories.name, forumCategories.createdAt)
-      .orderBy(
-        sql`case when ${forumCategories.id} = ${HELP_SOLUTIONS_CATEGORY_ID} then 0 else 1 end`,
-        asc(forumCategories.sortPosition),
-        sql`${forumCategories.id} collate "C"`,
-      );
+        .from(forumCategories)
+        .leftJoin(forumSections, eq(forumSections.categoryId, forumCategories.id))
+        .leftJoin(forumSectionVisibleCounts, eq(forumSectionVisibleCounts.sectionId, forumSections.id))
+        .orderBy(
+          sql`case when ${forumCategories.id} = ${HELP_SOLUTIONS_CATEGORY_ID} then 0 else 1 end`,
+          asc(forumCategories.sortPosition),
+          sql`${forumCategories.id} collate "C"`,
+          asc(forumSections.sortPosition),
+          sql`${forumSections.id} collate "C"`,
+        );
 
-    const sectionRows = await tx
-      .select({
-        categoryId: forumSections.categoryId,
-        id: forumSections.id,
-        name: forumSections.name,
-        topicCount: sql<number>`count(distinct ${forumTopics.id})::int`,
-        messageCount: sql<number>`count(distinct ${forumPosts.id})::int`,
-      })
-      .from(forumSections)
-      .leftJoin(forumTopics, and(eq(forumTopics.sectionId, forumSections.id), eq(forumTopics.isHidden, false)))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .where(ne(forumSections.id, HELP_SOLUTIONS_SERVICE_SECTION_ID))
-      .groupBy(
-        forumSections.id,
-        forumSections.categoryId,
-        forumSections.name,
-        forumSections.createdAt,
-      )
-      .orderBy(
-        asc(forumSections.categoryId),
-        asc(forumSections.sortPosition),
-        sql`${forumSections.id} collate "C"`,
-      );
-
-    const sectionsByCategory = new Map<string, ForumHomepageSectionSummary[]>();
-    for (const section of sectionRows) {
-      const sections = sectionsByCategory.get(section.categoryId) ?? [];
-      sections.push({
-        id: section.id,
-        name: section.name,
-        topicCount: section.topicCount,
-        messageCount: section.messageCount,
-      });
-      sectionsByCategory.set(section.categoryId, sections);
-    }
-
-    return categories.map((category) => {
-      const sections = sectionsByCategory.get(category.id) ?? [];
-      return {
-        ...category,
-        sectionCount: sections.length,
-        topicCount: category.topicCount,
-        messageCount: category.messageCount,
-        sections,
-      };
-    });
+      const categories = new Map<string, ForumHomepageCategorySummary>();
+      for (const row of rows) {
+        let category = categories.get(row.categoryId);
+        if (!category) {
+          category = { id: row.categoryId, name: row.categoryName, topicCount: 0, messageCount: 0,
+            sectionCount: 0, sections: [] };
+          categories.set(row.categoryId, category);
+        }
+        if (row.sectionId === null) continue; // Category with no sections.
+        if (row.sectionName === null || row.topicCount === null || row.messageCount === null)
+          throw new Error("homepage section counts missing");
+        category.topicCount += row.topicCount;
+        category.messageCount += row.messageCount;
+        if (category.topicCount > 2_147_483_647 || category.messageCount > 2_147_483_647)
+          throw new RangeError("homepage category count out of range");
+        // Help questions contribute to category totals, but the service section is not listed.
+        if (row.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) continue;
+        category.sections.push({
+          id: row.sectionId,
+          name: row.sectionName,
+          topicCount: row.topicCount,
+          messageCount: row.messageCount,
+        });
+        category.sectionCount += 1;
+      }
+      return [...categories.values()];
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
@@ -1342,64 +1354,50 @@ export class DrizzleForumRepository {
     const cutoff7d = new Date(referenceTime.getTime() - 7 * dayMs);
     const cutoff30d = new Date(referenceTime.getTime() - 30 * dayMs);
 
-    const rows = await this.database
-      .select({
-        id: forumTopics.id,
-        title: forumTopicTitleRevisions.originalContent,
-        authorId: forumTopics.authorId, authorName: user.name,
-        authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
-        authorRetainAtLeastUntil: user.retainAtLeastUntil,
-        activity24h: sql<number>`count(${forumPosts.id}) filter (where ${forumPosts.createdAt} >= ${cutoff24h})::int`,
-        activity7d: sql<number>`count(${forumPosts.id}) filter (where ${forumPosts.createdAt} >= ${cutoff7d})::int`,
-        activity30d: sql<number>`count(${forumPosts.id})::int`,
-        latest24h: sql<Date | null>`max(${forumPosts.createdAt}) filter (where ${forumPosts.createdAt} >= ${cutoff24h})`.mapWith(forumPosts.createdAt),
-        latest7d: sql<Date | null>`max(${forumPosts.createdAt}) filter (where ${forumPosts.createdAt} >= ${cutoff7d})`.mapWith(forumPosts.createdAt),
-        latest30d: sql<Date | null>`max(${forumPosts.createdAt})`.mapWith(forumPosts.createdAt),
-      })
-      .from(forumTopics)
-      .innerJoin(forumTopicTitleRevisions, and(
-        eq(forumTopicTitleRevisions.topicId, forumTopics.id),
-        eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId),
-      ))
-      .innerJoin(user, eq(user.id, forumTopics.authorId))
-      .innerJoin(forumPosts, eq(forumPosts.topicId, forumTopics.id))
+    // Aggregate visible post activity once, select only the winners for each
+    // period, THEN hydrate authors/titles. No unbounded result in the Worker.
+    const activity = this.database.$with("topic_activity").as(this.database.select({
+      id: forumTopics.id,
+      day: sql<number>`count(*) filter (where ${forumPosts.createdAt} >= ${cutoff24h})::int`.as("day_count"),
+      week: sql<number>`count(*) filter (where ${forumPosts.createdAt} >= ${cutoff7d})::int`.as("week_count"),
+      month: sql<number>`count(*)::int`.as("month_count"),
+      latest: sql<Date>`max(${forumPosts.createdAt})`.mapWith(forumPosts.createdAt).as("latest"),
+    }).from(forumPosts).innerJoin(forumTopics, eq(forumPosts.topicId, forumTopics.id))
       .where(and(gte(forumPosts.createdAt, cutoff30d), eq(forumTopics.isHidden, false), eq(forumPosts.isHidden, false)))
-      .groupBy(forumTopics.id, forumTopicTitleRevisions.id, forumTopics.authorId, user.name,
-        user.deactivatedAt, user.deactivatedByUserId, user.retainAtLeastUntil);
-
-    const rank = (
-      countKey: "activity24h" | "activity7d" | "activity30d",
-      latestKey: "latest24h" | "latest7d" | "latest30d",
-    ): ForumPopularTopicSummary[] => rows
-      .flatMap((row) => {
-        const activityCount = row[countKey];
-        const latestActivityAt = row[latestKey];
-        if (activityCount <= 0 || !latestActivityAt) return [];
-        const author = projectForumPublicAuthor(row);
-        return [{
-          id: row.id,
-          title: row.title,
-          authorName: author.name,
-          ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
-          activityCount,
-          latestActivityAt,
-        }];
-      })
-      .sort((left, right) =>
-        right.activityCount - left.activityCount
-        || right.latestActivityAt.getTime() - left.latestActivityAt.getTime()
-        || (right.id < left.id ? -1 : right.id > left.id ? 1 : 0)
-      )
-      .slice(0, limitPerPeriod);
-
-    return {
-      "24h": rank("activity24h", "latest24h"),
-      "7d": rank("activity7d", "latest7d"),
-      "30d": rank("activity30d", "latest30d"),
-    };
+      .groupBy(forumTopics.id));
+    // If a period has any activity, its greatest timestamp is necessarily
+    // also the greatest timestamp for that topic in the wider period.
+    const winner = (period: ForumPopularPeriod, counter: typeof activity.day) =>
+      this.database.select({ id: activity.id, activityCount: counter, latest: activity.latest,
+        period: sql<ForumPopularPeriod>`${period}::text`.as("period") })
+        .from(activity).where(gt(counter, 0))
+        .orderBy(desc(counter), desc(activity.latest), sql`${activity.id} collate "C" desc`)
+        .limit(limitPerPeriod);
+    const winners = this.database.$with("period_winners").as(
+      winner("24h", activity.day).unionAll(winner("7d", activity.week)).unionAll(winner("30d", activity.month)),
+    );
+    const rows = await this.database.with(activity, winners).select({
+      period: winners.period, id: forumTopics.id, title: forumTopicTitleRevisions.originalContent,
+      authorId: forumTopics.authorId, authorName: user.name,
+      authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
+      authorRetainAtLeastUntil: user.retainAtLeastUntil,
+      activityCount: winners.activityCount, latestActivityAt: winners.latest,
+    }).from(winners).innerJoin(forumTopics, eq(forumTopics.id, winners.id))
+      .innerJoin(forumTopicTitleRevisions, and(eq(forumTopicTitleRevisions.topicId, forumTopics.id),
+        eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId)))
+      .innerJoin(user, eq(user.id, forumTopics.authorId))
+      .orderBy(desc(winners.activityCount), desc(winners.latest), sql`${winners.id} collate "C" desc`);
+    const result: ForumPopularPage = { "24h": [], "7d": [], "30d": [] };
+    for (const row of rows) {
+      const author = projectForumPublicAuthor(row);
+      result[row.period].push({ id: row.id, title: row.title, authorName: author.name,
+        ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
+        activityCount: row.activityCount, latestActivityAt: row.latestActivityAt });
+    }
+    return result;
   }
 
-  async readUnanswered(): Promise<ForumUnansweredTopicSummary[]> {
+  async readUnanswered(window?: ForumDiscoveryWindow): Promise<ForumUnansweredTopicSummary[]> {
     const rows = await this.database
       .select({
         id: forumTopics.id,
@@ -1441,7 +1439,7 @@ export class DrizzleForumRepository {
             order by root.created_at, root.id limit 1
           )
       ) = 0`)
-      .orderBy(desc(forumTopics.createdAt), desc(forumTopics.id));
+      .orderBy(desc(forumTopics.createdAt), desc(forumTopics.id)).limit(window?.limit ?? 51).offset(window?.offset ?? 0);
 
     return rows.map((row) => {
       const author = projectForumPublicAuthor(row);
@@ -1457,7 +1455,7 @@ export class DrizzleForumRepository {
     });
   }
 
-  async readTags(): Promise<ForumTagSummary[]> {
+  async readTags(window?: ForumDiscoveryWindow): Promise<ForumTagSummary[]> {
     return this.database
       .select({
         key: forumTags.key,
@@ -1472,10 +1470,10 @@ export class DrizzleForumRepository {
       .groupBy(forumTags.key, forumTags.name, forumTags.createdAt)
       // A user-supplied tag used only by hidden topics must not reveal its name.
       .having(sql`count(distinct ${forumTopics.id}) > 0`)
-      .orderBy(asc(forumTags.name), asc(forumTags.key));
+      .orderBy(asc(forumTags.name), asc(forumTags.key)).limit(window?.limit ?? 51).offset(window?.offset ?? 0);
   }
 
-  async readTag(key: string): Promise<ForumTagPage | undefined> {
+  async readTag(key: string, window?: ForumDiscoveryWindow): Promise<ForumTagPage | undefined> {
     const [tag] = await this.database
       .selectDistinct({ key: forumTags.key, name: forumTags.name })
       .from(forumTags)
@@ -1523,7 +1521,7 @@ export class DrizzleForumRepository {
         forumCategories.id,
         forumCategories.name,
       )
-      .orderBy(desc(forumTopics.createdAt), desc(forumTopics.id));
+      .orderBy(desc(forumTopics.createdAt), desc(forumTopics.id)).limit(window?.limit ?? 51).offset(window?.offset ?? 0);
 
     const tagsByTopic = await this.readTagsForTopics(topics.map((topic) => topic.id));
     return {
@@ -1556,12 +1554,16 @@ export class DrizzleForumRepository {
 
     const pattern = `%${escapeSearchPattern(normalizedQuery)}%`;
     const titleMatch = sql<boolean>`${forumTopicTitleRevisions.originalContent} ilike ${pattern} escape '!'`;
-    const tagMatch = sql<boolean>`coalesce(${forumTags.name} ilike ${pattern} escape '!', false)
-      or coalesce(${forumTags.key} ilike ${pattern} escape '!', false)`;
+    // Tag membership is independent of post membership. An EXISTS avoids
+    // multiplying every matching topic's post/revision rows by its tag count.
+    const tagMatch = sql<boolean>`exists (select 1 from ${forumTopicTags}
+      inner join ${forumTags} on ${forumTags.key} = ${forumTopicTags.tagKey}
+      where ${forumTopicTags.topicId} = ${forumTopics.id}
+        and (${forumTags.name} ilike ${pattern} escape '!' or ${forumTags.key} ilike ${pattern} escape '!'))`;
     const postMatch = sql<boolean>`coalesce(${forumPostRevisions.originalContent} ilike ${pattern} escape '!', false)`;
     const matchRank = sql<number>`case
       when ${titleMatch} then 3
-      when bool_or(${tagMatch}) then 2
+      when ${tagMatch} then 2
       else 1
     end::int`;
     const activityAt = sql`greatest(
@@ -1577,7 +1579,7 @@ export class DrizzleForumRepository {
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
-        postCount: sql<number>`count(distinct ${forumPosts.id})::int`,
+        postCount: sql<number>`count(${forumPosts.id})::int`,
         activityAt,
         sectionId: forumSections.id,
         sectionName: forumSections.name,
@@ -1598,8 +1600,6 @@ export class DrizzleForumRepository {
         eq(forumPostRevisions.postId, forumPosts.id),
         eq(forumPostRevisions.id, forumPosts.currentRevisionId),
       ))
-      .leftJoin(forumTopicTags, eq(forumTopicTags.topicId, forumTopics.id))
-      .leftJoin(forumTags, eq(forumTags.key, forumTopicTags.tagKey))
       .where(eq(forumTopics.isHidden, false))
       .groupBy(
         forumTopics.id,
@@ -1611,7 +1611,7 @@ export class DrizzleForumRepository {
         forumCategories.id,
         forumCategories.name,
       )
-      .having(sql`bool_or(${titleMatch}) or bool_or(${tagMatch}) or bool_or(${postMatch})`)
+      .having(sql`bool_or(${titleMatch}) or ${tagMatch} or bool_or(${postMatch})`)
       .orderBy(desc(matchRank), desc(activityAt), desc(forumTopics.id))
       .limit(limit);
 
@@ -1632,7 +1632,8 @@ export class DrizzleForumRepository {
     });
   }
 
-  async readUnreadForUser(userId: string): Promise<ForumUnreadTopicSummary[]> {
+  async readUnreadForUser(userId: string, window?: ForumDiscoveryWindow, topicIds?: readonly string[]): Promise<ForumUnreadTopicSummary[]> {
+    if (topicIds?.length === 0) return [];
     const lastReadPost = alias(forumPosts, "forum_last_read_post");
     const activityAt = sql<Date>`max(${forumPosts.createdAt})`.mapWith(forumPosts.createdAt);
     const firstUnreadPostId = sql<string>`(array_agg(${forumPosts.id} order by ${forumPosts.createdAt} asc, ${forumPosts.id} asc))[1]`;
@@ -1674,6 +1675,7 @@ export class DrizzleForumRepository {
       ))
       .where(and(
         eq(forumTopics.isHidden, false),
+        topicIds ? inArray(forumTopics.id, [...topicIds]) : undefined,
         or(
           isNull(forumTopicReadStates.userId),
           gt(forumPosts.createdAt, lastReadPost.createdAt),
@@ -1691,7 +1693,7 @@ export class DrizzleForumRepository {
         forumCategories.name,
         forumTopicReadStates.userId,
       )
-      .orderBy(desc(activityAt), desc(forumTopics.id));
+      .orderBy(desc(activityAt), desc(forumTopics.id)).limit(window?.limit ?? 51).offset(window?.offset ?? 0);
 
     return rows.map((row) => {
       const author = projectForumPublicAuthor(row);
@@ -1808,7 +1810,8 @@ export class DrizzleForumRepository {
 
   /** Only match blocked authors of visible posts in a visible topic; hidden
    * authors must not leak indirectly through the personalized loader DTO. */
-  async readTopicBlockedAuthors(userId: string, topicId: string): Promise<string[]> {
+  async readTopicBlockedAuthors(userId: string, topicId: string, postIds?: readonly string[]): Promise<string[]> {
+    if (postIds?.length === 0) return [];
     const rows = await this.database.select({ id: forumUserBlocks.blockedUserId })
       .from(forumUserBlocks)
       .innerJoin(forumPosts, and(
@@ -1819,7 +1822,8 @@ export class DrizzleForumRepository {
         eq(forumTopics.id, forumPosts.topicId),
         eq(forumTopics.isHidden, false),
       ))
-      .where(and(eq(forumUserBlocks.userId, userId), eq(forumPosts.topicId, topicId)))
+      .where(and(eq(forumUserBlocks.userId, userId), eq(forumPosts.topicId, topicId),
+        postIds ? inArray(forumPosts.id, [...postIds]) : undefined))
       .groupBy(forumUserBlocks.blockedUserId);
     return rows.map(row => row.id);
   }
@@ -1912,60 +1916,26 @@ export class DrizzleForumRepository {
   private async readTopicReadStateOn(
     database: Pick<NodePgDatabase, "select">, userId: string, topicId: string,
   ): Promise<ForumTopicReadState | undefined> {
-    const [topic] = await database
-      .select({ id: forumTopics.id })
-      .from(forumTopics)
-      .where(and(eq(forumTopics.id, topicId), eq(forumTopics.isHidden, false)));
-    if (!topic) return undefined;
-
-    const [marker] = await database
-      .select({ lastReadPostId: forumTopicReadStates.lastReadPostId })
-      .from(forumTopicReadStates)
-      .where(and(
-        eq(forumTopicReadStates.userId, userId),
-        eq(forumTopicReadStates.topicId, topicId),
-      ));
-
-    const posts = await database
-      .select({ id: forumPosts.id, isHidden: forumPosts.isHidden })
-      .from(forumPosts)
-      .where(eq(forumPosts.topicId, topicId))
-      .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
-
-    const visiblePosts = posts.filter((post) => !post.isHidden);
-    const latestPostId = visiblePosts.at(-1)?.id ?? null;
-    if (!latestPostId) {
-      return {
-        topicId,
-        state: "read",
-        lastReadPostId: marker?.lastReadPostId ?? null,
-        firstUnreadPostId: null,
-        latestPostId: null,
-      };
-    }
-
-    if (!marker) {
-      return {
-        topicId,
-        state: "new",
-        lastReadPostId: null,
-        firstUnreadPostId: visiblePosts[0]!.id,
-        latestPostId,
-      };
-    }
-
-    const markerIndex = posts.findIndex((post) => post.id === marker.lastReadPostId);
-    if (markerIndex < 0) {
-      throw new ForumStateConflictError("topic read marker does not belong to current topic snapshot");
-    }
-    const firstUnreadPostId = posts.slice(markerIndex + 1).find((post) => !post.isHidden)?.id ?? null;
-    return {
-      topicId,
-      state: firstUnreadPostId ? "unread" : "read",
-      lastReadPostId: marker.lastReadPostId,
-      firstUnreadPostId,
-      latestPostId,
-    };
+    // One visible topic snapshot, one marker and two indexed end-point
+    // lookups; no array of all IDs (including hidden posts) in the Worker.
+    const afterMarker = sql`(${forumPosts.createdAt}, ${forumPosts.id}) >
+      (select marked.created_at, marked.id from forum_posts marked where
+        marked.topic_id = ${forumTopics.id} and marked.id = ${forumTopicReadStates.lastReadPostId})`;
+    const [row] = await database.select({
+      marker: forumTopicReadStates.lastReadPostId,
+      latest: sql<string | null>`(select ${forumPosts.id} from ${forumPosts} where
+        ${forumPosts.topicId} = ${forumTopics.id} and not ${forumPosts.isHidden}
+        order by ${forumPosts.createdAt} desc, ${forumPosts.id} desc limit 1)`,
+      firstUnread: sql<string | null>`(select ${forumPosts.id} from ${forumPosts} where
+        ${forumPosts.topicId} = ${forumTopics.id} and not ${forumPosts.isHidden}
+        and (${forumTopicReadStates.lastReadPostId} is null or ${afterMarker})
+        order by ${forumPosts.createdAt}, ${forumPosts.id} limit 1)`,
+    }).from(forumTopics).leftJoin(forumTopicReadStates, and(
+      eq(forumTopicReadStates.topicId, forumTopics.id), eq(forumTopicReadStates.userId, userId),
+    )).where(and(eq(forumTopics.id, topicId), eq(forumTopics.isHidden, false)));
+    if (!row) return undefined;
+    return { topicId, state: !row.latest ? "read" : !row.marker ? "new" : row.firstUnread ? "unread" : "read",
+      lastReadPostId: row.marker, firstUnreadPostId: row.firstUnread, latestPostId: row.latest };
   }
 
   async advanceTopicReadState(userId: string, topicId: string, postId: string): Promise<ForumTopicReadState> {
@@ -3375,7 +3345,7 @@ export class DrizzleForumRepository {
     return row;
   }
 
-  async readCategory(id: string, pinnedTopicsPerSection = 10): Promise<ForumCategoryPage | undefined> {
+  async readCategory(id: string, pinnedTopicsPerSection = 10, window?: ForumDiscoveryWindow): Promise<ForumCategoryPage | undefined> {
     return this.database.transaction(async (tx) => {
     if (!Number.isInteger(pinnedTopicsPerSection) || pinnedTopicsPerSection < 1 || pinnedTopicsPerSection > 10) {
       throw new RangeError("pinnedTopicsPerSection must be an integer between 1 and 10");
@@ -3385,6 +3355,9 @@ export class DrizzleForumRepository {
         categoryId: forumCategories.id,
         categoryName: forumCategories.name,
         sectionId: forumSections.id,
+        totalSections: sql<number>`(count(${forumSections.id}) over ())::int`,
+        totalTopics: sql<number>`(sum(count(distinct ${forumTopics.id})) over ())::int`,
+        totalMessages: sql<number>`(sum(count(distinct ${forumPosts.id})) over ())::int`,
         sectionName: forumSections.name,
         sectionCreatedAt: forumSections.createdAt,
         topicCount: sql<number>`count(distinct ${forumTopics.id})::int`,
@@ -3402,9 +3375,33 @@ export class DrizzleForumRepository {
       .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
       .where(eq(forumCategories.id, id))
       .groupBy(forumCategories.id, forumCategories.name, forumSections.id, forumSections.name, forumSections.createdAt)
-      .orderBy(asc(forumSections.sortPosition), sql`${forumSections.id} collate "C"`);
+      .orderBy(asc(forumSections.sortPosition), sql`${forumSections.id} collate "C"`)
+      .limit(window?.limit ?? 51).offset(window?.offset ?? 0);
     const first = rows[0];
-    if (!first) return undefined;
+    if (!first) {
+      // A later window may be empty without the category being empty. Use
+      // the public per-section summaries in the same snapshot, with the same
+      // Help service exclusion as the ordinary category listing.
+      const [category] = await tx.select({
+        id:forumCategories.id,
+        name:forumCategories.name,
+        sections:sql<number>`count(${forumSections.id})::int`,
+        topics:sql<number>`coalesce(sum(${forumSectionVisibleCounts.visibleTopicCount}), 0)::int`,
+        messages:sql<number>`coalesce(sum(${forumSectionVisibleCounts.visiblePostCount}), 0)::int`,
+        missing:sql<number>`(count(${forumSections.id}) - count(${forumSectionVisibleCounts.sectionId}))::int`,
+      }).from(forumCategories)
+        .leftJoin(forumSections, and(eq(forumSections.categoryId,forumCategories.id),
+          ne(forumSections.id,HELP_SOLUTIONS_SERVICE_SECTION_ID)))
+        .leftJoin(forumSectionVisibleCounts,eq(forumSectionVisibleCounts.sectionId,forumSections.id))
+        .where(eq(forumCategories.id,id))
+        .groupBy(forumCategories.id,forumCategories.name);
+      if(!category)return undefined;
+      if(category.missing!==0)throw new Error("category section counts missing");
+      return {id:category.id,name:category.name,sections:[],
+        totals:{sections:category.sections,topics:category.topics,messages:category.messages}};
+    }
+    const selectedSectionIds=rows.flatMap(row=>row.sectionId===null?[]:[row.sectionId]);
+    if (!selectedSectionIds.length) return {id:first.categoryId,name:first.categoryName,sections:[]};
 
     const topicActivity = tx
       .select({
@@ -3429,6 +3426,7 @@ export class DrizzleForumRepository {
       .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
       .where(and(
         eq(forumSections.categoryId, id),
+        inArray(forumSections.id, selectedSectionIds),
         ne(forumSections.id, HELP_SOLUTIONS_SERVICE_SECTION_ID),
         eq(forumTopics.isHidden, false),
       ))
@@ -3508,6 +3506,7 @@ export class DrizzleForumRepository {
       .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
       .where(and(
         eq(forumSections.categoryId, id),
+        inArray(forumSections.id, selectedSectionIds),
         ne(forumSections.id, HELP_SOLUTIONS_SERVICE_SECTION_ID),
         eq(forumTopics.isHidden, false),
       ))
@@ -3570,6 +3569,7 @@ export class DrizzleForumRepository {
     return {
       id: first.categoryId,
       name: first.categoryName,
+      totals:{sections:first.totalSections,topics:first.totalTopics,messages:first.totalMessages},
       sections: rows.flatMap((row) => row.sectionId && row.sectionName
         ? [{
             id: row.sectionId,
@@ -3584,27 +3584,34 @@ export class DrizzleForumRepository {
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
-  async readSection(id: string): Promise<ForumSectionPage | undefined> {
+  async readSection(id: string, window?: ForumDiscoveryWindow): Promise<ForumSectionPage | undefined> {
     return this.database.transaction(async (tx) => {
     if (id === HELP_SOLUTIONS_SERVICE_SECTION_ID) return undefined;
     const [section] = await tx
-      .select({ id: forumSections.id, name: forumSections.name, categoryId: forumCategories.id, categoryName: forumCategories.name })
+      .select({
+        id: forumSections.id, name: forumSections.name, categoryId: forumCategories.id, categoryName: forumCategories.name,
+        totalTopics: sql<number | null>`${forumSectionVisibleCounts.visibleTopicCount}::int`,
+        totalMessages: sql<number | null>`${forumSectionVisibleCounts.visiblePostCount}::int`,
+      })
       .from(forumSections)
       .innerJoin(forumCategories, eq(forumCategories.id, forumSections.categoryId))
+      .leftJoin(forumSectionVisibleCounts, eq(forumSectionVisibleCounts.sectionId, forumSections.id))
       .where(eq(forumSections.id, id));
     if (!section) return undefined;
-    const topics = await tx
+    if (section.totalTopics === null || section.totalMessages === null) throw new Error("section counts missing");
+
+    // Select the window before counting its posts. Do not aggregate the entire
+    // section or grant public readers access to private per-topic summaries.
+    const page = tx
       .select({
         id: forumTopics.id,
-        revisionId: forumTopicTitleRevisions.id,
+        revisionId: sql<string>`${forumTopicTitleRevisions.id}`.as("title_revision_id"),
         originalContent: forumTopicTitleRevisions.originalContent,
         sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
-        postCount: sql<number>`count(distinct ${forumPosts.id})::int`,
         createdAt: forumTopics.createdAt,
-        isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
       })
       .from(forumTopics)
       .innerJoin(forumTopicTitleRevisions, and(
@@ -3612,15 +3619,27 @@ export class DrizzleForumRepository {
         eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId),
       ))
       .innerJoin(user, eq(user.id, forumTopics.authorId))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .leftJoin(forumTopicPins, eq(forumTopicPins.topicId, forumTopics.id))
       .where(and(eq(forumTopics.sectionId, id), eq(forumTopics.isHidden, false)))
-      .groupBy(forumTopics.id, forumTopicTitleRevisions.id, user.id, user.name,
-        user.deactivatedAt, user.deactivatedByUserId, user.retainAtLeastUntil, forumTopicPins.topicId)
-      .orderBy(asc(forumTopics.createdAt), asc(forumTopics.id));
+      .orderBy(asc(forumTopics.createdAt), asc(forumTopics.id))
+      .limit(window?.limit ?? 51).offset(window?.offset ?? 0)
+      .as("section_topic_window");
+    const topics = await tx.select({
+      id: page.id, revisionId: page.revisionId, originalContent: page.originalContent, sourceLocale: page.sourceLocale,
+      authorId: page.authorId, authorName: page.authorName, authorDeactivatedAt: page.authorDeactivatedAt,
+      authorDeactivatedByUserId: page.authorDeactivatedByUserId, authorRetainAtLeastUntil: page.authorRetainAtLeastUntil,
+      createdAt: page.createdAt,
+      postCount: sql<number>`(select count(*)::int from ${forumPosts}
+        where ${forumPosts.topicId} = ${page.id} and not ${forumPosts.isHidden})`,
+      isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
+    })
+      .from(page)
+      .leftJoin(forumTopicPins, eq(forumTopicPins.topicId, page.id))
+      .orderBy(asc(page.createdAt), asc(page.id));
     const tagsByTopic = await this.readTagsForTopics(topics.map((topic) => topic.id), tx);
     return {
       id: section.id,
+      totalTopics: section.totalTopics,
+      totalMessages: section.totalMessages,
       name: section.name,
       category: { id: section.categoryId, name: section.categoryName },
       topics: topics.map((topic) => {
@@ -3640,8 +3659,9 @@ export class DrizzleForumRepository {
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
-  async readTopicPage(id: string): Promise<ForumTopicPage | undefined> {
+  async readTopicPage(id: string, projection: ForumTopicReadProjection): Promise<ForumTopicPage | undefined> {
     return this.database.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('statement_timeout', '5s', true)`);
     const [topic] = await tx
       .select({
         id: forumTopics.id, sectionId: forumSections.id, sectionName: forumSections.name,
@@ -3671,7 +3691,14 @@ export class DrizzleForumRepository {
     const topicAuthor = projectForumPublicAuthor(topic);
     const tags = await this.readTagsForTopics([id], tx);
     const duplicatePresentation = (await this.readHelpDuplicatePresentations([id], tx)).get(id);
-    const posts = await tx
+    const window = "window" in projection
+      ? await this.topicWindow(tx, id, projection.window, topic.bestAnswerPostId) : undefined;
+    if (window === null) return undefined;
+    const windowIds = window ? [...new Set([...window.pagePostIds,
+      ...(window.firstPostId ? [window.firstPostId] : []),
+      ...(topic.bestAnswerPostId ? [topic.bestAnswerPostId] : [])])] : undefined;
+    const point = "postId" in projection ? projection.postId : undefined;
+    const posts = point === null || windowIds?.length === 0 ? [] : await tx
       .select({
         id: forumPosts.id, topicId: forumPosts.topicId, authorId: forumPosts.authorId,
         isHidden: forumPosts.isHidden,
@@ -3693,7 +3720,7 @@ export class DrizzleForumRepository {
         eq(forumPostRevisions.id, forumPosts.currentRevisionId),
         eq(forumPosts.isHidden, false),
       ))
-      .where(eq(forumPosts.topicId, id))
+      .where(and(eq(forumPosts.topicId, id), windowIds ? inArray(forumPosts.id, windowIds) : point !== undefined && point !== null ? eq(forumPosts.id, point) : undefined))
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
     // A hidden post must never join attachment metadata into the public snapshot.
     const visiblePostIds = posts.filter((post) => !post.isHidden).map((post) => post.id);
@@ -3728,6 +3755,7 @@ export class DrizzleForumRepository {
       title: { id: topic.revisionId, originalContent: topic.originalContent, sourceLocale: topic.sourceLocale },
       section: { id: topic.sectionId, name: topic.sectionName, category: { id: topic.categoryId, name: topic.categoryName } },
       tags: tags.get(id) ?? [],
+      ...(window ? { window } : {}),
       posts: posts.map((post): ForumThreadPost => {
         if (post.isHidden) {
           return {
@@ -3755,6 +3783,88 @@ export class DrizzleForumRepository {
       }),
     };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  }
+
+  // No body/revision/attachment is loaded until this bounded keyset is known.
+  // The SQL cursor resolves the persisted timestamp itself (no JS millisecond
+  // rounding). Hidden posts retain their public slot, not their metadata.
+  private async topicWindow(tx: ForumTransaction, topicId: string, request: ForumTopicWindowRequest,
+    bestAnswerPostId: string | null): Promise<ForumTopicWindow | null> {
+    const pageSize = 50;
+    const inTopic = eq(forumPosts.topicId, topicId);
+    const cursorTuple = (id: string) => sql`(select cursor_post.created_at, cursor_post.id from forum_posts cursor_post
+      where cursor_post.topic_id = ${topicId} and cursor_post.id = ${id})`;
+    const key = sql`(${forumPosts.createdAt}, ${forumPosts.id})`;
+    const before = request.direction === "before";
+    const seek = request.direction === "first" ? undefined
+      : request.direction === "before" ? sql`${key} < ${cursorTuple(request.anchor)}`
+      : request.direction === "after" ? sql`${key} > ${cursorTuple(request.anchor)}`
+      : sql`${key} >= ${cursorTuple(request.anchor)}`;
+    const selected = await tx.select({ id: forumPosts.id, parent: forumPosts.parentPostId })
+      .from(forumPosts).where(and(inTopic, seek))
+      .orderBy(before ? desc(forumPosts.createdAt) : asc(forumPosts.createdAt),
+        before ? desc(forumPosts.id) : asc(forumPosts.id)).limit(pageSize + 1);
+    const hasMore = selected.length > pageSize;
+    const page = selected.slice(0, pageSize);
+    if (before) page.reverse();
+    if (!page.length && request.direction !== "first") return null;
+    const first = page[0]?.id ?? null;
+    const last = page.at(-1)?.id ?? null;
+    const root = request.direction === "first" ? first : (await tx.select({ id: forumPosts.id })
+      .from(forumPosts).where(inTopic).orderBy(asc(forumPosts.createdAt), asc(forumPosts.id)).limit(1))[0]?.id ?? null;
+    const pagePostIds = page.map((post) => post.id);
+    const delivered = [...new Set([...pagePostIds, ...(root ? [root] : []),
+      ...(bestAnswerPostId ? [bestAnswerPostId] : [])])];
+    const moreReplyParents = delivered.length ? await tx.select({ id: forumPosts.id }).from(forumPosts)
+      .where(and(inTopic, inArray(forumPosts.id, delivered), sql`exists (select 1 from forum_posts reply
+        where reply.topic_id = ${topicId} and reply.parent_post_id = ${forumPosts.id}
+        and reply.id not in (${sql.join(delivered.map(id => sql`${id}`), sql`,`)}))`)) : [];
+    let replyList: ForumTopicWindow["replyList"];
+    if (request.direction === "at" && request.replyList) {
+      const parent = request.anchor;
+      const after = request.replyList.after;
+      const replySeek = after ? sql`${key} > (select r.created_at, r.id from forum_posts r where
+        r.topic_id = ${topicId} and r.parent_post_id = ${parent} and r.id = ${after})` : undefined;
+      const replies = await tx.select({ id: forumPosts.id }).from(forumPosts)
+        .where(and(inTopic, eq(forumPosts.parentPostId, parent), replySeek))
+        .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id)).limit(pageSize + 1);
+      const ids = replies.slice(0, pageSize).map(row => row.id);
+      replyList = { parent, ids, next: replies.length > pageSize ? ids.at(-1)! : null };
+    }
+    const ordinals: Record<string, number> = Object.create(null);
+    const external = new Set(page.map((p) => p.parent).filter((id): id is string => !!id && !pagePostIds.includes(id)));
+    if (bestAnswerPostId && !pagePostIds.includes(bestAnswerPostId)) {
+      external.add(bestAnswerPostId);
+      const [best] = await tx.select({ parentId: forumPosts.parentPostId }).from(forumPosts)
+        .where(and(inTopic, eq(forumPosts.id, bestAnswerPostId))).limit(1);
+      if (best?.parentId && !pagePostIds.includes(best.parentId)) external.add(best.parentId);
+    }
+    if (root) { ordinals[root] = 1; external.delete(root); }
+    for (const id of replyList?.ids ?? []) if (!pagePostIds.includes(id)) external.add(id);
+    if (first && first !== root) external.add(first);
+    if (external.size) {
+      // Resolve all requested ordinals in one ordered prefix scan. Index
+      // seeks still select the small page; numbering never does N prefix scans.
+      const ids = [...external];
+      const ranks = await tx.execute<{id: string; ordinal: string}>(sql`
+        select ranked.id, ranked.ordinal::text ordinal
+        from (
+          select id, row_number() over(order by created_at, id) ordinal
+          from forum_posts
+          where topic_id = ${topicId} and (created_at, id) <= (
+            select created_at, id from forum_posts
+            where topic_id = ${topicId} and id in (${sql.join(ids.map(id => sql`${id}`), sql`,`)})
+            order by created_at desc, id desc limit 1
+          )
+        ) ranked
+        where ranked.id in (${sql.join(ids.map(id => sql`${id}`), sql`,`)})`);
+      for (const row of ranks.rows) ordinals[row.id] = Number(row.ordinal);
+    }
+    const firstOrdinal = first ? ordinals[first] ?? 1 : 0;
+    return { firstPostId: root, pagePostIds, firstOrdinal, externalOrdinals: ordinals,
+      moreReplyParents: moreReplyParents.map(row => row.id), ...(replyList ? { replyList } : {}),
+      previous: first && firstOrdinal > 1 ? first : null,
+      next: before ? last : hasMore ? last : null };
   }
 
   async readPostLocation(postId: string) {
@@ -5074,7 +5184,7 @@ export class DrizzleForumRepository {
   /** Resolve the post's topic first, then lock the topic before the post and actor. */
   private async lockVisibleSourceLocalePost(
     tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0], postId: string,
-  ): Promise<{ authorId: string; revisionId: string }> {
+  ): Promise<{ authorId: string; revisionId: string; topicId: string }> {
     const [location] = await tx.select({ topicId: forumPosts.topicId })
       .from(forumPosts).where(eq(forumPosts.id, postId));
     if (!location) throw new ForumEntityNotFoundError("source locale content does not exist");
@@ -5089,6 +5199,51 @@ export class DrizzleForumRepository {
     if (!post || post.isHidden || post.topicId !== location.topicId)
       throw new ForumEntityNotFoundError("source locale content does not exist");
     return post;
+  }
+
+  /** Admit and publish on the same locked view. No private revision check or
+   * content read occurs before visibility, actor scope and measure admission. */
+  async applySourceLocaleCorrection(input: { kind: "topic" | "post"; contentId: string; topicId: string;
+    actorId: string; scope: "own" | "any"; expectedRevisionId: string; sourceLocale: string }) {
+    return this.database.transaction(async tx => {
+      let content: { authorId: string; revisionId: string };
+      if (input.kind === "topic") {
+        const [topic] = await tx.select({ authorId: forumTopics.authorId, revisionId: forumTopics.currentTitleRevisionId })
+          .from(forumTopics).where(and(eq(forumTopics.id, input.topicId), eq(forumTopics.isHidden, false)))
+          .for("no key update");
+        if (!topic || input.contentId !== input.topicId) throw new ForumEntityNotFoundError("source locale content does not exist");
+        content = topic;
+      } else {
+        const post = await this.lockVisibleSourceLocalePost(tx, input.contentId);
+        if (post.topicId !== input.topicId) throw new ForumEntityNotFoundError("source locale content does not exist");
+        content = post;
+      }
+      await assertActiveAccountForDrizzleMutation(tx, input.actorId);
+      if (input.scope === "own" && content.authorId !== input.actorId)
+        throw new ForumAuthorizationError("actor cannot correct another author's source locale");
+      if (input.scope === "any") await this.measureAdmission(tx, input.actorId, "admin.forum");
+      if (content.revisionId !== input.expectedRevisionId) throw new ForumStateConflictError("source locale current revision changed");
+      const revisions = input.kind === "topic" ? forumTopicTitleRevisions : forumPostRevisions;
+      const [source] = await tx.select({ originalContent: revisions.originalContent, sourceLocale: revisions.sourceLocale })
+        .from(revisions).where(eq(revisions.id, content.revisionId));
+      if (!source) throw new ForumStateConflictError("source locale current revision missing");
+      if (source.sourceLocale === input.sourceLocale) return;
+      const revision = { id: crypto.randomUUID(), originalContent: source.originalContent, sourceLocale: input.sourceLocale };
+      if (input.kind === "topic") {
+        await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId: input.topicId, authorId: input.actorId });
+        await tx.update(forumTopics).set({ currentTitleRevisionId: revision.id }).where(eq(forumTopics.id, input.topicId));
+        if (input.scope === "any") await appendForumHistory(tx, input.actorId, { action: "topic.sourceLocaleCorrected",
+          targetType: "topic", targetId: input.topicId, context: { before: source.sourceLocale, after: input.sourceLocale,
+            previousRevisionId: content.revisionId, revisionId: revision.id } });
+      } else {
+        await tx.insert(forumPostRevisions).values({ ...revision, postId: input.contentId, authorId: input.actorId });
+        await tx.update(forumPosts).set({ currentRevisionId: revision.id }).where(eq(forumPosts.id, input.contentId));
+        if (input.scope === "any") await appendForumHistory(tx, input.actorId, { action: "post.sourceLocaleCorrected",
+          targetType: "post", targetId: input.contentId, context: { topicId: input.topicId, before: source.sourceLocale,
+            after: input.sourceLocale, previousRevisionId: content.revisionId, revisionId: revision.id } });
+      }
+      return revision;
+    });
   }
 
   /** Same-locale source correction is a success boundary even without a new revision. */
@@ -5109,12 +5264,12 @@ export class DrizzleForumRepository {
       } else {
         content = await this.lockVisibleSourceLocalePost(tx, input.contentId);
       }
-      if (content.revisionId !== input.expectedRevisionId)
-        throw new ForumStateConflictError("source locale current revision changed");
       if (input.scope === "own" && content.authorId !== input.actorId)
         throw new ForumAuthorizationError("actor cannot correct another author's source locale");
       await assertActiveAccountForDrizzleMutation(tx, input.actorId);
       if (input.scope === "any") await this.measureAdmission(tx, input.actorId, "admin.forum");
+      if (content.revisionId !== input.expectedRevisionId)
+        throw new ForumStateConflictError("source locale current revision changed");
     });
   }
 
@@ -5141,8 +5296,9 @@ export class DrizzleForumRepository {
       ));
       if (!current) throw new ForumEntityNotFoundError("current title revision does not exist");
       if (current.originalContent === input.title) return current;
+      const editedAt = await enforceForumEditCooldown(tx, input.actorId, this.writePolicy);
       const revision = { id: crypto.randomUUID(), originalContent: input.title, sourceLocale: "und" };
-      await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId: input.topicId, authorId: input.actorId });
+      await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId: input.topicId, authorId: input.actorId, createdAt: editedAt });
       const updated = await tx.update(forumTopics).set({ currentTitleRevisionId: revision.id })
         .where(and(eq(forumTopics.id, input.topicId), eq(forumTopics.currentTitleRevisionId, input.expectedRevisionId)))
         .returning({ id: forumTopics.id });
@@ -5153,10 +5309,11 @@ export class DrizzleForumRepository {
 
   async reviseTopicTitle(topicId: string, expectedRevisionId: string, revision: ForumRevisionContent, authorId: string, correctionScope?: "own" | "any") {
     return this.database.transaction(async (tx) => {
-      const [topic] = await tx.select({ isHidden: forumTopics.isHidden }).from(forumTopics)
+      const [topic] = await tx.select({ isHidden: forumTopics.isHidden, authorId: forumTopics.authorId }).from(forumTopics)
         .where(eq(forumTopics.id, topicId)).for("no key update");
       if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
       await assertActiveAccountForDrizzleMutation(tx, authorId);
+      if (correctionScope === "own" && topic.authorId !== authorId) throw new ForumAuthorizationError("actor cannot correct another author's source locale");
       if (correctionScope === "any") await this.measureAdmission(tx, authorId, "admin.forum");
       const [previous]=correctionScope==="any"?await tx.select({sourceLocale:forumTopicTitleRevisions.sourceLocale}).from(forumTopicTitleRevisions).where(eq(forumTopicTitleRevisions.id,expectedRevisionId)):[];
       await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId, authorId });
@@ -5172,8 +5329,9 @@ export class DrizzleForumRepository {
 
   async revisePostBody(postId: string, expectedRevisionId: string, revision: ForumRevisionContent, authorId: string, correctionScope?: "own" | "any") {
     return this.database.transaction(async (tx) => {
-      await this.lockVisibleSourceLocalePost(tx, postId);
+      const content = await this.lockVisibleSourceLocalePost(tx, postId);
       await assertActiveAccountForDrizzleMutation(tx, authorId);
+      if (correctionScope === "own" && content.authorId !== authorId) throw new ForumAuthorizationError("actor cannot correct another author's source locale");
       if (correctionScope === "any") await this.measureAdmission(tx, authorId, "admin.forum");
       const [previous]=correctionScope==="any"?await tx.select({sourceLocale:forumPostRevisions.sourceLocale}).from(forumPostRevisions).where(eq(forumPostRevisions.id,expectedRevisionId)):[];
       await tx.insert(forumPostRevisions).values({ ...revision, postId, authorId });
@@ -5243,12 +5401,25 @@ export class DrizzleForumRepository {
       if (!input.body.trim() && input.attachmentIds.length === 0 && retained.length === 0)
         throw new ForumStateConflictError("post requires body or attachments");
       const removed = existing.filter((item) => !retained.includes(item.id)).map((item) => item.id);
+      const [currentBody] = await tx.select({ originalContent: forumPostRevisions.originalContent })
+        .from(forumPostRevisions).where(and(
+          eq(forumPostRevisions.postId, input.postId), eq(forumPostRevisions.id, post.revisionId),
+        ));
+      if (!currentBody) throw new ForumEntityNotFoundError("current body revision does not exist");
+      if (currentBody.originalContent === input.body && !removed.length && !input.attachmentIds.length) {
+        // Preserve generation retirement and replay evidence, but don't create
+        // an immutable revision or consume the edit budget for an exact no-op.
+        await this.finishPublishedDraft(tx, input.actorId, draft, input.postId, changes);
+        await this.recordPublicationReceipt(tx, input.actorId, draft, fingerprint, input.topicId, input.postId);
+        facts.captureFileReferences(input.postId, input.actorId, changes);
+        return;
+      }
+      const now = await enforceForumEditCooldown(tx, input.actorId, this.writePolicy);
       if (removed.length) changes.removed.push(...await tx.delete(forumPostAttachments).where(and(
         eq(forumPostAttachments.postId, input.postId), inArray(forumPostAttachments.attachmentId, removed),
       )).returning({attachmentId:forumPostAttachments.attachmentId,
         referenceCreatedAt:sql<string>`to_char(${forumPostAttachments.createdAt} at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
         operationAt:sql<string>`to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`}));
-      const now = new Date();
       const revisionId = crypto.randomUUID();
       await tx.insert(forumPostRevisions).values({
         id: revisionId, postId: input.postId, authorId: input.actorId,
@@ -5417,6 +5588,23 @@ async function enforceForumWriteCooldown(
     .orderBy(desc(forumPosts.createdAt), desc(forumPosts.id))
     .limit(1);
   return enforceCooldownFromLatest(latest?.createdAt, policy);
+}
+
+async function enforceForumEditCooldown(
+  tx: ForumTransaction,
+  actorId: string,
+  policy: ForumWritePolicy,
+): Promise<Date> {
+  // Called only after the exact no-op/replay checks for a real own-title/body
+  // edit. Account admission already holds the actor mutex through COMMIT.
+  // Initial publication and source-locale corrections are not edit activity.
+  const [state] = await tx.select({ lastEditedAt: forumEditAdmission.lastEditedAt })
+    .from(forumEditAdmission).where(eq(forumEditAdmission.actorId, actorId));
+  const now = enforceCooldownFromLatest(state?.lastEditedAt, policy);
+  await tx.insert(forumEditAdmission).values({ actorId, lastEditedAt: now })
+    .onConflictDoUpdate({ target: forumEditAdmission.actorId, set: { lastEditedAt: now } });
+  // Any following revision/CAS/attachment failure rolls this stamp back too.
+  return now;
 }
 
 async function enforceHelpSignalWriteCooldown(
