@@ -403,7 +403,10 @@ History. Its admission, header route and protected Appeal review/context/evidenc
 resources independently accept `forum.complaint.appeal.review` without requiring
 `forum.complaint.review`. Reporter identity is additionally projected only with
 `forum.complaint.reporterIdentity.read`. Resolution uses the existing authoritative
-Appeal command and CAS/replay boundary. A reviewer other than the initial
+Appeal command and CAS/replay boundary. The full Appeal review view is bound to
+the account that loaded it. Its resolution form must submit an `expectedUserId`
+matching the current session; a mismatch returns `409` before resolution. Current
+session and appeal-review permissions remain authoritative. A reviewer other than the initial
 Decision reviewer is preferred, not mandatory; review never deadlocks merely
 because the same moderator is the only eligible reviewer.
 

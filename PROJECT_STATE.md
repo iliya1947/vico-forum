@@ -48,7 +48,7 @@ Vico Forum находится в pre-release разработке.
 - PostgreSQL 17 + Drizzle ORM `0.45.2`;
 - Better Auth `1.7.7` + PostgreSQL Drizzle adapter;
 - generic `/:locale/*`, runtime `LocaleRegistry`, BCP-47, LTR/RTL и request-scoped i18next;
-- repository migration history: `0000`–`0078` (Watch `0068_topic_watch`; Bookmarks `0069_topic_bookmarks`; personal Mute/Block `0070_personal_filters`; moderation visibility `0071_moderation_visibility_foundation`; forum structure `0072_forum_structure_foundation`; authentication lifecycle `0073`–`0078`: uniqueness, lifecycle budgets и auth observations);
+- repository migration history: `0000`–`0083` (Watch `0068_topic_watch`; Bookmarks `0069_topic_bookmarks`; personal Mute/Block `0070_personal_filters`; moderation visibility `0071_moderation_visibility_foundation`; forum structure `0072_forum_structure_foundation`; authentication lifecycle `0073`–`0078`: uniqueness, lifecycle budgets и auth observations; безопасность и производительность форума `0079`–`0083`);
 - externally accepted migration evidence: `0000`–`0020`.
 
 ## Реализованный продукт
