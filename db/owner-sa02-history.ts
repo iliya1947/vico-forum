@@ -38,6 +38,8 @@ export interface OwnerHistoryEntry {
   values: OwnerHistoryPayload;
 }
 export interface OwnerHistoryPage {entries:OwnerHistoryEntry[]; next:string|null; coverage?:OwnerSourceCoverage[]}
+const DEFAULT_OWNER_HISTORY_LIMIT = 25;
+
 export interface OwnerHistoryOptions {
   area?: OwnerHistoryArea;
   monitorKey?: OwnerHistoryMonitor;
@@ -196,7 +198,7 @@ export function parseOwnerHistoryCursor(value:string|undefined,options:OwnerHist
       const parsed=JSON.parse(decoded),f=parsed?.filters;
       if(!parsed||Object.keys(parsed).sort().join(",")!=="area,at,filters,id,monitor,origin,v"||parsed.v!==2
         ||!f||Object.keys(f).sort().join(",")!=="area,from,kind,monitor,origin,pageSize,until"
-        ||f.area!==scope.area||f.monitor!==scope.monitor||f.origin!==filters.origin||f.kind!==filters.kind||f.from!==filters.from||f.until!==filters.until||f.pageSize!==(options.limit??25))throw new Error("Filter-bound cursor mismatch");
+        ||f.area!==scope.area||f.monitor!==scope.monitor||f.origin!==filters.origin||f.kind!==filters.kind||f.from!==filters.from||f.until!==filters.until||f.pageSize!==(options.limit??DEFAULT_OWNER_HISTORY_LIMIT))throw new Error("Filter-bound cursor mismatch");
       const {filters:ignored,...legacy}=parsed;void ignored;
       const cursor=checkedCursorShape({...legacy,v:1},scope);
       if((filters.origin!==null&&cursor.origin!==filters.origin)||
@@ -414,9 +416,9 @@ const TIMELINE_SQL=timelineSql();
 
 export class PostgresOwnerSa02History {
   constructor(private readonly pool:Pick<Pool,"query">){}
-  async readTimeline(options:OwnerHistoryOptions={}):Promise<OwnerHistoryPage> {
+  async readTimeline(options:OwnerHistoryOptions={},continuation:"same-page"|"events"="same-page"):Promise<OwnerHistoryPage> {
     const filters=checkedFilters(options),scope=filters.scope;
-    const limit=options.limit??25;
+    const limit=options.limit??DEFAULT_OWNER_HISTORY_LIMIT;
     if(!Number.isInteger(limit) || limit<1 || limit>50)
       throw new Error("Invalid Owner History limit");
     const cursor=parseOwnerHistoryCursor(options.before,options);
@@ -428,7 +430,8 @@ export class PostgresOwnerSa02History {
     const rows=result.rows.slice(0,limit);
     const entries=rows.map(readRow);
     const last=rows.at(-1);
-    return {entries,next:result.rows.length>limit && last ? encodeCursor(last,filters,limit) : null,
+    const nextLimit=continuation==="events"?DEFAULT_OWNER_HISTORY_LIMIT:limit;
+    return {entries,next:result.rows.length>limit && last ? encodeCursor(last,filters,nextLimit) : null,
       coverage:await readNativeHistoryCoverage(this.pool,undefined,
         (!scope.area||scope.area==="administration")&&(!scope.monitor||scope.monitor==="administration.measures")&&
         (filters.origin===null||filters.origin==="measure-appeal-moot")&&
