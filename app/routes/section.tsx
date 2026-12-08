@@ -1,3 +1,4 @@
+import { registryForRequest } from "../localization/request-context";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
@@ -39,13 +40,19 @@ export const loader = forumReadLoader(async function loader({ params, context, r
   const loadedSection = await forumReaderForRequest(context).readSection(params.sectionId ?? "",discoveryWindow(routePage));
   if (!loadedSection) throw new Response("Not Found", { status: 404 });
   const window={...loadedSection,topics:loadedSection.topics.slice(0,DISCOVERY_PAGE_SIZE)};
-  const section = window.topics.some((topic) => topic.authorIdentityKind === "deleted")
-    ? {
-        ...window,
-        topics: window.topics.map((topic) => topic.authorIdentityKind === "deleted"
-          ? { ...topic, authorName: DELETED_USER_NAME } : topic),
-      }
-    : window;
+  const referenceTime = new Date().toISOString();
+  const registry = window.topics.length ? (await registryForRequest(context)).registry : null;
+  const section = {
+    ...window,
+    topics: window.topics.map((topic) => ({
+      ...topic,
+      ...(topic.authorIdentityKind === "deleted" ? { authorName: DELETED_USER_NAME } : {}),
+      activityAt: topic.activityAt?.toISOString(),
+      titleDirection: topic.title.sourceLocale === "und"
+        ? "auto" as const
+        : (registry?.find(topic.title.sourceLocale)?.locale.direction ?? "auto"),
+    })),
+  };
   const session = authSessionForRequest(context);
   let canCreateTopic = false;
   let canUploadAttachments = false;
@@ -72,7 +79,7 @@ export const loader = forumReadLoader(async function loader({ params, context, r
       // Public section reads remain available when optional presentation authorization is unavailable.
     }
   }
-  return data({accountId:session?.user.id,routePage,more:loadedSection.topics.length>DISCOVERY_PAGE_SIZE, locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates },
+  return data({accountId:session?.user.id,routePage,more:loadedSection.topics.length>DISCOVERY_PAGE_SIZE, locale: params.locale ?? "en", section, referenceTime, canCreateTopic, canUploadAttachments, topicReadStates },
     { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
 });
 

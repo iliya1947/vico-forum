@@ -261,6 +261,7 @@ export interface ForumSectionTopicSummary {
   authorIdentityKind?: "deleted";
   id: string;
   title: string;
+  sourceLocale?: string;
   authorName: string;
   activityAt: Date;
 }
@@ -423,6 +424,10 @@ export interface ForumTopicSummary {
   title: ForumRevisionContent;
   authorName: string;
   postCount: number;
+  // Lightweight readers may omit detail; absence must not mean zero.
+  replyCount?: number;
+  isSolved?: boolean;
+  activityAt?: Date;
   createdAt: Date;
   isPinned: boolean;
   tags: ForumTag[];
@@ -3408,6 +3413,7 @@ export class DrizzleForumRepository {
         sectionId: forumTopics.sectionId,
         id: forumTopics.id,
         title: forumTopicTitleRevisions.originalContent,
+        sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -3439,6 +3445,7 @@ export class DrizzleForumRepository {
         sectionId: topicActivity.sectionId,
         id: topicActivity.id,
         title: topicActivity.title,
+        sourceLocale: topicActivity.sourceLocale,
         authorId: topicActivity.authorId, authorName: topicActivity.authorName,
         authorDeactivatedAt: topicActivity.authorDeactivatedAt,
         authorDeactivatedByUserId: topicActivity.authorDeactivatedByUserId,
@@ -3457,6 +3464,7 @@ export class DrizzleForumRepository {
         sectionId: rankedTopics.sectionId,
         id: rankedTopics.id,
         title: rankedTopics.title,
+        sourceLocale: rankedTopics.sourceLocale,
         authorId: rankedTopics.authorId, authorName: rankedTopics.authorName,
         authorDeactivatedAt: rankedTopics.authorDeactivatedAt,
         authorDeactivatedByUserId: rankedTopics.authorDeactivatedByUserId,
@@ -3474,6 +3482,7 @@ export class DrizzleForumRepository {
       list.push({
         id: topic.id,
         title: topic.title,
+        sourceLocale: topic.sourceLocale,
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         activityAt: topic.activityAt,
@@ -3486,6 +3495,7 @@ export class DrizzleForumRepository {
         sectionId: forumTopics.sectionId,
         id: forumTopics.id,
         title: forumTopicTitleRevisions.originalContent,
+        sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -3524,6 +3534,7 @@ export class DrizzleForumRepository {
         sectionId: pinnedActivity.sectionId,
         id: pinnedActivity.id,
         title: pinnedActivity.title,
+        sourceLocale: pinnedActivity.sourceLocale,
         authorId: pinnedActivity.authorId, authorName: pinnedActivity.authorName,
         authorDeactivatedAt: pinnedActivity.authorDeactivatedAt,
         authorDeactivatedByUserId: pinnedActivity.authorDeactivatedByUserId,
@@ -3542,6 +3553,7 @@ export class DrizzleForumRepository {
         sectionId: rankedPinned.sectionId,
         id: rankedPinned.id,
         title: rankedPinned.title,
+        sourceLocale: rankedPinned.sourceLocale,
         authorId: rankedPinned.authorId, authorName: rankedPinned.authorName,
         authorDeactivatedAt: rankedPinned.authorDeactivatedAt,
         authorDeactivatedByUserId: rankedPinned.authorDeactivatedByUserId,
@@ -3559,6 +3571,7 @@ export class DrizzleForumRepository {
       list.push({
         id: topic.id,
         title: topic.title,
+        sourceLocale: topic.sourceLocale,
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         activityAt: topic.activityAt,
@@ -3612,6 +3625,7 @@ export class DrizzleForumRepository {
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
         createdAt: forumTopics.createdAt,
+        isSolved: forumTopics.isSolved,
       })
       .from(forumTopics)
       .innerJoin(forumTopicTitleRevisions, and(
@@ -3630,6 +3644,13 @@ export class DrizzleForumRepository {
       createdAt: page.createdAt,
       postCount: sql<number>`(select count(*)::int from ${forumPosts}
         where ${forumPosts.topicId} = ${page.id} and not ${forumPosts.isHidden})`,
+      replyCount: sql<number>`(select count(*)::int from ${forumPosts}
+        where ${forumPosts.topicId} = ${page.id} and not ${forumPosts.isHidden}
+          and ${forumPosts.id} <> (select root.id from forum_posts root
+            where root.topic_id = ${page.id} order by root.created_at, root.id limit 1))`,
+      isSolved: page.isSolved,
+      activityAt: sql`greatest(${page.createdAt}, (select max(${forumPosts.createdAt}) from ${forumPosts}
+        where ${forumPosts.topicId} = ${page.id} and not ${forumPosts.isHidden}))`.mapWith(forumTopics.createdAt),
       isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
     })
       .from(page)
@@ -3650,6 +3671,9 @@ export class DrizzleForumRepository {
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         postCount: topic.postCount,
+        replyCount: topic.replyCount,
+        isSolved: topic.isSolved,
+        activityAt: topic.activityAt,
         createdAt: topic.createdAt,
         isPinned: topic.isPinned,
         tags: tagsByTopic.get(topic.id) ?? [],
