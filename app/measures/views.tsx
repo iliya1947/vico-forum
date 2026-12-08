@@ -135,9 +135,17 @@ export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): 
   }
   let date:Date;
   if(mode==="date") {
-    const value=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]")?.value;
+    const field=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]");
+    const value=field?.value;
     if(!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value))return;
     date=new Date(value+"Z");
+    const initial=field?.dataset.initialExpiry;
+    if(initial) {
+      const current=new Date(initial);
+      const visibleSeconds=Math.floor(current.getTime()/1000)*1000;
+      // The date field displays whole seconds; unchanged display must carry the stored instant.
+      if(date.getTime()===visibleSeconds)date=current;
+    }
   } else {
     if(!Number.isFinite(hours) || !hours || hours<=0)return;
     date=new Date(now+hours*60*60*1000);
@@ -201,7 +209,7 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
       </label>
     </>}
     {mode==="date"&&<label>{t("measuresDurationEnd")}
-      <input data-measure-expiry-date type="datetime-local" step={1} required
+      <input data-measure-expiry-date data-initial-expiry={initial ?? undefined} type="datetime-local" step={1} required
         defaultValue={initial?new Date(initial).toISOString().slice(0,19):""}
         onInput={event=>event.currentTarget.setCustomValidity("")} dir="ltr"/>
     </label>}
