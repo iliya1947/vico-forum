@@ -20,11 +20,12 @@ import { GroupedMeasures } from "../measures/views";
 import { adminMeasuresPath } from "../measures/paths";
 
 export function ProfileView({ locale, profile, isSelf = false, canEditProfile = true,
-  editing = false, saved = false, privileged = {}, feedback,
+  editing = false, saved = false, onBeginSaveReceipt, privileged = {}, feedback,
   blockActorId = null, blockState = null }: {
   locale: string; profile: Omit<ForumProfile, "joinedAt"> & { joinedAt: string };
   isSelf?: boolean; canEditProfile?: boolean; privileged?: ProfilePrivilegedSections;
   editing?: boolean; saved?: boolean; feedback?: ProfileActionData;
+  onBeginSaveReceipt?: (token: string) => void;
   blockActorId?: string | null; blockState?: PersonalFilterState | null;
 }) {
   const { t } = useTranslation("common");
@@ -86,8 +87,16 @@ export function ProfileView({ locale, profile, isSelf = false, canEditProfile = 
         <div><dt>{t("profileBestAnswers")}</dt><dd>{new Intl.NumberFormat(locale).format(profile.bestAnswerCount)}</dd></div>
       </dl>
       {currentIsSelf && saved && !editing && <p className="profile-feedback" role="status">{t("profileSaved")}</p>}
-      {editing && currentIsSelf && canEditProfile && !isDeleted ? <Form className="profile-form" method="post" action={`${path}?edit=1`} aria-label={t("profileEdit")} aria-busy={pending}>
+      {editing && currentIsSelf && canEditProfile && !isDeleted ? <Form className="profile-form" method="post" action={`${path}?edit=1`}
+        aria-label={t("profileEdit")} aria-busy={pending} onSubmit={event => {
+          if (event.defaultPrevented || !onBeginSaveReceipt) return;
+          const input = event.currentTarget.elements.namedItem("profileReceipt");
+          if (!(input instanceof HTMLInputElement)) return;
+          input.value = globalThis.crypto?.randomUUID?.() ?? "";
+          onBeginSaveReceipt(input.value);
+        }}>
         <input type="hidden" name="intent" value="save-profile" />
+        <input type="hidden" name="profileReceipt" defaultValue="" />
         {visibleFeedback && <p className="profile-feedback is-error" role="alert">{t(visibleFeedback.error === "invalid" ? "profileInvalid" : `profileError_${visibleFeedback.error}`)}</p>}
         <label htmlFor="profile-bio">{t("profileBio")}</label><p id="profile-bio-hint">{t("profileBioHint")}</p>
         <textarea id="profile-bio" name="bio" rows={4} defaultValue={fields.bio} aria-describedby="profile-bio-hint" maxLength={PROFILE_BIO_LIMIT * 2} dir="auto" />
