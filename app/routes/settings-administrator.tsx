@@ -14,7 +14,7 @@ import {
   type AttentionEntryMode, type AttentionEntryGroup,
 } from "../settings/workspace-access";
 import {
-  useAdministratorPreferences, updateAdministratorPreferences,
+  useAdministratorPreferenceSnapshot, retryAdministratorPreferences, updateAdministratorPreferences,
   selectAdminEntry, selectAttentionEntry,
 } from "../settings/administrator-preferences";
 import { SettingsShell } from "../settings/shell";
@@ -92,7 +92,7 @@ export default function SettingsAdministratorRoute() {
   const headerAccountId = useHeaderAuthUser()?.id;
   // A still-mounted route must never read/write account A's browser preferences for B.
   const accountId = headerAccountId === state.accountId ? state.accountId : null;
-  const prefs = useAdministratorPreferences(accountId);
+  const {values: prefs, temporary} = useAdministratorPreferenceSnapshot(accountId);
   const save = (changes: Parameters<typeof updateAdministratorPreferences>[1]) =>
     updateAdministratorPreferences(accountId, changes);
   const modes = ATTENTION_MODES.filter(mode => state.attention[mode].length > 0);
@@ -105,7 +105,12 @@ export default function SettingsAdministratorRoute() {
   return <SettingsShell locale={state.locale} canViewForum={state.canViewForum} current="administrator">
     <section className="admin-overview settings-overview settings-administrator" aria-labelledby="settings-administrator-heading">
       <h2 id="settings-administrator-heading">{t("settingsAdministrator")}</h2>
-      <p>{t("settingsAdminLocalHint")}</p>
+      {temporary ? <>
+        <p role="status">{t("settingsAdminTemporary")}</p>
+        <button type="button" disabled={!accountId} onClick={() => retryAdministratorPreferences(accountId)}>
+          {t("settingsAdminRetrySave")}
+        </button>
+      </> : <p>{t("settingsAdminLocalHint")}</p>}
       {state.admin.length ? <fieldset className="settings-workspace-fieldset">
         <legend>{t("settingsAdminNavigation")}</legend>
         <label htmlFor="settings-admin-entry">{t("settingsAdminOpenBehavior")}</label>
