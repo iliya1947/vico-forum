@@ -11,6 +11,8 @@ import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import type { Route } from "./+types/notifications";
+import { registryForRequest } from "../localization/request-context";
+import { RegistryConnectionUnavailableError } from "../localization/persistent-registry";
 
 export type NotificationOpenActionError = {
   operation: "notificationOpen";
@@ -39,6 +41,11 @@ export async function loader({ params, context, url }: {
     if (page > 0 && result.total > 0 && result.items.length === 0) {
       throw redirect(forumNotificationsPath(params.locale ?? "en"), { headers: headers() });
     }
+    const registry=result.items.some(item=>!item.unavailable&&item.topicSourceLocale&&item.topicSourceLocale!=="und")
+      ? await registryForRequest(context).then(value=>value.registry).catch(error=>{
+        if(error instanceof RegistryConnectionUnavailableError)return undefined;
+        throw error;
+      }) : undefined;
     return {
       accountId: session.user.id,
       locale:params.locale??"en",page:result.page,total:result.total,hasMore:result.hasMore,
@@ -56,6 +63,9 @@ export async function loader({ params, context, url }: {
             ? {actorIdentityKind:"deleted" as const} : {}),
           topicId: unavailable ? null : notification.topicId,
           topicTitle: unavailable ? null : notification.topicTitle,
+          topicSourceLocale: unavailable||notification.topicSourceLocale==="und" ? null : notification.topicSourceLocale,
+          topicTitleDirection: !unavailable&&notification.topicSourceLocale&&notification.topicSourceLocale!=="und"
+            ? registry?.find(notification.topicSourceLocale)?.locale.direction??"auto" as const : "auto" as const,
           postId: unavailable ? null : notification.postId,
           ...("caseId" in notification ? {caseId:unavailable ? null : notification.caseId} : {}),
           ...("appealId" in notification ? {appealId:unavailable ? null : notification.appealId} : {}),

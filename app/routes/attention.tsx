@@ -150,7 +150,18 @@ export async function loader({ request, params, context, url }: {
     }
   }
   if(mode==="complaints"&&group==="group3"){
-    try{complaintHistory=await context.get(complaintQueueContext).readResolvedHistory(session.user.id,pageIndex);}
+    try{
+      const history=await context.get(complaintQueueContext).readResolvedHistory(session.user.id,pageIndex);
+      const registry=history.cases.some(item=>item.sourceLocale!=="und")
+        ? await registryForRequest(context).then(value=>value.registry).catch(error=>{
+          if(error instanceof RegistryConnectionUnavailableError)return undefined;
+          throw error;
+        }) : undefined;
+      complaintHistory={...history,cases:history.cases.map(item=>({
+        ...item,sourceDirection:item.sourceLocale==="und" ? "auto" :
+          registry?.find(item.sourceLocale)?.locale.direction??"auto",
+      }))};
+    }
     catch(error){
       if(error instanceof ComplaintStorageUnavailableError||error instanceof AuthorizationUnavailableError)
         throw new Response("Unavailable",{status:503,headers:{"Cache-Control":"private, no-store"}});

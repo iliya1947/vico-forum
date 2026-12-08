@@ -3,7 +3,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { ComplaintNotFoundError } from "./complaints-domain";
 
 export interface ComplaintResolvedHistoryItem {
-  id:string;kind:"post"|"topic-title";text:string;sourceLocale:string;
+  id:string;kind:"post"|"topic-title";text:string;sourceLocale:string;sourceDirection?:"ltr"|"rtl"|"auto";
   resolvedAt:Date;outcome:"confirmed"|"not-confirmed";independentReporterCount:number;
 }
 export interface ComplaintResolvedHistoryPage {
