@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useState } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -61,14 +62,21 @@ export async function action({ request, context }: Args) {
   });
   if (!requireSameOrigin(request)) return failure("origin", 403);
   let form: FormData;
-  try { form = await request.formData(); }
+  try { form = await readBoundedFormData(request); }
   catch { return failure("invalid", 400); }
-  if ([...form.keys()].some(key => !["intent", "expectedUserId", "showOnline"].includes(key))) {
+  if ([...form.keys()].some(key => !["intent", "expectedUserId", "showOnline", "onlineVisibilityControl"].includes(key))) {
     return failure("invalid", 400);
   }
   const intent = exactlyOneString(form, "intent");
   const expectedUserId = exactlyOneString(form, "expectedUserId");
-  const value = exactlyOneString(form, "showOnline");
+  const native = form.getAll("onlineVisibilityControl");
+  const nativeCheckbox = native.length === 1 && native[0] === "checkbox-v1";
+  if (native.length && !nativeCheckbox) return failure("invalid", 400);
+  const submittedValues = form.getAll("showOnline");
+  const value = nativeCheckbox
+    ? submittedValues.length === 0 ? "false"
+      : submittedValues.length === 1 && submittedValues[0] === "true" ? "true" : null
+    : exactlyOneString(form, "showOnline");
   if (intent !== "save-online-visibility" || !expectedUserId || (value !== "true" && value !== "false")) {
     return failure("invalid", 400);
   }
@@ -93,10 +101,9 @@ function PrivacyForm({ accountId, showOnline, busy }: {
   return <Form method="post" className="settings-privacy-form" aria-busy={busy || undefined}>
     <input type="hidden" name="intent" value="save-online-visibility" />
     <input type="hidden" name="expectedUserId" value={accountId} />
-    {/* The checkbox has no name: one explicit boolean is always submitted. */}
-    <input type="hidden" name="showOnline" value={enabled ? "true" : "false"} />
+    <input type="hidden" name="onlineVisibilityControl" value="checkbox-v1" />
     <label className="settings-privacy-choice">
-      <input type="checkbox" checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)}
+      <input type="checkbox" name="showOnline" value="true" checked={enabled} onChange={event => setEnabled(event.currentTarget.checked)}
         disabled={busy} />
       <span>{t("settingsPrivacyShowOnline")}</span>
     </label>

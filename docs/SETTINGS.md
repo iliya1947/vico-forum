@@ -397,11 +397,16 @@ public member DTO.
 
 **Route and failure boundaries.** Each loader/action independently
 requires a valid current authenticated session. The POST requires
-same origin, exactly one `intent=save-online-visibility`,
-`expectedUserId` matching the current session and explicit
-`showOnline="true"` or `"false"`; duplicate, missing and extra
-fields are rejected. The checkbox's absence is never interpreted as
-ON, and a client cannot choose another account. Stale accounts/identity
+same origin, exactly one `intent=save-online-visibility` and exactly
+one `expectedUserId` matching the current session. The native checkbox
+form includes exactly one `onlineVisibilityControl="checkbox-v1"`:
+with this marker, one `showOnline="true"` means ON and an absent
+`showOnline` means OFF; other values (including explicit `"false"`)
+and duplicate values are invalid. Without the marker, exactly one
+explicit `showOnline="true"` or `"false"` is required; absence is invalid.
+Malformed or duplicate markers, duplicate required fields and unknown
+fields are rejected. Missing checkbox data is never interpreted as ON,
+and a client cannot choose another account. Stale accounts/identity
 produce controlled `409`; guests `401`, invalid inputs `400`,
 route-owned cross-origin denials `403`, classified database
 unavailability `503`. A foreign-Origin request may be rejected by

@@ -531,7 +531,11 @@ source-locale correction. Expected revision/answer/relationship/appeal IDs and r
 outdated-reason validation are preserved. Best-answer candidates keep original post IDs and
 permanent numbers despite visual promotion. Own-only controls remain separate. Attention
 case presentation is unchanged and uses the same authoritative producers; no new full pages,
-admin-only endpoint, permission catalog or speculative dispatcher is introduced.
+admin-only endpoint, permission catalog or speculative dispatcher is introduced. Topic Quick
+actions use the account that received the topic snapshot (including complaint review);
+the canonical action rejects a missing or ambiguous account for administrative topic commands
+and rejects a stale account before writing. The session and existing permission checks
+still determine who acts; own-only forms keep their existing contract.
 
 Own solution/title-source controls explicitly submit `operationScope=own`; scoped
 administrative Quick actions submit `operationScope=any` to the same canonical intents.
