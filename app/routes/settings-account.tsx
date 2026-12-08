@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { AccountLifecycleView } from "../auth/account-security-view";
 import { useEffect } from "react";
@@ -35,7 +36,9 @@ export function headers({ actionHeaders }: { actionHeaders?: Headers } = {}) {
   return { ...settingsPrivateHeaders, "Referrer-Policy": "no-referrer", ...(retryAfter
     ? { "Retry-After": retryAfter, "X-Retry-After": retryAfter } : {}) };
 }
-export function meta() { return [{ title: "Account & security · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "settingsAccount");
+}
 
 function identity(context: RouterContextProvider): AccountSecurityIdentity {
   const session = authSessionForRequest(context);

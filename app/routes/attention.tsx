@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import {complaintAppealContext} from "../complaints/appeal-context";
@@ -32,8 +33,8 @@ const SIGNAL_GROUPS = new Set<AttentionGroup>([
 const COMPLAINT_GROUPS = new Set<AttentionGroup>(["group1", "group2", "group3"]);
 const SECURITY_GROUPS = new Set<AttentionGroup>(["attachments", "group2", "group3"]);
 
-export function meta() {
-  return [{ title: "Needs attention · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "helpSolutionsNeedsAttentionMode");
 }
 
 function signalPermission(kind: HelpSignalKind) {

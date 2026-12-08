@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {strictPageQuery} from "../complaints/page-query";
 import { redirect, useLoaderData, type RouterContextProvider } from "react-router";
 
@@ -12,8 +13,8 @@ import { DELETED_USER_NAME } from "../../db/public-identity";
 
 export function headers(){return {"Cache-Control":"private, no-store"};}
 
-export function meta() {
-  return [{ title: "Notifications · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "notifications");
 }
 
 export async function loader({ params, context, url }: {

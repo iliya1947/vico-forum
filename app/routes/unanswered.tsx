@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
@@ -8,8 +9,8 @@ import { registryForRequest } from "../localization/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { UnansweredView } from "../forum/views";
 
-export function meta() {
-  return [{ title: "Unanswered · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "unansweredHeading");
 }
 
 /** Hide/Restore changes this public listing immediately, including error results. */

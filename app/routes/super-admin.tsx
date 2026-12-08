@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { requireSuperAdmin, superAdminPrivateHeaders } from "../super-admin/access.server";
 import { ownerOverviewMonitoringContext } from "../super-admin/request-context";
@@ -5,7 +6,9 @@ import { OwnerSystemUnavailableError } from "../../db/hyperdrive-owner-system";
 import { SuperAdminOverview } from "../super-admin/overview";
 import { ForumRouteError } from "../forum/ui";
 export function headers() { return superAdminPrivateHeaders; }
-export function meta() { return [{ title: "Super-admin · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "superAdminTitle");
+}
 export async function loader({request,params,context}:{request:Request;params:{locale?:string};context:RouterContextProvider}) {
   const viewerId=requireSuperAdmin(context);
   if(new URL(request.url).searchParams.size)throw new Response("Invalid overview query",{status:400,headers:superAdminPrivateHeaders});
