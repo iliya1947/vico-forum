@@ -1677,6 +1677,8 @@ export const reviewedCommonFingerprints = {
   authSwitchToRegister: "026ff11181ac7f8771b5802136e2a2f3264563e2241fdb1acb22e3aa3d7d948d",
   authSwitchToSignIn: "614b3acc172858a9c9dc6d8a60461bce743e7f2e4d7be9d011394d6bf76823fa",
   authEmailFailure: "68121c4a0d142d8af0140e5cb0053177cf9a74ddabf6cf4619572c655937019c",
+  authEmailSignInUnavailable: "e2086462b34d51ae1306f60aaf1722bcfa7de8c3210852c32b790d3b02671a34",
+  authRegistrationUnavailable: "8867c13eeae627ab848412bd6639c52b7b05da8e90e4006c90a433c25920eb71",
   authRegisterFailure: "8195814763b7f38cc21179e8d87ce892146606eab5cd3a6f987c71cfb5d9dc3c",
   sa07IVerificationFacts: "0acd9412c239126b7be59c7b6cb280539e8ff16ff763b5fbeb655316799f4c7f",
   sa07IMailModeRequested: "5a385a710ed784f50e93b5e60e4db33d6e7ad26a436fb7f525c90d1d94a2c2f6",

@@ -1662,6 +1662,8 @@ export const canonicalEnglishCatalog = {
     authSwitchToRegister: message("authSwitchToRegister", "Need an account? Sign up", "Link from email sign-in page to registration."),
     authSwitchToSignIn: message("authSwitchToSignIn", "Already registered? Sign in", "Link from registration page to email sign-in."),
     authEmailFailure: message("authEmailFailure", "Unable to sign in. Check your email and password.", "Generic safe email login error."),
+    authEmailSignInUnavailable: message("authEmailSignInUnavailable", "Email sign-in is temporarily unavailable. Try again later.", "Forum functional feedback: authEmailSignInUnavailable."),
+    authRegistrationUnavailable: message("authRegistrationUnavailable", "Registration is temporarily unavailable. Try again later.", "Forum functional feedback: authRegistrationUnavailable."),
     authRegisterFailure: message("authRegisterFailure", "Unable to create account. Check your details or use a different email.", "Generic safe email registration error."),
     sa07IVerificationFacts: message("sa07IVerificationFacts", "Retained email verification facts", "AUTH-02b actual committed email confirmation count."),
     sa07IMailModeRequested: message("sa07IMailModeRequested", "Requested mail mode (not activation)", "AUTH-02b mail configuration, not provider health."),

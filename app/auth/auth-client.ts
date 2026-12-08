@@ -35,14 +35,18 @@ export const verificationClientActions = {
 };
 
 export interface EmailAuthActions {
-  signInWithEmail(email: string, password: string): Promise<boolean>;
+  signInWithEmail(email: string, password: string): Promise<boolean | "rate-limited" | "unavailable">;
   signUpWithEmail(name: string, email: string, password: string, callbackURL?: string): Promise<SignupResult>;
 }
 
 export const emailAuthClientActions: EmailAuthActions = {
   async signInWithEmail(email, password) {
-    const { data, error } = await client.signIn.email({ email, password });
-    return !error && data != null;
+    try {
+      const { data, error } = await client.signIn.email({ email, password });
+      if (error?.status === 429) return "rate-limited";
+      if (error && error.status >= 500) return "unavailable";
+      return !error && data != null;
+    } catch { return "unavailable"; }
   },
   async signUpWithEmail(name, email, password, callbackURL) {
     // The canonical endpoint deliberately returns a neutral acknowledgement
