@@ -58,7 +58,20 @@ interface ForumMdastNode {
 }
 
 function applyParagraphDirections(node: ForumMdastNode, source: string): void {
-  node.children?.forEach((child) => applyParagraphDirections(child, source));
+  const stack: { node: ForumMdastNode; child: number }[] = [{ node, child: 0 }];
+  while (stack.length > 0) {
+    const frame = stack.at(-1)!;
+    const next = frame.node.children?.[frame.child++];
+    if (next) {
+      stack.push({ node: next, child: 0 });
+    } else {
+      stack.pop();
+      applyNodeDirection(frame.node, source);
+    }
+  }
+}
+
+function applyNodeDirection(node: ForumMdastNode, source: string): void {
   if (node.type === "listItem" && node.children?.length === 1) {
     const direction = node.children[0]?.data?.hProperties?.dir;
     if (direction === "ltr" || direction === "rtl") {
@@ -74,15 +87,24 @@ function applyParagraphDirections(node: ForumMdastNode, source: string): void {
   if (start === undefined || end === undefined) return;
   // The final text child's source ends before Setext underline / ATX closing hashes.
   // Use its exact raw span so escaped markers remain literal.
-  const marker = /[ \t]+\{:vico-dir=(ltr|rtl)\}$/u.exec(source.slice(start, end));
-  if (!marker || !last.value.endsWith(marker[0])) return;
-  last.value = last.value.slice(0, -marker[0].length);
+  const direction = source.endsWith("{:vico-dir=ltr}", end) ? "ltr" :
+    source.endsWith("{:vico-dir=rtl}", end) ? "rtl" : null;
+  if (!direction) return;
+  const tokenStart = end - "{:vico-dir=ltr}".length;
+  let markerStart = tokenStart;
+  while (markerStart > start && (source[markerStart - 1] === " " || source[markerStart - 1] === "\t")) {
+    markerStart--;
+  }
+  if (markerStart === tokenStart) return;
+  const marker = source.slice(markerStart, end);
+  if (!last.value.endsWith(marker)) return;
+  last.value = last.value.slice(0, -marker.length);
   if (last.position?.end.offset !== undefined) {
-    last.position.end.offset -= marker[0].length;
+    last.position.end.offset -= marker.length;
   }
   if (!last.value) node.children!.pop();
   node.data ??= {};
-  node.data.hProperties = { ...node.data.hProperties, dir: marker[1] as "ltr" | "rtl" };
+  node.data.hProperties = { ...node.data.hProperties, dir: direction };
 }
 
 /** Render only the two recognized direction values; never pass user HTML through. */

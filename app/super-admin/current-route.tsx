@@ -1,3 +1,4 @@
+import {useOwnerSnapshot} from "./owner-snapshot";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
@@ -95,14 +96,15 @@ function contextLink(key:Sa02MonitorKey,locale:string,routing:ReturnType<typeof 
   return null;
 }
 
-export function SuperAdminSa02Current({locale,area,state}:{
-  locale:string;area:Sa02Area;state:Sa02CurrentState
+export function SuperAdminSa02Current({locale,area,state,viewerId}:{
+  locale:string;area:Sa02Area;state:Sa02CurrentState;viewerId?:string
 }){
   const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
+  if(!useOwnerSnapshot(state,viewerId))return <SuperAdminShell locale={locale} current="monitoring">{null}</SuperAdminShell>;
   const ownPath=area==="accounts" ? routing.superAdmin.accounts(locale) : routing.superAdmin.security(locale);
   return <SuperAdminShell locale={locale} current="monitoring">
-    <section className="admin-overview" aria-labelledby="super-admin-sa02-heading">
+    <section className="admin-overview" aria-labelledby="super-admin-sa02-heading" data-recording-state={state.recording}>
       <h2 id="super-admin-sa02-heading">{t(area==="accounts"?"superAdminAreaAccounts":"superAdminAreaSecurity")}</h2>
       <p>{t("superAdminSa02SnapshotNote")}</p>
       {state.recording==="unavailable" ? <p role="status">{t("superAdminRecordingUnavailable")}</p> : null}

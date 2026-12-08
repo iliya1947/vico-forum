@@ -58,17 +58,16 @@ const HUMAN_LANGUAGE_LETTER = /\p{L}/u;
 
 const CLI_OPTION_PATTERN = /--?[A-Za-z][A-Za-z0-9-]*/gu;
 
+// Remaining expressions either have a literal prefix and consume their
+// nonempty run, or can start at most once per lexical run. The recognizers
+// with overlapping start positions use explicit scans below.
 const TECHNICAL_PATTERNS = [
   /https?:\/\/[^\s<>"'`]+/gu,
   /mailto:[^\s<>"'`]+/gu,
-  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gu,
   /@[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/gu,
   /\b[A-Za-z]:\\(?:[^\\\s]+\\)*[^\\\s]+/gu,
   /(?:\.{1,2}\/|\/)[A-Za-z0-9._~!$&'()*+,;=:@%/-]+/gu,
-  /\b[A-Za-z_$][A-Za-z0-9_$]*(?:[.:/\\][A-Za-z0-9_$@%+~#-]+)+\b/gu,
-  /\b[A-Za-z_$][A-Za-z0-9_$]*\(\)/gu,
   /\b[A-Za-z][A-Za-z0-9]*(?:\+\+|#)(?=\s|$|[.,;:!?])/gu,
-  /\b(?:[a-z]+[A-Z][A-Za-z0-9_$]*|[A-Z][A-Za-z0-9_$]*[a-z][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*|[A-Za-z0-9]+_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]{2,}|v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9.-]+)?)\b/gu,
 ] as const;
 
 export class ProtectedMarkdownTranslationDocument {
@@ -96,19 +95,20 @@ export class ProtectedMarkdownTranslationDocument {
     const segmentMarkerNamespace = `VICOSEGMENT${namespaceSalt}X`;
     const tokenMarkerNamespace = `⟦VICOPROTECTED${namespaceSalt}X`;
     const tree = parseMarkdown(sourceMarkdown);
-    const attributedTextNodes = new Set(collectAttributedMarkdownQuoteHeaders(tree).map((header) => header.labelTextNode));
+    const attributedTextNodes = quoteLabelNodes(tree);
     const recordsWithoutPaths: Array<Omit<SegmentRecord, "canonicalPath">> = [];
     const segments: MarkdownTranslationSegment[] = [];
 
     walk(tree, "root", (node, path) => {
-      if (node.type !== "text" || typeof node.value !== "string" || attributedTextNodes.has(node)) return;
+      const candidate = eligibleTranslationText(node, attributedTextNodes);
+      if (!candidate) return;
 
       const protectedResult = protectTechnicalFragments(
-        node.value,
+        candidate.value,
+        candidate.spans,
         tokenMarkerNamespace,
         recordsWithoutPaths.length,
       );
-      if (!HUMAN_LANGUAGE_LETTER.test(protectedResult.humanText)) return;
 
       const id = `segment:${path}`;
       const marker = `${segmentMarkerNamespace}${recordsWithoutPaths.length}END`;
@@ -216,6 +216,35 @@ export function protectMarkdownForTranslation(
   sourceMarkdown: string,
 ): ProtectedMarkdownTranslationDocument {
   return ProtectedMarkdownTranslationDocument.create(sourceMarkdown);
+}
+
+// Monitoring needs the existence of a segment, not markers, translated records,
+// or a serialize/reparse cycle. Use the same node eligibility rule as creation.
+export function hasMarkdownTranslationSegments(sourceMarkdown: string): boolean {
+  const tree = parseMarkdown(sourceMarkdown);
+  const labels = quoteLabelNodes(tree);
+  const pending = [tree];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (eligibleTranslationText(node, labels)) return true;
+    const children = node.children;
+    if (children) {
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+    }
+  }
+  return false;
+}
+
+function quoteLabelNodes(tree: MarkdownNode): ReadonlySet<object> {
+  return new Set(collectAttributedMarkdownQuoteHeaders(tree).map(header => header.labelTextNode));
+}
+
+function eligibleTranslationText(node: MarkdownNode, labels: ReadonlySet<object>) {
+  if (node.type !== "text" || typeof node.value !== "string" || labels.has(node)) return undefined;
+  const spans = technicalSpans(node.value);
+  return HUMAN_LANGUAGE_LETTER.test(humanTextOutsideTechnicalSpans(node.value, spans))
+    ? { value: node.value, spans }
+    : undefined;
 }
 
 export function countMarkdownTranslationSemanticCharacters(sourceMarkdown: string): number {
@@ -342,11 +371,11 @@ function restoreProtectedTokens(
     );
   }
 
-  let restored = translated;
-  for (const token of record.protectedTokens) {
-    restored = restored.replace(token.marker, token.value);
-  }
-  return restored;
+  let index = 0;
+  // The exact marker sequence has already been validated. A callback returns
+  // author text literally and does not reinterpret replacement metacharacters.
+  return translated.replace(markerPattern(tokenMarkerNamespace),
+    () => record.protectedTokens[index++]!.value);
 }
 
 function tokenSequenceMatches(
@@ -354,21 +383,19 @@ function tokenSequenceMatches(
   translated: string,
   tokenMarkerNamespace: string,
 ): boolean {
-  const expected = record.protectedTokens.map((token) => token.marker);
-  const observed = translated.match(
-    new RegExp(`${escapeRegExp(tokenMarkerNamespace)}\\d+X\\d+⟧`, "gu"),
-  ) ?? [];
-
-  if (
-    observed.length !== expected.length
-    || observed.some((marker, index) => marker !== expected[index])
-  ) {
-    return false;
+  let index = 0;
+  let cursor = 0;
+  for (const match of translated.matchAll(markerPattern(tokenMarkerNamespace))) {
+    if (translated.slice(cursor, match.index).includes(tokenMarkerNamespace)
+      || match[0] !== record.protectedTokens[index++]?.marker) return false;
+    cursor = match.index + match[0].length;
   }
+  return index === record.protectedTokens.length
+    && !translated.slice(cursor).includes(tokenMarkerNamespace);
+}
 
-  let remainder = translated;
-  for (const marker of observed) remainder = remainder.replace(marker, "");
-  return !remainder.includes(tokenMarkerNamespace);
+function markerPattern(namespace: string): RegExp {
+  return new RegExp(`${escapeRegExp(namespace)}\\d+X\\d+⟧`, "gu");
 }
 
 function hasForbiddenControlCharacters(value: string): boolean {
@@ -389,16 +416,15 @@ function hasForbiddenControlCharacters(value: string): boolean {
 
 function protectTechnicalFragments(
   value: string,
+  spans: readonly TechnicalSpan[],
   tokenMarkerNamespace: string,
   segmentIndex: number,
 ): {
   readonly text: string;
-  readonly humanText: string;
   readonly tokens: readonly ProtectedToken[];
 } {
-  const spans = technicalSpans(value);
   if (spans.length === 0) {
-    return { text: value, humanText: value, tokens: [] };
+    return { text: value, tokens: [] };
   }
 
   const tokens: ProtectedToken[] = [];
@@ -415,7 +441,6 @@ function protectTechnicalFragments(
 
   return {
     text: pieces.join(""),
-    humanText: humanTextOutsideTechnicalSpans(value, spans),
     tokens,
   };
 }
@@ -441,68 +466,236 @@ function normalizeSourceLocaleDetectionText(value: string): string {
 }
 
 function technicalSpans(value: string): readonly TechnicalSpan[] {
-  const candidates: TechnicalSpan[] = [];
+  // The old sorted candidate selection chose the longest span at each start,
+  // then discarded overlaps. A start-index table gives the identical result
+  // without an input-sized sort or retaining every overlapping candidate.
+  const ends = new Uint32Array(value.length + 1);
+  const add = (start: number, end: number) => {
+    if (end > ends[start]!) ends[start] = end;
+  };
 
   for (const pattern of TECHNICAL_PATTERNS) {
     pattern.lastIndex = 0;
     for (const match of value.matchAll(pattern)) {
       if (match.index === undefined || !match[0]) continue;
-      let matched = match[0];
-      if (/^(?:https?:\/\/|mailto:)/u.test(matched)) {
-        matched = matched.replace(/[.,;:!?]+$/u, "");
+      const start = match.index;
+      let end = start + match[0].length;
+      if (match[0].startsWith("https://") || match[0].startsWith("http://") || match[0].startsWith("mailto:")) {
+        while (end > start && ".,;:!?".includes(value[end - 1]!)) end--;
       }
-      if (!matched) continue;
-      candidates.push({
-        start: match.index,
-        end: match.index + matched.length,
-      });
+      if (end > start) add(start, end);
     }
   }
+
+  collectEmailSpans(value, add);
+  collectIdentifierSpans(value, add);
+  collectQualifiedAndCallSpans(value, add);
 
   CLI_OPTION_PATTERN.lastIndex = 0;
   for (const match of value.matchAll(CLI_OPTION_PATTERN)) {
-    if (
-      match.index === undefined
-      || !match[0]
-      || !hasCliOptionBoundary(value, match.index)
-    ) {
-      continue;
+    if (match.index !== undefined && match[0] && hasCliOptionBoundary(value, match.index)) {
+      add(match.index, match.index + match[0].length);
     }
-    candidates.push({
-      start: match.index,
-      end: match.index + match[0].length,
-    });
   }
 
-  candidates.sort((left, right) =>
-    left.start - right.start
-    || (right.end - right.start) - (left.end - left.start)
-  );
-
   const selected: TechnicalSpan[] = [];
-  let cursor = -1;
-  for (const candidate of candidates) {
-    if (candidate.start < cursor) continue;
-    selected.push(candidate);
-    cursor = candidate.end;
+  for (let start = 0; start < value.length;) {
+    const end = ends[start]!;
+    if (end > start) {
+      selected.push({ start, end });
+      start = end;
+    } else start++;
   }
   return selected;
 }
 
+function isAsciiLetter(code: number): boolean {
+  return code >= 65 && code <= 90 || code >= 97 && code <= 122;
+}
+function isAsciiDigit(code: number): boolean { return code >= 48 && code <= 57; }
+function isAsciiWord(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code) || code === 95;
+}
+function isWordBoundary(value: string, index: number): boolean {
+  // JavaScript's case-sensitive \b is ASCII-based, including in Unicode mode.
+  return isAsciiWord(value.charCodeAt(index - 1)) !== isAsciiWord(value.charCodeAt(index));
+}
+function isEmailLocal(code: number): boolean {
+  return isAsciiWord(code) || code === 46 || code === 37 || code === 43 || code === 45;
+}
+function isEmailDomain(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code) || code === 46 || code === 45;
+}
+
+/** Same leftmost/greedy email grammar, with each local/domain run scanned once. */
+function collectEmailSpans(value: string, add: (start: number, end: number) => void): void {
+  for (let cursor = 0; cursor < value.length;) {
+    if (!isEmailLocal(value.charCodeAt(cursor))) { cursor++; continue; }
+    let localEnd = cursor;
+    while (isEmailLocal(value.charCodeAt(localEnd))) localEnd++;
+    let start = cursor;
+    while (start < localEnd && !isWordBoundary(value, start)) start++;
+    let end = -1;
+    if (start < localEnd && value.charCodeAt(localEnd) === 64) {
+      const domainStart = localEnd + 1;
+      let domainEnd = domainStart;
+      while (isEmailDomain(value.charCodeAt(domainEnd))) domainEnd++;
+      for (let position = domainStart + 1; position < domainEnd; position++) {
+        if (value.charCodeAt(position) !== 46) continue;
+        let lettersEnd = position + 1;
+        while (isAsciiLetter(value.charCodeAt(lettersEnd))) lettersEnd++;
+        if (lettersEnd - position > 2 && isWordBoundary(value, lettersEnd)) end = lettersEnd;
+        // Alphabetic suffixes after distinct dots never overlap.
+        position = Math.max(position, lettersEnd - 1);
+      }
+    }
+    if (end >= 0) {
+      add(start, end);
+      cursor = end; // Preserve matchAll's non-overlap within this grammar.
+    } else cursor = localEnd;
+  }
+}
+
+const VERSION_PATTERN = /v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9.-]+)?\b/uy;
+
+/** Linear recognition of the original camel/snake/acronym/version alternatives. */
+function collectIdentifierSpans(value: string, add: (start: number, end: number) => void): void {
+  const candidates: TechnicalSpan[] = [];
+  for (let cursor = 0; cursor < value.length;) {
+    const code = value.charCodeAt(cursor);
+    if (!isAsciiWord(code) && code !== 36) { cursor++; continue; }
+    const runStart = cursor;
+    while (isAsciiWord(value.charCodeAt(cursor)) || value.charCodeAt(cursor) === 36) cursor++;
+    const runEnd = cursor;
+    let greedyEnd = runEnd;
+    while (greedyEnd > runStart && value.charCodeAt(greedyEnd - 1) === 36) greedyEnd--;
+    let suffixUpper = false, suffixLowerBeforeUpper = false;
+    let lowerCamel = false, snake = false, wordEnd = runEnd, acronymEnd = runEnd;
+    const runCandidates: TechnicalSpan[] = [];
+    for (let index = runEnd - 1; index >= runStart; index--) {
+      const current = value.charCodeAt(index), next = value.charCodeAt(index + 1);
+      const lower = current >= 97 && current <= 122;
+      const upper = current >= 65 && current <= 90;
+      const alphanumeric = isAsciiLetter(current) || isAsciiDigit(current);
+      if (current === 36) wordEnd = index;
+      else if (index + 1 === runEnd || next === 36) wordEnd = index + 1;
+      lowerCamel = lower && (next >= 65 && next <= 90 || next >= 97 && next <= 122 && lowerCamel);
+      snake = alphanumeric && (next === 95 ? index + 2 < wordEnd :
+        (isAsciiLetter(next) || isAsciiDigit(next)) && snake);
+      if (!(upper || isAsciiDigit(current) || current === 95)) acronymEnd = index;
+      else if (index + 1 === runEnd || !(
+        next >= 65 && next <= 90 || isAsciiDigit(next) || next === 95
+      )) acronymEnd = index + 1;
+      if (isWordBoundary(value, index)) {
+        // Alternative order matches the original combined expression.
+        const end = lowerCamel || upper && suffixLowerBeforeUpper ? greedyEnd :
+          snake ? wordEnd : upper && acronymEnd - index >= 3 && isWordBoundary(value, acronymEnd) ? acronymEnd : -1;
+        if (end > index) runCandidates.push({ start: index, end });
+      }
+      if (lower && suffixUpper) suffixLowerBeforeUpper = true;
+      if (upper) suffixUpper = true;
+    }
+    for (let index = runCandidates.length - 1; index >= 0; index--) candidates.push(runCandidates[index]!);
+  }
+
+  let candidateIndex = 0;
+  for (let cursor = 0; cursor < value.length;) {
+    while (candidateIndex < candidates.length && candidates[candidateIndex]!.start < cursor) candidateIndex++;
+    const candidate = candidates[candidateIndex];
+    if (candidate?.start === cursor) {
+      add(cursor, candidate.end);
+      cursor = candidate.end;
+      continue;
+    }
+    if (isWordBoundary(value, cursor) && (value[cursor] === "v" || isAsciiDigit(value.charCodeAt(cursor)))) {
+      // The numeric components are bounded (at most three); the optional
+      // suffix is one disjoint run. Failed attempts cannot retry inside a
+      // digit run because there is no word boundary there.
+      VERSION_PATTERN.lastIndex = cursor;
+      const version = VERSION_PATTERN.exec(value);
+      if (version) {
+        add(cursor, cursor + version[0].length);
+        cursor += version[0].length;
+        continue;
+      }
+    }
+    cursor++;
+  }
+}
+
+function isIdentifierUnit(code: number): boolean { return isAsciiWord(code) || code === 36; }
+function isIdentifierStart(code: number): boolean {
+  return isAsciiLetter(code) || code === 95 || code === 36;
+}
+function isQualifiedSeparator(code: number): boolean {
+  return code === 46 || code === 58 || code === 47 || code === 92;
+}
+function isQualifiedUnit(code: number): boolean {
+  return isIdentifierUnit(code) || code === 64 || code === 37 || code === 43 ||
+    code === 126 || code === 35 || code === 45;
+}
+
+/** Match the qualified-name and call grammars without revisiting failed suffixes. */
+function collectQualifiedAndCallSpans(value: string, add: (start: number, end: number) => void): void {
+  // For a separator before a nonempty group, pick the furthest usable
+  // word boundary in that group or any following qualified group.
+  const qualifiedEnds = new Uint32Array(value.length);
+  let runEnd = value.length, lastBoundary = 0;
+  for (let index = value.length - 1; index >= 0; index--) {
+    const code = value.charCodeAt(index);
+    const next = value.charCodeAt(index + 1);
+    if (isQualifiedUnit(code)) {
+      if (!isQualifiedUnit(next)) {
+        runEnd = index + 1;
+        lastBoundary = 0;
+      }
+      if (!lastBoundary && isWordBoundary(value, index + 1)) lastBoundary = index + 1;
+    } else if (isQualifiedSeparator(code) && isQualifiedUnit(next)) {
+      qualifiedEnds[index] = qualifiedEnds[runEnd] || lastBoundary;
+    }
+  }
+
+  let afterQualified = 0, afterCall = 0;
+  for (let cursor = 0; cursor < value.length;) {
+    if (!isIdentifierUnit(value.charCodeAt(cursor))) { cursor++; continue; }
+    const start = cursor;
+    while (isIdentifierUnit(value.charCodeAt(cursor))) cursor++;
+    const qualifiedEnd = qualifiedEnds[cursor] ?? 0;
+    const callEnd = value.startsWith("()", cursor) ? cursor + 2 : 0;
+    if (qualifiedEnd === 0 && callEnd === 0) continue;
+    for (let index = start; index < cursor; index++) {
+      if (!isIdentifierStart(value.charCodeAt(index)) || !isWordBoundary(value, index)) continue;
+      // The old patterns each had their own global match cursor.
+      if (qualifiedEnd > index && index >= afterQualified) {
+        add(index, qualifiedEnd);
+        afterQualified = qualifiedEnd;
+      }
+      if (callEnd > index && index >= afterCall) {
+        add(index, callEnd);
+        afterCall = callEnd;
+      }
+      if (afterQualified >= cursor && afterCall >= cursor) break;
+    }
+  }
+}
+
 function hasCliOptionBoundary(value: string, optionStart: number): boolean {
   if (optionStart === 0) return true;
-  const previous = Array.from(value.slice(0, optionStart)).at(-1);
-  return previous === undefined || !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
+  const tail = value.charCodeAt(optionStart - 1);
+  const head = value.charCodeAt(optionStart - 2);
+  const width = tail >= 0xdc00 && tail <= 0xdfff && head >= 0xd800 && head <= 0xdbff ? 2 : 1;
+  const previous = value.slice(optionStart - width, optionStart);
+  return !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
 }
 
 function chooseNamespaceSalt(sourceMarkdown: string): number {
-  for (let salt = 0; salt < Number.MAX_SAFE_INTEGER; salt++) {
-    if (
-      !sourceMarkdown.includes(`VICOSEGMENT${salt}X`)
-      && !sourceMarkdown.includes(`⟦VICOPROTECTED${salt}X`)
-    ) {
-      return salt;
-    }
+  // Only canonical decimal spellings can collide with an emitted salt.
+  const occupied = new Set<string>();
+  for (const match of sourceMarkdown.matchAll(/(?:VICOSEGMENT|⟦VICOPROTECTED)(0|[1-9][0-9]*)X/gu)) {
+    occupied.add(match[1]!);
+  }
+  for (let salt = 0; salt <= occupied.size; salt++) {
+    if (!occupied.has(String(salt))) return salt;
   }
   throw new MarkdownTranslationValidationError(
     "protected-structure-mismatch",

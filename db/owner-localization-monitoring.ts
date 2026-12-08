@@ -7,7 +7,7 @@ import {DatabaseManualTranslationSource, DatabaseMachineTranslationSource, type 
 import {compileNamespaceBundle, verifyCompiledNamespaceBundle, CompiledBundleValidationError} from "../app/localization/bundles";
 import {TranslationValidationError} from "../app/localization/translation-validation";
 import {selectCurrentContentTranslation, ContentTranslationInvalidRecordError, type ContentTranslationRevision} from "../app/localization/content-translation";
-import {protectMarkdownForTranslation} from "../app/localization/content-markdown-translation";
+import {hasMarkdownTranslationSegments} from "../app/localization/content-markdown-translation";
 import {storedRow} from "./content-translation-store";
 import {recordOwnerMonitorSnapshot} from "./owner-monitor-observations";
 import {TASK_FACT_MONITOR_SCOPES_SQL,ADMIN_MONITOR_SCOPES_SQL} from "./owner-monitor-catalog";
@@ -32,12 +32,53 @@ export interface OwnerLocalizationCurrent {
 export class OwnerLocalizationUnavailableError extends Error {}
 const exactTime=`to_char(transaction_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 const ROW_LIMIT=10000;
+// Bounds for the monitor's synchronous Markdown work, not limits on stored or
+// translated content. Old revisions predate today's publication limits.
+// String.length is available without encoding/copying the historical body.
+const MAX_MARKDOWN_REVISION_UNITS=1024*1024;
+const MAX_MARKDOWN_SNAPSHOT_UNITS=8*MAX_MARKDOWN_REVISION_UNITS;
+// The shared Markdown parser may look back across prior events for each
+// attention/strikethrough marker, including leftover parts of a run. Use a
+// conservative work proxy as well as the
+// byte ceiling; only the monitor refuses expensive inputs, not publication.
+// These are admission units, not a guarantee of wall-clock execution time.
+const MAX_MARKDOWN_REVISION_WORK=32*1024*1024;
+const MAX_MARKDOWN_SNAPSHOT_WORK=64*1024*1024;
+
+function markdownWork(text:string,remaining:number):number{
+  const limit=Math.min(MAX_MARKDOWN_REVISION_WORK,remaining);
+  const width=text.length;
+  let work=width;
+  if(work>limit)throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+  for(let index=0;index<width;index++){
+    const code=text.charCodeAt(index);
+    if(code===42||code===95||code===126){
+      work+=width;
+      if(work>limit)throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+    }
+  }
+  return work;
+}
+
+// Refuse oversized current/retained payloads before PostgreSQL sends the
+// strings to the Worker. This is separate from the parser budget.
+const MAX_CONTENT_SNAPSHOT_BYTES=8*1024*1024;
+
 type Reader=Pick<ClientBase,"query">;
 /** Complete input or explicit unavailability, never successful counts over a truncated prefix. */
 async function boundedRows<T extends QueryResultRow>(c:Reader,sql:string,args:unknown[]=[]):Promise<T[]>{
   const rows=(await c.query<T>(sql+` limit ${ROW_LIMIT+1}`,args)).rows;
   if(rows.length>ROW_LIMIT)throw new OwnerLocalizationUnavailableError("Localization verification capacity unavailable");
   return rows;
+}
+async function contentBytes(c:Reader, query:string, document:"original"|"translation", args:unknown[]=[]):Promise<bigint>{
+  const length=document==="original"?'octet_length("originalContent")::bigint':
+    `coalesce(octet_length("translatedContent"),0)::bigint + coalesce(octet_length(provider),0)::bigint
+      + coalesce(octet_length("providerModel"),0)::bigint + coalesce(octet_length(attribution),0)::bigint`;
+  const [size]=(await c.query<{count:string;bytes:string}>(`select count(*)::text count,
+    coalesce(sum(${length}),0)::text bytes from (${query} limit ${ROW_LIMIT+1}) measured`,args)).rows;
+  if(!size||BigInt(size.count)>BigInt(ROW_LIMIT))throw new OwnerLocalizationUnavailableError("Localization verification capacity unavailable");
+  return BigInt(size.bytes);
 }
 function deadlineCheck(until:number){if(performance.now()>until)throw new OwnerLocalizationUnavailableError("Localization verification deadline");}
 function counts(names:string[]):Record<string,bigint>{return Object.fromEntries(names.map(n=>[n,0n]));}
@@ -133,9 +174,20 @@ const results=`select 'topic-title'::text as "contentType",topic_id as "contentI
 export async function readLocalizationWeb(c:Reader,active:readonly string[],until:number){
   deadlineCheck(until);
   const observedAt=(await c.query<{at:string}>(`select ${exactTime} at`)).rows[0].at;
-  const revisions=await boundedRows<RevisionRow>(c,`select * from (${currentRevisions}) r`);
+  const revisionQuery=`select * from (${currentRevisions}) r`;
+  const translationQuery=`select * from (${results}) r where "targetLocale"=any($1::text[])`;
+  // readLocalizationWeb is called in a repeatable-read, read-only snapshot,
+  // so preflight and the bounded data reads see the same rows.
+  const originalBytes=await contentBytes(c,revisionQuery,"original");
   deadlineCheck(until);
-  const translations=await boundedRows<TranslationRow>(c,`select * from (${results}) r where "targetLocale"=any($1::text[])`,[active]);
+  const translatedBytes=await contentBytes(c,translationQuery,"translation",[active]);
+  deadlineCheck(until);
+  if(originalBytes+translatedBytes>BigInt(MAX_CONTENT_SNAPSHOT_BYTES)){
+    throw new OwnerLocalizationUnavailableError("Localization content verification capacity unavailable");
+  }
+  const revisions=await boundedRows<RevisionRow>(c,revisionQuery);
+  deadlineCheck(until);
+  const translations=await boundedRows<TranslationRow>(c,translationQuery,[active]);
   deadlineCheck(until);
   const resolutions=await boundedRows<{kind:string;id:string;locale:string;source:string}>(c,`select t.translation_kind kind,t.source_key id,t.target_locale locale,
     coalesce(tm.resolved_source_locale,bm.resolved_source_locale) source from translation_task_generation_heads h
@@ -152,13 +204,32 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
   const current=new Map(revisions.map(r=>[JSON.stringify([r.contentType,r.contentId]),r.revisionId]));
   v.staleRetainedResults=BigInt(translations.filter(r=>current.get(JSON.stringify([r.contentType,r.contentId]))!==r.revisionId).length);
   if(BigInt(revisions.length)*BigInt(active.length)>100000n)throw new OwnerLocalizationUnavailableError("Localization pair verification capacity unavailable");
+  let markdownUnitsRemaining=MAX_MARKDOWN_SNAPSHOT_UNITS;
+  let markdownWorkRemaining=MAX_MARKDOWN_SNAPSHOT_WORK;
+  // Account for every document that may be parsed, including revalidation of
+  // a stored translation, not just the first eligibility pass for each body.
+  const chargeMarkdown=(text:string)=>{
+    const units=text.length;
+    if(units>MAX_MARKDOWN_REVISION_UNITS||units>markdownUnitsRemaining){
+      throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+    }
+    markdownWorkRemaining-=markdownWork(text,markdownWorkRemaining);
+    markdownUnitsRemaining-=units;
+  };
   for(const revision of revisions){
     deadlineCheck(until);
     if(!revision.sourceLocale||typeof revision.originalContent!=="string")throw new Error("Missing current content revision");
     v[revision.contentType==="topic-title"?"titleRevisions":"bodyRevisions"]++;
-    const translatable=revision.contentType!=="post-body"||protectMarkdownForTranslation(revision.originalContent).segments.length>0;
+    // Same-locale pairs do not need a translation. Do not prepare a document
+    // for them or for an empty set of targets. Reuse both true and false.
+    let translatable: boolean | undefined=revision.contentType==="post-body"?undefined:true;
     for(const locale of active){
       if(revision.sourceLocale===locale){v.sameLocale++;continue;}
+      if(translatable===undefined){
+        chargeMarkdown(revision.originalContent);
+        translatable=hasMarkdownTranslationSegments(revision.originalContent);
+        deadlineCheck(until);
+      }
       if(!translatable){v.noTranslatableContent++;continue;}
       // An unresolved source is not missing work; no detector is run from Monitoring.
       let sourceResolved=true;
@@ -170,11 +241,19 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
       if(sourceResolved)v.eligiblePairs++;
       const raw=byIdentity.get(JSON.stringify([revision.contentType,revision.contentId,revision.revisionId,locale]));
       if(!raw){if(sourceResolved)v.missingPairs++;continue;}
+      deadlineCheck(until);
+      // Stored post-body verification may parse both documents to compare
+      // attributed quotes. Charge the potential work before attempting it.
+      if(revision.contentType==="post-body"){
+        chargeMarkdown(revision.originalContent);
+        chargeMarkdown(raw.translatedContent);
+      }
       try{
         const selected=selectCurrentContentTranslation(revision,locale,storedRow(raw.contentType,raw.contentId,raw));
         if(selected.selected==="translation")v[selected.translation.provenance.origin==="machine"?"currentMachine":"currentManual"]++;
         else v.invalidResults++;
       }catch(error){if(!(error instanceof ContentTranslationInvalidRecordError))throw error;v.invalidResults++;}
+      deadlineCheck(until);
     }
   }
   deadlineCheck(until);

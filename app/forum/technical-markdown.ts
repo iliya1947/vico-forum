@@ -112,7 +112,7 @@ function protectedTableAt(lines: Line[], index: number, source: string):
   const header = lines[index]?.text ?? "";
   const separator = lines[index + 1]?.text ?? "";
   if (!header.includes("|") || !separator.includes("|")
-    || !/^-?[ |:\t-]*-{3,}[ |:\t-]*$/u.test(separator.trim())) return null;
+    || (!separator.includes("---") || /[^ |:\t-]/u.test(separator.trim()))) return null;
   let next = index + 2;
   while (next < lines.length && lines[next]!.text.trim() && lines[next]!.text.includes("|")) next++;
   return {
@@ -121,6 +121,38 @@ function protectedTableAt(lines: Line[], index: number, source: string):
       source: source.slice(lines[index]!.start, lines[next - 1]!.end) },
     next,
   };
+}
+
+/** Read each possible fence line once, including its original terminator rules. */
+function readFence(text: string): { char: string; width: number; closing: boolean } | null {
+  let start = 0;
+  while (start < 3 && text[start] === " ") start++;
+  const char = text[start];
+  if (char !== "\x60" && char !== "~") return null;
+  let end = start + 1;
+  while (text[end] === char) end++;
+  const width = end - start;
+  if (width < 3) return null;
+  let closing = true;
+  for (let index = end; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code === 10 || code === 13 || code === 0x2028 || code === 0x2029) return null;
+    if (code !== 32 && code !== 9) closing = false;
+  }
+  return { char, width, closing };
+}
+
+function readSpoilerTitle(text: string): string | null {
+  const marker = ":::spoiler";
+  if (!text.startsWith(marker)) return null;
+  let start = marker.length;
+  if (start === text.length) return "";
+  if (text[start] !== " " && text[start] !== "\t") return null;
+  while (text[start] === " " || text[start] === "\t") start++;
+  let end = text.length;
+  while (end > start && (text[end - 1] === " " || text[end - 1] === "\t")) end--;
+  const title = text.slice(start, end);
+  return /[\r\n]/u.test(title) ? null : title;
 }
 
 /** Each query starts outside a fence. Index fence exits once, then resolve the
@@ -132,10 +164,9 @@ function spoilerClosingLines(lines: Line[]): number[] {
   const result = Array<number>(lines.length + 1).fill(-1);
   for (let index = lines.length - 1; index >= 0; index--) {
     const text = lines[index]!.text;
-    const fence = /^ {0,3}(\x60{3,}|~{3,})(.*)$/u.exec(text);
+    const fence = readFence(text);
     if (fence) {
-      const width = fence[1]!.length;
-      const char = fence[1]![0]!;
+      const { char, width } = fence;
       const frontier = frontiers.get(char) ?? [];
       let low = 0;
       let high = frontier.length;
@@ -146,7 +177,7 @@ function spoilerClosingLines(lines: Line[]): number[] {
       }
       const exit = low > 0 ? frontier[low - 1]!.index : -1;
       result[index] = exit < 0 ? -1 : result[exit + 1]!;
-      if (/^[ \t]*$/u.test(fence[2]!)) {
+      if (fence.closing) {
         while (frontier.length && frontier.at(-1)!.width <= width) frontier.pop();
         frontier.push({ width, index });
         frontiers.set(char, frontier);
@@ -160,15 +191,15 @@ function spoilerClosingLines(lines: Line[]): number[] {
 
 function spoilerAt(lines: Line[], index: number, source: string, closers: number[]):
   { spoiler: MarkdownSpoiler; next: number } | null {
-  const open = /^:::spoiler(?:[ \t]+([^\r\n]*?))?[ \t]*$/u.exec(lines[index]!.text);
-  if (!open) return null;
+  const title = readSpoilerTitle(lines[index]!.text);
+  if (title === null) return null;
   const next = closers[index + 1]!;
   if (next < 0) return null; // unclosed marker remains literal Markdown
   return {
     spoiler: {
       kind: "spoiler",
       span: { start: lines[index]!.start, end: lines[next]!.end },
-      title: open[1] ?? "",
+      title,
       bodyStart: lines[index]!.end,
       body: source.slice(lines[index]!.end, lines[next]!.start),
     },
@@ -198,17 +229,17 @@ export function segmentTechnicalMarkdown(source: string): TechnicalSegment[] {
   for (let i = 0; i < lines.length;) {
     const line = lines[i]!;
     if (fenceChar) {
-      const close = /^ {0,3}(\x60{3,}|~{3,})[ \t]*$/u.exec(line.text);
-      if (close && close[1]![0] === fenceChar && close[1]!.length >= fenceWidth) {
+      const close = readFence(line.text);
+      if (close?.closing && close.char === fenceChar && close.width >= fenceWidth) {
         fenceChar = null;
       }
       i++;
       continue;
     }
-    const open = /^ {0,3}(\x60{3,}|~{3,})(.*)$/u.exec(line.text);
+    const open = readFence(line.text);
     if (open) {
-      fenceChar = open[1]![0]!;
-      fenceWidth = open[1]!.length;
+      fenceChar = open.char;
+      fenceWidth = open.width;
       i++;
       continue;
     }

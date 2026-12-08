@@ -30,7 +30,9 @@ export function parseRenderedForumMarkdown(source: string): ForumSemanticNode {
         })),
       });
     } else {
-      children.push(...parseForumMarkdown(segment.source).children as ForumSemanticNode[]);
+      for (const child of parseForumMarkdown(segment.source).children) {
+        children.push(child as ForumSemanticNode);
+      }
     }
   }
   return { type: "root", children };

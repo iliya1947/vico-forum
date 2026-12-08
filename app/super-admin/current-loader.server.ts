@@ -7,12 +7,12 @@ import { ownerSa02MonitoringForRequest } from "./request-context";
 export async function loadSa02CurrentArea({request,params,context}:{
   request:Request;params:{locale?:string};context:RouterContextProvider;
 },area:Sa02Area){
-  requireSuperAdmin(context);
+  const viewerId=requireSuperAdmin(context);
   if(new URL(request.url).searchParams.size!==0)
     throw new Response("Invalid monitoring query",{status:400,headers:superAdminPrivateHeaders});
   try{
     const snapshot=await ownerSa02MonitoringForRequest(context).readSa02Current();
-    return data({locale:params.locale??"en",area,
+    return data({viewerId,locale:params.locale??"en",area,
       state:{...snapshot,monitors:snapshot.monitors.filter(m=>
         (SA02_MONITORS[area] as readonly string[]).includes(m.key))}},
       {headers:superAdminPrivateHeaders});
