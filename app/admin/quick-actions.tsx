@@ -1,4 +1,4 @@
-import {useEffect,useRef,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Form,useFetcher,useMatches,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {ForumTopicPage,ForumVisibleThreadPost,ForumHiddenThreadPost} from "../../db/forum-repository";
@@ -88,9 +88,44 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
  action:TopicQuickActionDescriptor;best:Extract<QuickPost,{kind?:"visible"}>|undefined;inline:boolean}){
  const {t}=useTranslation("common");
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
+ const titleSubmitLatch=useRef(false);
+ const [titleSubmitted,setTitleSubmitted]=useState(false);
+ const revalidator=useRevalidator();
+ const latestMatch=useMatches().at(-1);
+ const loaderData=latestMatch?.loaderData;
+ const readScope=JSON.stringify([latestMatch?.id,actorId,topic.id]);
+ const refreshTitleRead=useRef<{data:unknown;scope:string}|null>(null);
+ const [titleRefreshing,setTitleRefreshing]=useState(false);
+ const titled=action.intent==="correctTitleSourceLocale";
+ const pending=inline&&fetcher.state!=="idle";
+ const result=inline&&!pending?fetcher.data:undefined;
+ const titleConflict=titled&&titleSubmitted&&result?.error==="conflict";
+ const titleDefiniteFailure=result?.error==="invalid"||result?.error==="forbidden"
+   ||result?.error==="unauthenticated"||result?.error==="notFound";
+ const titleUnconfirmed=titled&&titleSubmitted&&!pending&&!titleConflict
+   &&result?.ok!==true&&!titleDefiniteFailure;
+ const titleBlocked=titleConflict||titleUnconfirmed||(titled&&titleRefreshing);
+ useEffect(()=>{
+   const refresh=refreshTitleRead.current;
+   if(!refresh||titleRefreshing||revalidator.state!=="idle"||fetcher.state!=="idle")return;
+   refreshTitleRead.current=null;
+   if(refresh.scope!==readScope||!loaderData||loaderData===refresh.data)return;
+   fetcher.reset();
+   titleSubmitLatch.current=false;
+   setTitleSubmitted(false);
+ },[loaderData,readScope,titleRefreshing,revalidator.state,fetcher.state,fetcher.reset]);
+ useEffect(()=>{
+   if(titled&&titleSubmitted&&!pending&&(result?.ok===true||titleDefiniteFailure))
+     titleSubmitLatch.current=false;
+ },[titled,titleSubmitted,pending,result,titleDefiniteFailure]);
  const FormComponent=inline?fetcher.Form:Form;
  return <div>
   <FormComponent method="post" action={forumTopicPath(locale,topic.id)}
+    aria-busy={pending} onSubmit={event=>{
+      if(event.defaultPrevented)return;
+      if(pending||titleBlocked||(inline&&titled&&titleSubmitLatch.current)){event.preventDefault();return;}
+      if(inline&&titled){titleSubmitLatch.current=true;setTitleSubmitted(true);}
+    }}
     className={`topic-admin-form ${action.intent==="pinTopic"||action.intent==="unpinTopic"?"pin-topic-form":""} ${action.intent==="correctTitleSourceLocale"?"source-locale-form":""}`}>
    <input type="hidden" name="intent" value={action.intent}/>
    {inline?<input type="hidden" name="inlineQuickAction" value="1"/>:null}
@@ -100,13 +135,24 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
    {action.intent==="confirmHelpDuplicate"?<label>{t("helpDuplicateOriginalIdLabel")}<input name="originalTopicId" required autoComplete="off"/></label>:null}
    {action.intent==="correctTitleSourceLocale"?<>
      <p>{t("sourceLocaleCurrent",{locale:topic.title.sourceLocale})}</p>
-     <label>{t("sourceLocaleCorrectionInput")}<input key={topic.title.id} name="sourceLocale" required defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
+     <label>{t("sourceLocaleCorrectionInput")}<input key={topic.title.id} name="sourceLocale" required readOnly={pending||titleBlocked} defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
    </>:null}
    {action.intent==="markSolutionOutdated"?<label>{t("helpSolutionOutdatedReasonInput")}<textarea name="outdatedReason" required maxLength={1000} rows={3} defaultValue={best?.solutionOutdatedReason??""}/></label>:null}
-   <button type="submit" disabled={inline&&fetcher.state!=="idle"}>{t(action.label,action.postNumber?{number:action.postNumber}:{})}</button>
+   <button type="submit" disabled={pending||titleBlocked}>
+     {t(action.label,action.postNumber?{number:action.postNumber}:{})}
+   </button>
   </FormComponent>
-  {inline&&fetcher.data?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
-  {inline&&fetcher.data?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
+  {result?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
+  {titleConflict||titleUnconfirmed?<div>
+    <p role="alert">{t(titleConflict?"sourceLocaleCorrectionError_conflict":"structureActionUnconfirmed")}</p>
+    <button type="button" disabled={titleRefreshing||revalidator.state!=="idle"} onClick={()=>{
+      if(refreshTitleRead.current||revalidator.state!=="idle")return;
+      refreshTitleRead.current={data:loaderData,scope:readScope};
+      setTitleRefreshing(true);
+      void revalidator.revalidate().catch(()=>{refreshTitleRead.current=null;})
+        .finally(()=>setTitleRefreshing(false));
+    }}>{t("measuresRefresh")}</button>
+  </div>:result?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
  </div>;
 }
 type ClosureResponse={ok?:boolean;error?:string};
