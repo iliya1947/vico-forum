@@ -48,7 +48,7 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
    duplicateOf:q.duplicateOf,duplicateRelationshipId:q.duplicateRelationshipId,
    title:{id:q.title.revisionId,originalContent:q.title.originalContent,sourceLocale:q.title.sourceLocale},
    section:{id:q.sectionId},posts}}
-  postCandidates={item.context.items.map(x=>({id:x.id,number:x.number}))}
+  postCandidates={item.context.items.filter(x=>x.eligibleForBestAnswer===true).map(x=>({id:x.id,number:x.number}))}
   canManagePin={p.pin} canManageAnySolution={p.solution} canManageHelpDuplicate={p.duplicate}
   canCorrectAnySourceLocale={p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;

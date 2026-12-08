@@ -58,7 +58,7 @@ export function ComplaintActivity({accountId,locale,caseId}:{accountId:string;lo
     const ping=()=>{
       if(stopped||busy||document.visibilityState!=="visible")return;
       busy=true;
-      void send(true).then(r=>{if(stopped)return;if([401,403,404,409].includes(r.status)){stopped=true;if(r.status===409)void revalidate();return;}
+      void send(true).then(r=>{if(stopped)return;if([401,403,404,409].includes(r.status)){stopped=true;if(r.status===404||r.status===409)void revalidate();return;}
         if(r.ok)void revalidate();}).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
     };
     const visibility=()=>{if(stopped)return;if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
