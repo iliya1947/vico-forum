@@ -378,6 +378,17 @@ export async function topicAction({ request, params, context }: {
       ? sourceLocaleCorrectionFailure("invalid", 400) : mutationFailure("invalid", 400);
   }
   const inline=inlineMarker==="1";
+  // Binding belongs to the administrative command, not to the UI response marker.
+  // The guarded writer still resolves the actual actor and permissions from the session.
+  const administrativeTopicIntent = intent === "pinTopic" || intent === "unpinTopic"
+    || intent === "confirmHelpDuplicate" || intent === "removeHelpDuplicate"
+    || intent === "acceptHelpDuplicateAppeal" || intent === "rejectHelpDuplicateAppeal"
+    || intent === "markSolutionNeedsReview" || intent === "markSolutionOutdated"
+    || intent === "clearSolutionModeration";
+  const hasActorExpectation = formData.getAll("editorActorId").length === 1
+    && requiredFormText(formData, "editorActorId") !== undefined;
+  if ((administrativeTopicIntent || inline) && !hasActorExpectation)
+    return mutationFailure("invalid", 400);
   const completed=(path:string)=>inline?data({ok:true},{headers:{"Cache-Control":"private, no-store"}}):redirect(path);
   if (isClosureAction) {
     const forbidden = await requireForumPermission(context, "forum.topic.close");
@@ -593,6 +604,7 @@ export async function topicAction({ request, params, context }: {
   if (intent === "markSolved") {
     const authorization = await solutionScope(context, formData);
     if ("error" in authorization) return authorization.error;
+    if (authorization.scope === "any" && !hasActorExpectation) return mutationFailure("invalid", 400);
     return runForumMutation(request, context, async (writer, actorId) => {
       await writer.markTopicSolved({ topicId, actorId, scope: authorization.scope });
       return completed(forumTopicPath(locale, topicId));
@@ -633,6 +645,7 @@ export async function topicAction({ request, params, context }: {
     if (!postId) return mutationFailure("invalid", 400);
     const authorization = await solutionScope(context, formData);
     if ("error" in authorization) return authorization.error;
+    if (authorization.scope === "any" && !hasActorExpectation) return mutationFailure("invalid", 400);
     return runForumMutation(request, context, async (writer, actorId) => {
       const selection = await writer.selectBestAnswer({ topicId, postId, actorId, scope: authorization.scope });
       const shouldPromptSolvedConfirmation = authorization.canConfirmOwn && !selection.isSolved && selection.topicAuthorId === actorId;
@@ -649,6 +662,7 @@ export async function topicAction({ request, params, context }: {
     if (!expectedRevisionId || !sourceLocale) return sourceLocaleCorrectionFailure("invalid", 400);
     const authorization = await sourceLocaleCorrectionScope(context, formData);
     if ("error" in authorization) return authorization.error;
+    if (authorization.scope === "any" && !hasActorExpectation) return sourceLocaleCorrectionFailure("invalid", 400);
     return runSourceLocaleCorrection(request, context, async (writer, actorId) => {
       await writer.correctTopicTitleSourceLocale({
         topicId,

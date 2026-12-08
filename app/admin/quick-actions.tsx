@@ -2,7 +2,7 @@ import {useEffect,useRef,type ReactNode} from "react";
 import {Form,useFetcher,useMatches,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {ForumTopicPage,ForumVisibleThreadPost,ForumHiddenThreadPost} from "../../db/forum-repository";
-import {useHeaderAuthUser} from "../auth/auth-controls";
+import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 type QuickPost =
   | Pick<ForumVisibleThreadPost,"kind"|"id"|"solutionModerationStatus"|"solutionOutdatedReason">
   | Pick<ForumHiddenThreadPost,"kind"|"id">;
@@ -84,7 +84,7 @@ export function QuickActions({children}: {children:ReactNode}){
 
 /** All consumers submit existing intents to the canonical topic endpoint, never an admin-only API. */
 
-function TopicQuickActionForm({locale,topic,action,best,inline}:{locale:string;topic:QuickTopic;
+function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:string;topic:QuickTopic;actorId:string;
  action:TopicQuickActionDescriptor;best:Extract<QuickPost,{kind?:"visible"}>|undefined;inline:boolean}){
  const {t}=useTranslation("common");
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
@@ -94,12 +94,13 @@ function TopicQuickActionForm({locale,topic,action,best,inline}:{locale:string;t
     className={`topic-admin-form ${action.intent==="pinTopic"||action.intent==="unpinTopic"?"pin-topic-form":""} ${action.intent==="correctTitleSourceLocale"?"source-locale-form":""}`}>
    <input type="hidden" name="intent" value={action.intent}/>
    {inline?<input type="hidden" name="inlineQuickAction" value="1"/>:null}
+   <input type="hidden" name="editorActorId" value={actorId}/>
    {Object.entries(action.fields).map(([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}
    {action.intent==="selectBestAnswer"?<span>{t("selectBestAnswer")}: </span>:null}
    {action.intent==="confirmHelpDuplicate"?<label>{t("helpDuplicateOriginalIdLabel")}<input name="originalTopicId" required autoComplete="off"/></label>:null}
    {action.intent==="correctTitleSourceLocale"?<>
      <p>{t("sourceLocaleCurrent",{locale:topic.title.sourceLocale})}</p>
-     <label>{t("sourceLocaleCorrectionInput")}<input name="sourceLocale" required defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
+     <label>{t("sourceLocaleCorrectionInput")}<input key={topic.title.id} name="sourceLocale" required defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
    </>:null}
    {action.intent==="markSolutionOutdated"?<label>{t("helpSolutionOutdatedReasonInput")}<textarea name="outdatedReason" required maxLength={1000} rows={3} defaultValue={best?.solutionOutdatedReason??""}/></label>:null}
    <button type="submit" disabled={inline&&fetcher.state!=="idle"}>{t(action.label,action.postNumber?{number:action.postNumber}:{})}</button>
@@ -141,16 +142,13 @@ function TopicClosureQuickActionForm({locale,topic,action}:{
 }
 
 /** All forms retain the existing canonical topic action; closure uses an isolated inline fetcher. */
-export function TopicQuickActions({locale,inline=false,...input}:TopicQuickActionInput&{locale:string;inline?:boolean}){
- const headerActorId=useHeaderAuthUser()?.id??null;
- const loaderSnapshot=useMatches().at(-1)?.loaderData;
- // Returning to an earlier account cannot re-trust the same loader snapshot.
- const actorLifetime=useRef({snapshot:loaderSnapshot,invalidated:false});
- if(actorLifetime.current.snapshot!==loaderSnapshot)
-  actorLifetime.current={snapshot:loaderSnapshot,invalidated:false};
- if(input.actorId&&input.actorId!==headerActorId)actorLifetime.current.invalidated=true;
- if(actorLifetime.current.invalidated)return null;
- const actorId=input.actorId??headerActorId;
+export function TopicQuickActions({locale,inline=false,actorId,...input}:TopicQuickActionInput&{locale:string;inline?:boolean;actorId:string|null}){
+ const loaderData=useMatches().at(-1)?.loaderData;
+ const snapshot=loaderData&&typeof loaderData==="object"?loaderData:input.topic;
+ // Wait for the header to catch up with a fresh load, but never re-trust a
+ // snapshot that has already lost its account match.
+ const validSnapshot=useOwnerSnapshot(snapshot,actorId??undefined);
+ if(!actorId||!validSnapshot)return null;
  const {topic}=input;
  const actions=topicQuickActionDescriptors({...input,actorId});
  const best=topic.posts.find((p):p is Extract<QuickPost,{kind?:"visible"}> =>p.kind!=="hidden"&&p.id===topic.bestAnswerPostId);
@@ -170,7 +168,10 @@ export function TopicQuickActions({locale,inline=false,...input}:TopicQuickActio
       key={JSON.stringify([locale,topic.id,actorId,input.canManageClosure,topic.closureVersion])}
       locale={locale} topic={topic} action={action}/>
    : <TopicQuickActionForm
-      key={action.intent==="markSolutionOutdated"?[action.key,best?.id,best?.solutionModerationStatus,best?.solutionOutdatedReason].join("\u0000"):action.key}
-      locale={locale} topic={topic} action={action} best={best} inline={inline}/>
+      key={JSON.stringify([actorId,topic.id,action.key,
+        action.fields.expectedBestAnswerPostId,action.fields.expectedRelationshipId,action.fields.expectedAppealId,
+        ...(action.intent==="markSolutionOutdated"
+          ? [best?.id,best?.solutionModerationStatus,best?.solutionOutdatedReason] : [])])}
+      locale={locale} topic={topic} action={action} best={best} inline={inline} actorId={actorId}/>
  )}</QuickActions>;
 }
