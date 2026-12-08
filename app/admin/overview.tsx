@@ -7,7 +7,7 @@ import type { ForumAdminOverviewCounts } from "../../db/forum-repository";
 import { AdminShell, adminDestinations } from "./shell";
 import type { AdminAccess } from "./access";
 
-export function AdminOverview({locale,access,counts,recent}: {locale: string; access: AdminAccess; counts: ForumAdminOverviewCounts | null; recent?: AdminHistoryPage | null}) {
+export function AdminOverview({locale,access,counts,recent}: {locale: string; access: AdminAccess; counts?: ForumAdminOverviewCounts | null; recent?: AdminHistoryPage | null}) {
   const {t}=useTranslation("common");
   const number=new Intl.NumberFormat(locale);
   const routing = useAdministrativeRouting();
@@ -22,7 +22,7 @@ export function AdminOverview({locale,access,counts,recent}: {locale: string; ac
           {item.pending ? <span className="admin-panel-pending">{t("adminInDevelopment")}</span> : null}
         </Link>)}
       </div>
-      <section className="admin-overview-stats" aria-labelledby="admin-stats-heading">
+      {counts !== undefined ? <section className="admin-overview-stats" aria-labelledby="admin-stats-heading">
         <h2 id="admin-stats-heading">{t("adminStatsTitle")}</h2>
         {counts ? <dl className="admin-stat-list">
           {([
@@ -32,7 +32,7 @@ export function AdminOverview({locale,access,counts,recent}: {locale: string; ac
         </dl> : <div className="admin-stats-unavailable" role="status">
           <p>{t("adminStatsUnavailable")}</p><Link reloadDocument to={routing.admin.overview(locale)}>{t("adminRetry")}</Link>
         </div>}
-      </section>
+      </section> : null}
       {access.canReadHistory ? <RecentHistory locale={locale} recent={recent ?? null}/> : null}
     </section>
   </AdminShell>;
