@@ -161,9 +161,9 @@ Each accepted command atomically advances Case version and appends an immutable
 `priority-changed` event retaining the chosen override (null means Automatic);
 event failure rolls back the change. Resolved Cases reject new overrides.
 
-Queue rows link to `/:locale/attention/complaints/:caseId`, a protected, open-only
-triage view with the same bounded summary, a topic/post context link and priority
-control. Context includes bounded current topic title and reported-revision excerpt
+Open Queue rows link directly to full Case review at `/:locale/attention/complaints/:caseId/review`.
+The separate `/:locale/attention/complaints/:caseId` route is the protected open-only
+triage view: it provides a bounded summary, a topic/post context link and a priority control. Context includes bounded current topic title and reported-revision excerpt
 with source-locale metadata. Registered source direction determines block `dir`;
 `und` or unknown direction falls back to `auto`, independently of UI locale.
 It does not expose report explanations, reporter IDs,
@@ -181,7 +181,9 @@ within its lease. No assignment or exclusive lock exists. Expired rows are ignor
 not interpreted as permanent activity.
 
 Priority/activity writes bound URL-encoded input to 4096 bytes and derive actor/Case
-from session/path. Document/data responses are private/no-store. Known dependency
+from the session and route. Both commands also require the form’s `expectedUserId`
+to match the authenticated reviewer before writing; it is not a source of authority.
+Document/data responses are private/no-store. Known dependency
 failures fail closed as 503, distinct from 401/403/404/409; unexpected errors propagate.
 Activity is supplemental and cannot block authorized triage. No Signals/Security, ordinary admin History, notifications or appeals behavior is added by Package 3.
 
@@ -217,7 +219,8 @@ known storage unavailability returns 503. Public attachment access remains uncha
 
 A Case POST accepts one of `note` and `decision`, with same-origin/session
 authorization, strictly validated URL-encoded fields and a 256 KiB request limit.
-Existing domain `addNote` and `decide` remain the sole authoritative commands:
+Both forms bind `expectedUserId` to the current reviewer; a changed account is rejected
+before the write. The domain commands `addNote` and `decide` remain authoritative:
 trimmed text, NUL rejection and up to 10000 Unicode code points; operation-key
 replay, actor/Case locks, expected-version Decision CAS and atomic event/Case updates.
 Notes are append-only and permitted after resolution. Decisions store a single
@@ -229,8 +232,8 @@ retain their operation nonce.
 The Case reuses shared `TopicQuickActions` descriptors and existing canonical
 `/:locale/topics/:topicId` admin/Help mutations, with an opt-in private inline
 success transport that avoids navigating away. Normal topic forms retain redirect
-behavior; all actions independently recheck their native permission, ownership,
-state and CAS boundary. These actions are not Complaints Decisions and do not
+behavior. The inline forms bind the action to the reviewer shown the Case; the
+canonical handler verifies that account, current permission, ownership, state and applicable CAS. These actions are not Complaints Decisions and do not
 write Complaints notes, reports or outcomes. Only already implemented AP-05 actions
 are displayed. Resolved Case links are not a History UI.
 
@@ -285,8 +288,9 @@ intent=open and one bounded notification ID; duplicate/unknown fields, other enc
 and oversized bodies fail before any notification storage mutation. A Decision
 notification opens `/:locale/complaints/:caseId/result`, which independently
 checks the authenticated viewer's affected-author or reporter membership.
-Only initial outcome, public reasoning, timestamp, Decision/Case IDs and
-own role flags are returned. Other reporters, notes, complaint details, event
+The initial notification records the immutable Decision. Its destination displays that
+Decision alongside the current effective outcome, Appeal statuses and the viewer’s
+eligibility, as described below. Other reporters, notes, complaint details, event
 actors and administrative history/sanctions stay private. All these routes
 and response/error boundaries use `private, no-store`.
 
@@ -357,8 +361,11 @@ Aggregate independent-reporter count is moderation-only. Free-text explanations
 can contain voluntarily disclosed names; structured identity is still withheld.
 
 Participant result reads recheck content-author or actual reporter membership and
-return only Case/Decision identity, binary outcome, public reasoning,
-Decision timestamp and the participant's own author/reporter role flags. They never
+return Case/Decision IDs, initial outcome, public reasoning, Decision time and the viewer’s
+own author/reporter flags. The same projection includes the effective outcome, remaining
+slots, pending status and eligibility. For each Appeal it shows side, ordinal, status and,
+when resolved, outcome, public reasoning and time. The argument is included only for its author.
+Participant reads never
 return other complaints, moderator notes, reporter list, private history or sanctions.
 Future response serialization/cache handling must preserve `private, no-store`.
 Case reports/notes/events are independently paginated in bounded pages of 50; evidence

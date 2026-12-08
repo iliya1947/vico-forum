@@ -361,13 +361,15 @@ Stage 6 впервые собирает локально готовый прод
 - Stage 4 forum MVP завершён;
 - Stage 5 translation implementation завершён в local/CI path;
 - authentication lifecycle реализован и принят в repository/local-CI; перед внешним rollout сверить фактическое состояние аккаунтов и pending migrations;
+- подтверждённые функциональные и security defects закрыты, а исправления приняты локально на точном head;
 - active development branch больше не auto-promotes каждую feature merge в production;
 - current exact versions/platform UI повторно проверены перед provisioning.
 
 ### Работы
 
-1. Восстановить/проверить dedicated least-privilege migration connection и убрать временный
-   database-owner no-op exception до первой новой external schema migration.
+1. Проверить dedicated least-privilege migration connection и fail-closed запрет
+   database-owner connection; workflow не должен принимать временный no-op exception перед
+   первой новой external schema migration.
 2. Применить все pending reviewed migrations в pre-release Neon через защищённый production
    migration workflow и зафиксировать migration → runtime evidence.
 3. Спроектировать и создать реальные PostgreSQL runtime roles/grants по фактическим

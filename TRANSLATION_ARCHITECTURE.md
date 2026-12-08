@@ -32,8 +32,9 @@
 3. `LocaleRegistry` — source of truth для разрешённых locale. Canonical `en` является
    bootstrap active locale, доступным независимо от persistent registry; local packs и
    translation providers не определяют список locale.
-4. Публичный UI использует generic `/:locale/*`; технические routes (`/api/*`,
-   `/api/auth/*`, `/api/i18n/*`) не вкладываются в locale namespace.
+4. Публичный UI использует generic `/:locale/*`; технические routes (`/api/*` и
+   `/api/auth/*`) не вкладываются в locale namespace. Отдельного route
+   `/api/i18n/*` сейчас нет; возможный read-only endpoint — вариант будущего transport.
 5. Явный `/:locale` в URL является authoritative: unknown/inactive URL locale не должен
    молча проваливаться в user/cookie/header negotiation. Когда locale segment отсутствует,
    negotiation идёт `user.locale` → cookie → `Accept-Language` → `en`.
@@ -148,11 +149,12 @@ LocaleResolver → LocaleRegistry
   ↓
 target locale + explicit fallback locales + direction/formatting context
   ↓
-TranslationResourceLoader
-  ├─ LocalTranslationSource
-  ├─ persistent manual source
-  ├─ persistent machine source
-  └─ CanonicalEnglishSource
+TranslationResourceLoader (каждый locale/namespace отдельно)
+  ├─ non-English: чтение и проверка persisted compiled bundle
+  │    ├─ hit → готовые resources
+  │    └─ miss → merge доступных local / persistent manual / persistent machine sources
+  │               и компиляция bundle
+  └─ English: code-owned canonical resources
   ↓
 resources grouped by locale + bundle versions
   ↓
@@ -163,6 +165,7 @@ React Router v8 SSR
   ↓
 same locale/fallback/resources/formatting inputs → hydration
 
+# Контракт подготовки UI-переводов, не утверждение о подключённых provider/Queue
 Canonical English catalog
   ↓
 UiTranslationService
@@ -175,6 +178,7 @@ TranslationValidator
   ↓
 UiTranslationStore / compiled bundles
 
+# Контракт генерации content-перевода, не статус Worker-подключений
 User-content revision
   ↓
 ContentTranslationService

@@ -226,7 +226,9 @@ composition:
 - Authoring evolves toward a full editor panel with inline code, fenced code/language selection,
   syntax highlighting, copy and optional wrapping; code remains LTR inside RTL UI.
 - Approved authenticated-user targets include unread/new state and jump-to-first-unread,
-  drafts/autosave, notifications, and persisted Light/Dark preference.
+  notifications, and persisted Light/Dark preference. Drafts/autosave are possible future
+  work listed under `Under development`, not part of the current release scope; the current
+  editor retains only the in-memory open-form buffer described in [EDITOR.md §5](EDITOR.md#5-состояние-открытого-редактора).
 - User profiles remain forum profiles rather than a social network: avatar, name, short bio, role,
   join date, message count, best-answer count, and optional GitHub/site links are appropriate;
   friends/followers/stories/profile likes/personal social feed are not.

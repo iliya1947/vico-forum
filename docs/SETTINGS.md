@@ -10,8 +10,8 @@ online-visibility preference. Current factual status:
 The ordinary panel contract is [ADMIN_PANEL.md](ADMIN_PANEL.md); application authorization
 is governed by [AUTHORIZATION.md](auth/AUTHORIZATION.md).
 
-This document describes deployed-code semantics, not proof of deployed/production
-acceptance. Live Google OAuth configuration, real server-side Owner binding,
+This document describes the behavior implemented in the repository, not proof of
+acceptance in a deployed environment. Live Google OAuth configuration, real server-side Owner binding,
 owner visual acceptance and Stage 6 external integration are not claimed.
 
 ## Five surfaces and current access
