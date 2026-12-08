@@ -115,7 +115,7 @@ The Worker records a small sanitized event for an actual HTTP 5xx response on a 
 
 SA-02 adds exactly seven live monitors:
 
-- `accounts.users` — total persisted users and users created during the previous 24 hours;
+- `accounts.users` — total accounts, accounts created in the last 24 hours, active accounts, deactivated accounts, and deactivated accounts still within their minimum retention period;
 - `accounts.methods` — users with a credential password, Google, or both;
 - `accounts.sessions` — active sessions at the snapshot read-time and retained expired session rows;
 - `accounts.registration` — current Google/email-password registration flags, version and update time;
@@ -136,6 +136,8 @@ SA-02 records only proven persisted auth transitions for these five kinds:
 - `auth.passwordChanged`;
 - `auth.sessionCreated`;
 - `auth.sessionDeleted`.
+
+The later authentication lifecycle work also records `auth.emailChanged`, `auth.methodUnlinked` and `auth.emailVerified`; the five names above describe the original SA-02 package.
 
 A refused attempt or an HTTP success without a proven persisted transition is not promoted to an exact fact. These facts reuse the existing `owner_events` journal with source `auth`, bounded safe identity fields, and no password/hash/token payloads.
 
@@ -158,12 +160,12 @@ provider payloads, exception text or SQL text.
 
 - `/:locale/super-admin/monitoring/accounts` exposes four Accounts monitors.
 - `/:locale/super-admin/monitoring/security` exposes three Security monitors.
-- `/:locale/super-admin/monitoring/:area/:monitorKey/history` is restricted to fixed System/Accounts/Security area-monitor membership; unknown or mismatched scopes do not become arbitrary private queries.
+- `/:locale/super-admin/monitoring/:area/:monitorKey/history` accepts only registered area–monitor pairs. SA-02 covered System, Accounts and Security; the current catalog covers all twelve measured areas. Infrastructure has no monitor History, and unknown or mismatched pairs return 404.
 - Scoped History and the global `/:locale/super-admin/events` project the **same original source identities** rather than copying records into a second journal.
 
-The current source-aware History can project System events, exact auth events, monitor observations,
+The original SA-01/SA-02 sources include System events, exact auth events, monitor observations,
 registration changes from ordinary Admin History, native attachment-security evidence,
-coalesced attempt patterns and bounded attempt-state rows. It distinguishes occurred/recorded
+coalesced attempt patterns and bounded attempt-state rows. History distinguishes occurred/recorded
 time, safe actor/target/entity references, source/quality/network data where legitimately
 available, and grouped count/first/last semantics. Opaque IDs are rendered literally; only
 semantic numeric counters receive locale number formatting.
@@ -365,8 +367,8 @@ sources, with fixed read-only catalogs:
   successful external operation.
 
 A successful operational event remains one native `owner_events` identity
-through global/scoped History. Local transport/mock provider fixtures used in
-CI never claim a live Cloudflare/Neon/Google/provider integration. Monitoring
+through global/scoped History. Evidence from an isolated transport or provider does not confirm a live
+Cloudflare/Neon/Google/provider integration. Monitoring
 does not trigger R2 calls, translation-generation/provider work, Queue jobs,
 credential changes, background cleanup or a second audit writer. Sources
 distinguish measured, sampled, best-effort, disabled, unavailable, stale
@@ -426,7 +428,7 @@ privacy, keyboard/responsive and EN/RU/HE/RTL presentation. These checks
 do **not** establish deployed infrastructure, production migration/roles,
 live Google OAuth, real `VICO_OWNER_USER_ID`, active external
 provider/Queue operations or full security/event collection. Optional Owner visual polish
-is deferred and does not block the test launch. Functional and security acceptance for the
+is deferred and does not block the pilot launch. Functional and security acceptance for the
 working forum and external Stage 6 checks are still separate from the SA-08 implementation merge.
 No other disabled capability
 becomes implemented merely by documenting its approved destination.

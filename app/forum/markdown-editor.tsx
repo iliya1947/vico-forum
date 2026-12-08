@@ -343,6 +343,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         event.preventDefault();
         if (publicationPreparingRef.current) return;
         publicationPreparingRef.current = true;
+        // A pending clipboard read must not change the draft after Publish.
+        clipboardGeneration.current++;
         const replaySubmitter =
           submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement
             ? submitter
@@ -641,7 +643,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current || publicationPending || historyRef.current.current.markdown !== value) return;
+      if (disabledRef.current || publicationPending || publicationPreparingRef.current
+        || historyRef.current.current.markdown !== value) return;
       const generation = asyncGeneration.current;
       const attempt = ++clipboardGeneration.current;
       const current = () => generation === asyncGeneration.current && attempt === clipboardGeneration.current

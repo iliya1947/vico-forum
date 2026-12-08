@@ -10,8 +10,8 @@ online-visibility preference. Current factual status:
 The ordinary panel contract is [ADMIN_PANEL.md](ADMIN_PANEL.md); application authorization
 is governed by [AUTHORIZATION.md](auth/AUTHORIZATION.md).
 
-This document describes deployed-code semantics, not proof of deployed/production
-acceptance. Live Google OAuth configuration, real server-side Owner binding,
+This document describes the behavior implemented in the repository, not proof of
+acceptance in a deployed environment. Live Google OAuth configuration, real server-side Owner binding,
 owner visual acceptance and Stage 6 external integration are not claimed.
 
 ## Five surfaces and current access
@@ -309,7 +309,7 @@ same-origin localized links and safe templates. Guest mail uses the validated ac
 locale; own password-create and email-change mail uses saved account locale with
 active-registry fallback, separately from the validated link locale/return path.
 Issuance commits before mail transport invocation; accepted transport does not
-prove inbox delivery. Resend/Brevo adapters are implemented with injected local/test
+prove inbox delivery. Resend/Brevo adapters are implemented with injected local
 transport; real external sends remain fenced off pending Stage 6. Native Better
 Auth HTTP limits are retained and supplemented by PostgreSQL-backed lifecycle budgets
 shared by canonical HTTP and direct server calls; explicit retry is rate-limited,
@@ -397,11 +397,16 @@ public member DTO.
 
 **Route and failure boundaries.** Each loader/action independently
 requires a valid current authenticated session. The POST requires
-same origin, exactly one `intent=save-online-visibility`,
-`expectedUserId` matching the current session and explicit
-`showOnline="true"` or `"false"`; duplicate, missing and extra
-fields are rejected. The checkbox's absence is never interpreted as
-ON, and a client cannot choose another account. Stale accounts/identity
+same origin, exactly one `intent=save-online-visibility` and exactly
+one `expectedUserId` matching the current session. The native checkbox
+form includes exactly one `onlineVisibilityControl="checkbox-v1"`:
+with this marker, one `showOnline="true"` means ON and an absent
+`showOnline` means OFF; other values (including explicit `"false"`)
+and duplicate values are invalid. Without the marker, exactly one
+explicit `showOnline="true"` or `"false"` is required; absence is invalid.
+Malformed or duplicate markers, duplicate required fields and unknown
+fields are rejected. Missing checkbox data is never interpreted as ON,
+and a client cannot choose another account. Stale accounts/identity
 produce controlled `409`; guests `401`, invalid inputs `400`,
 route-owned cross-origin denials `403`, classified database
 unavailability `503`. A foreign-Origin request may be rejected by

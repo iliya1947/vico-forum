@@ -26,6 +26,16 @@ export function useLocaleSaveReceipt(marker: string | null, accountId: string | 
     }
   }, [accountId, location.key, marker, navigation.state, navigationType]);
 
+  useEffect(() => {
+    function clearRestoredReceipt(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      pending.current = null;
+      setReceipt(null);
+    }
+    window.addEventListener("pageshow", clearRestoredReceipt);
+    return () => window.removeEventListener("pageshow", clearRestoredReceipt);
+  }, []);
+
   function begin(token: string) {
     pending.current = accountId && token ? { token, key: location.key, accountId } : null;
     setReceipt(null);

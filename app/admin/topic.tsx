@@ -26,7 +26,7 @@ interface AdminTopicViewProps {
   canManageHelpDuplicate: boolean;
   canCorrectAnySourceLocale: boolean;
   canReadPostHistory?: boolean;
-  actorId?: string;
+  actorId: string;
   canModerateHelpSolution: boolean;
   pendingDuplicateAppeal: { id: string } | null;
 }

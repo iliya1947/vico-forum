@@ -5,7 +5,7 @@ import {RegistryConnectionUnavailableError} from "../localization/persistent-reg
 import {ComplaintStorageUnavailableError} from "../../db/hyperdrive-complaints";
 import {complaintReviewContext} from "../complaints/review-context";
 import {presentReviewTopic,reviewPages,reviewHeaders} from "../complaints/review.server";
-import {complaintReviewer,complaintHttpError,complaintCommandFailure} from "../complaints/queue.server";
+import {complaintReviewer,complaintHttpError,complaintCommandFailure,requireComplaintViewAccount} from "../complaints/queue.server";
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
 import {requireSameOrigin} from "../forum/mutations.server";
 import {ComplaintReviewView} from "../complaints/review-view";
@@ -52,9 +52,10 @@ export async function action({request,params,context}:{request:Request;params:{c
   let form:URLSearchParams;
   try{form=new URLSearchParams(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}catch{throw new ComplaintInputError();}
   const intent=form.get("intent");
-  const allowed=intent==="note"?["intent","operationId","body"]:intent==="decision"?
-    ["intent","operationId","expectedVersion","outcome","reasoning"]:[];
+  const allowed=intent==="note"?["intent","operationId","expectedUserId","body"]:intent==="decision"?
+    ["intent","operationId","expectedUserId","expectedVersion","outcome","reasoning"]:[];
   if(!allowed.length||[...form.keys()].some(k=>!allowed.includes(k)||form.getAll(k).length!==1)||allowed.some(k=>!form.has(k)))throw new ComplaintInputError();
+  requireComplaintViewAccount(form,actor);
   const caseId=complaintId(params.caseId),operationId=complaintId(form.get("operationId"));
   const review=context.get(complaintReviewContext);
   if(intent==="note"){

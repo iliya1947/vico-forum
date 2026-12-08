@@ -4,7 +4,7 @@ import {RegistryConnectionUnavailableError} from "../localization/persistent-reg
 import {ComplaintStorageUnavailableError} from "../../db/hyperdrive-complaints";
 import {data,useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
 import {complaintAppealContext} from "../complaints/appeal-context";
-import {complaintReviewer,complaintPrivateHeaders,complaintHttpError,complaintCommandFailure} from "../complaints/queue.server";
+import {complaintReviewer,complaintPrivateHeaders,complaintHttpError,complaintCommandFailure,requireComplaintViewAccount} from "../complaints/queue.server";
 import {readAppealForm} from "../complaints/appeal.server";
 import {presentReviewTopic,reviewPages} from "../complaints/review.server";
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
@@ -38,8 +38,9 @@ export async function loader({url,params,context}:{url:URL;params:{caseId?:strin
 export async function action({request,params,context}:{request:Request;params:{caseId?:string;appealId?:string};context:RouterContextProvider}){
  try{
   const actor=await complaintReviewer(context,"forum.complaint.appeal.review");
-  const form=await readAppealForm(request,262144,["intent","operationId","outcome","reasoning"]);
+  const form=await readAppealForm(request,262144,["intent","operationId","outcome","reasoning","expectedUserId"]);
   if(form.get("intent")!=="resolve")throw new ComplaintInputError("invalid intent");
+  requireComplaintViewAccount(form,actor);
   const outcome=form.get("outcome");if(outcome!=="upheld"&&outcome!=="overturned")throw new ComplaintInputError("invalid result");
   await context.get(complaintAppealContext).resolve(actor,{
     caseId:complaintId(params.caseId),appealId:complaintId(params.appealId),

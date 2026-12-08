@@ -11,8 +11,9 @@ pre-release/release external integration.
 
 ## Current localization capability boundary
 
-Production Worker получает `HYPERDRIVE` binding существующего localization path.
-`vico_forum_runtime` имеет только необходимые read-only privileges:
+В последней записанной внешней сверке Production Worker получал `HYPERDRIVE` binding
+для localization path. Контракт роли локализации (в той сверке `vico_forum_runtime`)
+предусматривает только необходимые read-only privileges:
 
 ```text
 public.locales
@@ -32,70 +33,35 @@ locale/namespace. Это остаётся той же request-scoped read-only c
 Новые forum/auth/translation write-capabilities не добавляются в этот role механически.
 Они проектируются по фактическим runtime operations на Stage 6 external integration.
 
-## Stage 6 reviewed web capability contract
+## Web runtime capability: контракт репозитория и внешнее состояние
 
-После schema-first acceptance through `0020` repository фиксирует две отдельные HTTP runtime
-capabilities:
+В репозитории разделены две HTTP runtime capabilities:
 
-1. `localization-read` — существующие `HYPERDRIVE` + environment-specific localization role,
-   только `SELECT` на `locales`, `ui_translations`, `ui_translation_bundles`;
-2. `web` — отдельная cache-disabled capability для Better Auth, forum, dynamic authorization и
-   persisted forum-content presentation.
+1. `localization-read` — `HYPERDRIVE` и отдельная роль окружения, только `SELECT`
+   на `locales`, `ui_translations`, `ui_translation_bundles`;
+2. `web` — отдельная cache-disabled capability для Better Auth, чтения и записи форума,
+   динамической авторизации, администрирования и мониторинга.
 
-Production role names остаются environment-specific inputs. Current production evidence использует
-`vico_forum_runtime` через `RUNTIME_DATABASE_ROLE` и provisioned `vico_forum_web` через
-protected `WEB_RUNTIME_DATABASE_ROLE`. Exact web relation grants, shared runtime privilege
-verification и server-side `lock_timeout=2s` / `statement_timeout=5s` defaults приняты.
-Standalone owner-controlled password assignment по рабочему migrator precedent создал usable web
-credential, а Cloudflare принял отдельный direct-origin cache-disabled Hyperdrive
-`vico-forum-web`. Он пока не подключён к deployed Worker; production binding/routing/deploy
-остаются отдельным gate.
-
-Reviewed web relation ACL:
-
-```text
-user, session, account, verification, rate_limit
-  SELECT, INSERT, UPDATE, DELETE
-
-forum_categories, forum_sections
-  SELECT
-
-forum_topics, forum_posts
-  SELECT, INSERT, UPDATE
-
-forum_topic_read_states
-  SELECT, INSERT, UPDATE
-
-forum_help_duplicate_relationships, forum_help_duplicate_appeals, forum_help_signals
-  SELECT, INSERT, UPDATE
-
-forum_topic_title_revisions, forum_post_revisions
-  SELECT, INSERT
-
-forum_topic_title_translations, forum_post_body_translations
-  SELECT
-
-authz_roles
-  SELECT, INSERT, UPDATE, DELETE
-
-authz_role_permissions
-  SELECT, INSERT, DELETE
-
-authz_user_roles
-  SELECT, INSERT, UPDATE
-
-authz_user_permission_overrides
-  SELECT, INSERT, UPDATE, DELETE
-
-authz_mutation_lock
-  SELECT, UPDATE
-```
+Точная матрица прав на таблицы задана в
+[`runtimeCapabilityContracts`](../../.github/scripts/runtime-privileges.mjs).
+Из неё формируются GRANT для `web`, и по ней проверяются обе роли. Это контракт
+репозитория, а не подтверждение совпадения с grants в целевой базе. Например,
+`web` имеет `SELECT` на указанные в матрице служебные таблицы задач, поколений и
+бюджетов переводов, но не права записи в них и не прямые grants на таблицы UI
+локализации. В [текущей сборке Worker](../../workers/app.ts) действие генерации
+контента отключено; Queue и провайдер не подключены.
 
 `user.UPDATE` также нужен существующему forum cooldown mutex через
 `SELECT ... FOR NO KEY UPDATE`.
-При текущем Worker composition content generation остаётся disabled, поэтому web capability
-намеренно **не** получает direct grants на `authz_permissions`, translation task/generation-head
-tables, request-budget counters либо UI localization tables.
+
+Имена ролей задаются для каждого окружения. В последней записанной внешней
+приёмке использовались `vico_forum_runtime` (`RUNTIME_DATABASE_ROLE`) и
+`vico_forum_web` (защищённый `WEB_RUNTIME_DATABASE_ROLE`); для web-роли были
+подтверждены grants того кандидата и server-side defaults `lock_timeout=2s` /
+`statement_timeout=5s`. Был создан отдельный cache-disabled Hyperdrive
+`vico-forum-web`; в той приёмке к deployed Worker он не был подключён.
+Актуальные grants, binding и routing нужно подтвердить на Stage 6 для выбранной
+ревизии.
 
 Обе runtime capabilities требуют:
 
@@ -131,10 +97,10 @@ Repository verifier/provisioning preparation:
 - manual main-only `Production runtime privilege verification` после отдельного external
   provisioning выполняет read-only catalog verification обоих roles.
 
-Current production sequence уже прошла owner phase, migrator-owned exact relation grants и
-successful read-only runtime privilege verification для `vico_forum_runtime` и
-`vico_forum_web`. Migration workflow при этом остаётся независимым от наличия web role:
-runtime privilege verification — отдельная post-schema acceptance boundary.
+Исторически внешний контур уже прошёл owner phase, выдачу прав от migrator
+и read-only проверку обеих ролей для тогдашнего контракта. Актуальные права
+это не подтверждает. Migration workflow не зависит от наличия web role;
+runtime privilege verification — отдельный шаг после миграции.
 
 Fresh auth/session/permission и read-after-write paths должны использовать cache-disabled
 Hyperdrive. Для текущего repository wiring выбран отдельный binding `WEB_HYPERDRIVE` на existing
@@ -428,11 +394,11 @@ https://developers.cloudflare.com/hyperdrive/configuration/local-development/
 ordinary merge в active development `main` не должен автоматически означать production
 promotion.
 
-Fresh Stage 6 Gate 0 в Cloudflare UI подтвердил текущее состояние: native Git Builds integration
-отключён; live Production Worker намеренно отстаёт от repository `main`; Production содержит
-только `HYPERDRIVE -> vico-forum-registry`; `Previews Base` не имеет bindings или runtime
-variables/secrets. Production и preview `workers.dev` URLs включены, custom domains/routes
-отсутствуют.
+Последняя записанная сверка Stage 6 Gate 0 в Cloudflare UI показала: native Git
+Builds integration был отключён, Production Worker отставал от `main` и имел
+только `HYPERDRIVE -> vico-forum-registry`; у `Previews Base` не было bindings
+и runtime variables/secrets. Production и preview `workers.dev` URLs были
+включены, custom domains/routes отсутствовали.
 
 Это mutable external state и оно не хранится в Git как authoritative configuration, поэтому перед
 будущим deploy topology перепроверяется ещё раз.
@@ -561,11 +527,11 @@ lock_timeout             = 2s       (database+role default; applied)
 statement_timeout        = 5s       (database+role default; applied)
 ```
 
-Server-side `lock_timeout` / `statement_timeout` уже применены и отдельно проверены для
-`vico_forum_web`. Usable credential и отдельный cache-disabled `vico-forum-web` Hyperdrive уже
-существуют, но deployed Worker routing и real-path calibration ещё не выполнялись. Эти значения
-остаются initial rollout profile, а не принятым production SLO; фактическая runtime acceptance
-требует отдельного deploy/smoke gate.
+Применение server-side `lock_timeout` / `statement_timeout` для `vico_forum_web`
+подтверждено в записанной внешней сверке. Тогда были подготовлены credential и
+cache-disabled `vico-forum-web` Hyperdrive, но deployed Worker routing и real-path
+calibration не принимались. Эти значения остаются исходным профилем rollout, а не
+производственным SLO; фактическая runtime acceptance требует отдельного deploy/smoke gate.
 
 Инвариант web profile:
 
@@ -576,9 +542,13 @@ lock_timeout < statement_timeout < query_timeout
 Role defaults применяются новым PostgreSQL origin sessions. Administrative catalog check
 подтверждает configuration, но не доказывает state уже существующей pooled origin session.
 
-Cloudflare Hyperdrive использует transaction pooling и reset поддерживаемого session state
-между borrowers. PostgreSQL advisory locks Hyperdrive не поддерживает; их нельзя использовать
-для Hyperdrive acceptance, coordination или runtime locking.
+Cloudflare Hyperdrive использует transaction pooling и сбрасывает поддерживаемое
+состояние соединения при возврате в пул. Согласно
+[документации Cloudflare](https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/#pooling-mode),
+транзакционные advisory locks поддерживаются внутри явной транзакции и
+освобождаются при её завершении; сессионные advisory locks не поддерживаются.
+Это возможность Hyperdrive, а не подтверждение использования или приёмки
+таких locks в Vico Forum. Контракт controlled locale writer ниже не меняется.
 
 ## Real Hyperdrive deadline acceptance — 2026-09-13
 

@@ -4,8 +4,8 @@
 
 This document is the permanent product and technical contract for the ordinary Vico Forum
 admin panel. AP-01 established the documentation contract. AP-02 implements
-`/:locale/admin`: a protected reusable shell/navigation and Overview with real public
-aggregate counts. The existing `/:locale/admin/authorization` UI remains independently
+`/:locale/admin`: a protected reusable shell/navigation and Overview with protected
+forum totals. The existing `/:locale/admin/authorization` UI remains independently
 protected at its original URL and, in AP-04, reuses the common shell/navigation.
 AP-03 adds authorization-change History and protected Overview recent actions. AP-05 reuses
 existing topic operations in shared Quick actions and connects their forum/Help History producers. AP-06 adds
@@ -77,17 +77,20 @@ Stage-6 security isolation. See [SUPER_ADMIN.md](SUPER_ADMIN.md) for the Owner s
 ## Product model and boundaries
 
 The global admin panel is a protected service area for managing the forum itself. Its
-top-level structure, in order, is:
+navigation lists the following destinations in order, omitting those the viewer cannot access:
 
 1. Overview
 2. Forum
 3. Users
-4. Roles & permissions
-5. History
-6. Settings
+4. Measures
+5. Roles & permissions
+6. History
+7. Settings
 
-Overview is a real landing page: available destinations, concise real forum statistics and,
-once History is implemented, recent significant administrative actions for authorized readers.
+Only the exact bound Owner gets the additional link to the separate Super-admin surface.
+
+Overview shows available destinations, protected forum totals when applicable, and the five
+most recent significant administrative actions only for viewers with History access.
 Statistics must not be reconstructed from truncated lists. Missing or unavailable data is
 reported truthfully; synthetic recent actions are not a runtime substitute for History.
 
@@ -165,7 +168,7 @@ next/first links preserve the filter. These are live lists, not a multi-request 
 The reserved Help category and internal service section have explicit localized labels.
 Admin category counts include that internal section. The service-section public-view link
 opens the public Help category; no public service-section URL is introduced. Public readers,
-Overview public aggregates and Help discovery `section: null` remain unchanged. No topic or
+protected Overview totals and public Help discovery `section: null` remain unchanged. No topic or
 message body, revision, user email, Cases or History payload is included in the admin DTO.
 
 The AP-06 browsing slice was read-only. Task 6 subsequently added separately
@@ -334,7 +337,7 @@ grant global admission either. Each section and action independently checks its 
 
 | Surface | Admission/read boundary | Action boundary |
 | --- | --- | --- |
-| Overview / shell | Authenticated actor with at least one applicable implemented section capability | Navigation is not mutation authority; only public aggregate statistics and permitted destinations are exposed |
+| Overview / shell | Authenticated actor with at least one applicable implemented section capability | Navigation is not mutation authority; forum totals are protected and omitted for measures-only admission; recent actions require History access |
 | Forum / category, section, topic pages | At least one of `forum.topic.pin`, `forum.solution.manageAny`, `forum.helpDuplicate.manage`, `forum.sourceLocale.correctAny`, `forum.post.history.read`, `forum.topic.close`, `forum.content.visibility.manage`, `forum.structure.manage`, `forum.topic.move` | Exact operation permission and authoritative object/resource conditions, as below |
 | Roles & permissions | `access.authorization.manage` for protected reads | Exact server-bound Owner only for all role/grant/user authorization mutations; existing validation, shared mutex and fresh permission/admission checks |
 | Users / canonical profile / measures | Public canonical profile baseline; `admin.users.read` only for the Users index and guarded legacy detail redirect; `access.authorization.manage` for the targeted authorization section; `admin.users.blocks.manage` for exact target/measures lookup under AP-10; exact bound Owner for the private account/session/history section | Authorization assignment/override writes require exact bound Owner (non-Owner read-only); measure create/change/lift and appeal review retain fresh `admin.users.blocks.manage` plus target/issuer hierarchy (and `admin.users.blocks.managePrivileged` for privileged targets) |
@@ -373,7 +376,7 @@ reused without creating a second identity store.
 | Confirm/remove Help duplicate; resolve duplicate appeal | `forum.helpDuplicate.manage` | Existing Help-only relationship, canonical-original, expected relationship/appeal and solution-state invariants |
 | Review Help signal in its existing workflow | `forum.helpNeedsDetails.manage` for needs-details; `forum.helpDuplicate.manage` for duplicate; `forum.solution.manageAny` for solution kinds | Persisted signal kind selects permission; current case/target identity and applicability are rechecked |
 | Correct topic-title or post-body source locale | `forum.sourceLocale.correctAny`, or `forum.sourceLocale.correctOwn` with authoritative ownership | Existing current-revision CAS, canonical non-`und` source-locale validation; no general content-edit right |
-| Read message revision history | `forum.post.history.read` | Post belongs to target topic; read independently before loading revision bodies |
+| Read message revision history | `forum.post.history.read` | Post belongs to the target topic; ordinary History requires both post and topic to be visible. Hidden revisions use the separate guarded inspection path |
 | Close/reopen topic | `forum.topic.close` for both commands | Existing ordinary/Help topic, authoritative closure-version CAS and state transition; no author/role bypass or required reason |
 | Create/rename/reorder category or section; reparent ordinary section | `forum.structure.manage` | Only ordinary containers, unchanged IDs, validated name/destination, fresh structure-version CAS, current actor and AP-10 `admin.forum`; no delete/bulk/Help mutation |
 | Move existing ordinary topic between ordinary sections | `forum.topic.move`; additionally `forum.content.visibility.manage` when the topic is hidden | No implicit author permission; fresh exact permissions, actor, origin, source section/location/global structure CAS; preserve existing content/state and prevent ordinary↔Help conversion |
@@ -402,15 +405,16 @@ count query. Attention-only and own-only capabilities do not grant entry. Existi
 Roles & permissions loader retains `access.authorization.manage`; actions also require
 the separate Owner-only mutation policy, without any additional global permission.
 
-One PostgreSQL statement reads scalar totals for categories, public sections (excluding the
-reserved internal Help service section), topics and messages. Help content remains included
-in topic/message totals. These are public aggregate statistics, not a user-management,
-private-case or bounded public-list snapshot. Zero is a real count; classified statistics
+One PostgreSQL statement counts all categories, all sections except the internal Help service
+section, and all topic/post rows, including Help and hidden content. These administrative
+totals do not expose bodies or identify hidden content and are not the public discovery
+counts. A user admitted solely to manage measures receives no counts; the loader skips
+the statistics query. Zero is a real count; classified statistics
 storage unavailability renders an explicit unavailable state with usable navigation/retry.
 Authorization failure remains fail-closed; unexpected SQL/configuration/programming errors
 propagate normally. Both document and data responses use private/no-store headers.
 
-Navigation keeps the approved section order and marks unfinished destinations explicitly.
+Navigation follows the permission-filtered section order above.
 Settings links to the independently guarded `/:locale/settings` entry; its Forum & roles
 destination and registration controls remain Owner-only. User preferences, Account & security and Privacy are implemented for
 authenticated accounts; Administrator preferences remain available to current
@@ -456,6 +460,9 @@ producers; future producer integration must preserve the ordering contract.
 Without History permission Overview does not query or serialize recent activity. A classified
 History outage gives a protected 503 on History and an explicit unavailable recent-actions
 state on Overview; unexpected failures propagate. Private document/data responses are no-store.
+For user-measure events, the History page and Overview serialize only the target user,
+before/after state and applicable appeal ID, outcome and remedy from the stored context.
+The event reason remains available; the internal operation ID and replay fingerprint do not.
 UI timestamps explicitly use UTC with a visible zone, keeping SSR/hydration deterministic.
 This is ordinary significant-action History, not complete owner audit or later action integration.
 
@@ -531,7 +538,11 @@ source-locale correction. Expected revision/answer/relationship/appeal IDs and r
 outdated-reason validation are preserved. Best-answer candidates keep original post IDs and
 permanent numbers despite visual promotion. Own-only controls remain separate. Attention
 case presentation is unchanged and uses the same authoritative producers; no new full pages,
-admin-only endpoint, permission catalog or speculative dispatcher is introduced.
+admin-only endpoint, permission catalog or speculative dispatcher is introduced. Topic Quick
+actions use the account that received the topic snapshot (including complaint review);
+the canonical action rejects a missing or ambiguous account for administrative topic commands
+and rejects a stale account before writing. The session and existing permission checks
+still determine who acts; own-only forms keep their existing contract.
 
 Own solution/title-source controls explicitly submit `operationScope=own`; scoped
 administrative Quick actions submit `operationScope=any` to the same canonical intents.

@@ -11,7 +11,7 @@
 - Развивать существующий общий Markdown-редактор форума из PR #210, а не создавать несвязанные формы для разных сценариев.
 - Использовать его при создании тем, ответах, вопросах Help & solutions и редактировании опубликованных сообщений.
 - Сохранить единый контракт содержимого сообщения (Markdown/body) и совместимость с существующим безопасным рендерингом, цитированием, ответами, переводами и публикацией. Используется общий source-positioned редактор на React с точной строкой Markdown и единой историей изменений; отдельная внешняя WYSIWYG-библиотека не требуется.
-- Сначала обеспечить корректную функциональность; окончательная косметическая/UX-доводка — отдельный общепроектный refinement-pass в конце проекта перед первым публичным production-релизом и не блокирует завершение текущего PR Editor 2.0.
+- Сначала обеспечить корректную функциональность. Отдельная косметическая/UX-доводка отложена: владелец может вернуться к ней после пробного запуска на работающем форуме. Она не является условием завершения текущего PR Editor 2.0, пробного запуска или отдельным обязательным этапом перед production-релизом. Это не отменяет проверку рабочих сценариев, прав, данных и безопасности.
 
 ## 2. Два режима одного редактора
 
@@ -441,11 +441,12 @@ Drafts and autosave остаётся в `Under development` как возмож�
   streaming boundary; FixedLengthStream сохраняется для Workers R2. Антивирус не имитируется.
 - Native submit replay выполняется в следующей event-loop task, сохраняя validation и
   submitter. Loading и pending upload блокируют повторную отправку во всех четырёх flows.
-- Applicable regressions используют components, настоящий PostgreSQL и Chromium с
-  Worker/local private R2. Проверять отсутствие text storage/requests после >60s, reload,
-  in-memory history, attachment-only/subset/text-only publish, retry/lost ACK, Cancel,
-  terminal/cleanup races, post revision conflict, downloads и F7 whitespace/focus/IME.
-  Старый CI не заменяет проверки нового exact head. Отдельная owner visual acceptance
-  выполняется только по прямому запросу владельца.
+- На изменённом коммите проверять результат напрямую в применимой среде. Проверить
+  отсутствие text storage/requests после >60s, reload, in-memory history,
+  attachment-only/subset/text-only publish, retry/lost ACK, Cancel, terminal/cleanup
+  races, post revision conflict, downloads и F7 whitespace/focus/IME. Для сценариев с
+  PostgreSQL, браузером или private R2 использовать подходящую изолированную среду;
+  если она ещё недоступна, явно оставить соответствующий результат неподтверждённым.
+  Отдельная owner visual acceptance выполняется только по прямому запросу владельца.
 - Production migration/deployment, external R2/Neon, scheduling и AV provider не входят
   в этот PR. Отдельная косметическая доводка отложена.

@@ -3,7 +3,7 @@
 ## Status and purpose
 
 Этот документ сохраняет утверждённые требования к рабочему интерфейсу Vico Forum.
-Отдельная косметическая доводка отложена и не является условием тестового запуска.
+Отдельная косметическая доводка отложена и не является условием пробного запуска.
 Это не отменяет функциональную проверку, проверку прав, данных, безопасности и готовности
 среды. Stage 6 начинается только по отдельному решению владельца.
 Профильные документы сохраняют приоритет в своих областях; исторические этапы ниже не
@@ -226,7 +226,9 @@ composition:
 - Authoring evolves toward a full editor panel with inline code, fenced code/language selection,
   syntax highlighting, copy and optional wrapping; code remains LTR inside RTL UI.
 - Approved authenticated-user targets include unread/new state and jump-to-first-unread,
-  drafts/autosave, notifications, and persisted Light/Dark preference.
+  notifications, and persisted Light/Dark preference. Drafts/autosave are possible future
+  work listed under `Under development`, not part of the current release scope; the current
+  editor retains only the in-memory open-form buffer described in [EDITOR.md §5](EDITOR.md#5-состояние-открытого-редактора).
 - User profiles remain forum profiles rather than a social network: avatar, name, short bio, role,
   join date, message count, best-answer count, and optional GitHub/site links are appropriate;
   friends/followers/stories/profile likes/personal social feed are not.
@@ -497,8 +499,8 @@ composition without changing the forum hierarchy or schema:
   Owner acceptance boundary 2026-10-09 — работающий механизм и reusable foundation, а не финальный
   вид: presentation тогда считалась предварительной. Визуальная доводка отложена и не была
   условием для PR #209;
-- owner visual acceptance of the implementation was confirmed on 2026-10-05; exact-head
-  automated verification remains a separate PR check.
+- owner visual acceptance of the implementation was confirmed on 2026-10-05. That acceptance
+  is historical and does not establish verification of a current PR.
 
 Section-page implementation in PR #160 passed owner visual acceptance in GitHub Pages on
 2026-10-01:
@@ -668,8 +670,8 @@ Useful checks for affected views:
 - verify reduced motion, target sizing, zoom/reflow and common contrast/focus states across the
   representative matrix;
 - remove only confirmed physical-direction or overflow defects found by that exercise;
-- run automated semantic/accessibility checks where repository tooling supports them, without
-  treating automation as a replacement for browser review.
+- check semantics and accessibility directly in the browser, including labels, keyboard focus and
+  reading order where applicable.
 
 ## Verification of the working forum
 

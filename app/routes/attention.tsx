@@ -1,3 +1,4 @@
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import {complaintAppealContext} from "../complaints/appeal-context";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
@@ -12,7 +13,7 @@ import type { ForumAttentionQueueGroup, ForumAttentionQueueCase, ForumAttentionQ
 import { forumReaderForRequest } from "../forum/request-context";
 import { attachmentStoreForRequest } from "../forum/attachment-request-context";
 import { ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-forum-attachments";
-import { forumMutationGuard, mutationFailure, requireForumPermission, requiredFormText, runForumMutation, type ForumMutationError } from "../forum/mutations.server";
+import { editorIdentityGuard, forumMutationGuard, mutationFailure, requireForumPermission, requiredFormText, runForumMutation, type ForumMutationError } from "../forum/mutations.server";
 import { AttentionCenterView, type AttentionGroup, type AttentionMode } from "../forum/views";
 import { ForumRouteError } from "../forum/ui";
 import { complaintQueueContext } from "../complaints/queue-context";
@@ -212,6 +213,12 @@ export async function action({ request, context }: {
   if (denied) return denied;
   let formData: FormData;
   try { formData = await readBoundedFormData(request); } catch { return mutationFailure("invalid", 400); }
+  const fields = ["intent", "topicId", "caseId", "editorActorId"];
+  if (fields.some((field) => formData.getAll(field).length !== 1)
+    || [...formData.keys()].some((field) => !fields.includes(field))
+    || !requiredFormText(formData, "editorActorId")) return mutationFailure("invalid", 400);
+  const changedIdentity = editorIdentityGuard(formData, context);
+  if (changedIdentity) return changedIdentity;
   const intent = requiredFormText(formData, "intent");
   const topicId = requiredFormText(formData, "topicId");
   const caseId = requiredFormText(formData, "caseId");
@@ -280,7 +287,11 @@ export async function action({ request, context }: {
 }
 
 export default function AttentionRoute() {
-  return <AttentionCenterView {...useLoaderData<typeof loader>()} actionData={useActionData<ForumMutationError>()} />;
+  const snapshot = useLoaderData<typeof loader>();
+  const actionData = useActionData<ForumMutationError>();
+  const canShow = useOwnerSnapshot(snapshot, snapshot.accountId);
+  if (!canShow) return null;
+  return <AttentionCenterView key={snapshot.accountId} {...snapshot} actionData={actionData} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

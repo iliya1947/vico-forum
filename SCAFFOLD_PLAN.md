@@ -2,9 +2,9 @@
 
 Проверено/синхронизировано: **2026-09-10**.
 
-Этот документ фиксирует executable plan для Stage 1 из `ROADMAP.md`. Source of truth
-мультиязычности — `TRANSLATION_ARCHITECTURE.md`; этот файл не повторяет всю архитектуру,
-а переводит Stage 1 contracts в конкретные scaffold-задачи.
+Этот документ фиксирует исходный план Stage 1 из `ROADMAP.md`, а не список действующих
+маршрутов и требований релиза. Для текущего контракта мультиязычности см.
+[`TRANSLATION_ARCHITECTURE.md`](./TRANSLATION_ARCHITECTURE.md) и [реестр маршрутов](./app/routes.ts).
 
 ## Зафиксированный toolchain
 
@@ -95,7 +95,9 @@ pnpm create cloudflare@2.72.6 vico-forum-scaffold \
 ### 1. Routing и LocaleRegistry
 
 - public UI route — generic `/:locale/*`;
-- technical routes (`/api/*`, `/api/auth/*`, `/api/i18n/*`) не помещаются под `/:locale`;
+- technical routes (`/api/*`, `/api/auth/*`) не помещаются под `/:locale`;
+- `/api/i18n/*` рассматривался как отдельный route вне `/:locale`, но в текущем реестре
+  маршрутов отдельного endpoint нет;
 - route, владеющий locale boundary, экспортирует server `loader`;
 - `LocaleRegistry` — abstraction с config/in-memory adapter Stage 1;
 - canonical `en` — bootstrap active locale;
@@ -309,7 +311,7 @@ Provider-output validation расширяется в Stage 5.
 
 Для locale routing, SSR и ресурсов должны выполняться следующие условия:
 
-1. generic locale route с locale fixture, не зашитым в app core;
+1. generic locale route с зарегистрированной локалью, не зашитой в app core;
 2. bootstrap `en`;
 3. root negotiation: cookie, `Accept-Language`, q-values, wildcard default;
 4. `GET`/`HEAD` negotiation redirect `/` имеет `Cache-Control: no-store` и не может быть переиспользован как общий redirect для разных request preferences;

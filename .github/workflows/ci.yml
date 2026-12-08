@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Pull request number whose exact head should be tested
+        description: Pull request number whose exact head should be checked
         required: true
         type: number
       head_sha:
