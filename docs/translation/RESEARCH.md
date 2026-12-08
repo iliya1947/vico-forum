@@ -85,11 +85,14 @@ https://node-postgres.com/apis/client
 - Hyperdrive query caching включён по умолчанию. Current docs описывают default `max_age=60`
   и `stale_while_revalidate=15`; writes не invalidates уже cached SELECT. Поэтому registry
   использует отдельную cache-disabled Hyperdrive configuration, сохраняя connection pooling.
-- Advisory locks перечислены Cloudflare среди unsupported PostgreSQL features Hyperdrive;
-  `pg_advisory_xact_lock` не входит в Vico write protocol.
+- В исходной сверке Stage 2 advisory locks считались неподдерживаемыми в Hyperdrive.
+  Это решение касалось записи реестра локалей; текущая реализация этой цепочки описана в
+  [профильном документе Hyperdrive](../database/HYPERDRIVE.md).
   **Уточнение 2026-12-08:** [текущая документация Cloudflare](https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/#pooling-mode)
   подтверждает поддержку транзакционных advisory locks внутри явной транзакции;
-  сессионные advisory locks не поддерживаются. Выбранный Vico protocol не меняется.
+  сессионные advisory locks не поддерживаются. Другие цепочки репозитория, например
+  [запись Admin History](../../db/admin-history.ts), используют транзакционные advisory locks.
+  Это описание исходников, не подтверждение внешней приёмки.
 - Для Neon origin за Hyperdrive используется direct/unpooled endpoint: Hyperdrive сам
   выполняет pooling. Migration/admin connection идёт напрямую и не использует Hyperdrive.
 - При compatibility date Vico `2026-09-09` explicit positive `nodejs_compat` flag не нужен:

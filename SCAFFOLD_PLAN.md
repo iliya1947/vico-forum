@@ -95,7 +95,9 @@ pnpm create cloudflare@2.72.6 vico-forum-scaffold \
 ### 1. Routing и LocaleRegistry
 
 - public UI route — generic `/:locale/*`;
-- technical routes (`/api/*`, `/api/auth/*`, `/api/i18n/*`) не помещаются под `/:locale`;
+- technical routes (`/api/*`, `/api/auth/*`) не помещаются под `/:locale`;
+- `/api/i18n/*` рассматривался как отдельный route вне `/:locale`, но в текущем реестре
+  маршрутов отдельного endpoint нет;
 - route, владеющий locale boundary, экспортирует server `loader`;
 - `LocaleRegistry` — abstraction с config/in-memory adapter Stage 1;
 - canonical `en` — bootstrap active locale;

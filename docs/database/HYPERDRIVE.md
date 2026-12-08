@@ -11,8 +11,9 @@ pre-release/release external integration.
 
 ## Current localization capability boundary
 
-Production Worker получает `HYPERDRIVE` binding существующего localization path.
-`vico_forum_runtime` имеет только необходимые read-only privileges:
+В последней записанной внешней сверке Production Worker получал `HYPERDRIVE` binding
+для localization path. Контракт роли локализации (в той сверке `vico_forum_runtime`)
+предусматривает только необходимые read-only privileges:
 
 ```text
 public.locales
@@ -526,11 +527,11 @@ lock_timeout             = 2s       (database+role default; applied)
 statement_timeout        = 5s       (database+role default; applied)
 ```
 
-Server-side `lock_timeout` / `statement_timeout` уже применены и отдельно проверены для
-`vico_forum_web`. Usable credential и отдельный cache-disabled `vico-forum-web` Hyperdrive уже
-существуют, но deployed Worker routing и real-path calibration ещё не выполнялись. Эти значения
-остаются initial rollout profile, а не принятым production SLO; фактическая runtime acceptance
-требует отдельного deploy/smoke gate.
+Применение server-side `lock_timeout` / `statement_timeout` для `vico_forum_web`
+подтверждено в записанной внешней сверке. Тогда были подготовлены credential и
+cache-disabled `vico-forum-web` Hyperdrive, но deployed Worker routing и real-path
+calibration не принимались. Эти значения остаются исходным профилем rollout, а не
+производственным SLO; фактическая runtime acceptance требует отдельного deploy/smoke gate.
 
 Инвариант web profile:
 
