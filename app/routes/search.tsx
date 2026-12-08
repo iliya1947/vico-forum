@@ -1,3 +1,4 @@
+import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, normalizeForumSearchQuery } from "../forum/search-query";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -24,16 +25,20 @@ export const loader = forumReadLoader(async function loader({ request, params, c
   context: RouterContextProvider;
 }) {
   const rawQuery = new URL(request.url).searchParams.get("q") ?? "";
-  const normalizedQuery = rawQuery.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  const normalizedQuery = normalizeForumSearchQuery(rawQuery);
   // Ordinary whitespace has already been folded; other control characters
   // are not valid forum search text and must never reach the storage layer.
   if (/\p{Cc}/u.test(normalizedQuery)) {
     throw new Response("Invalid search query", {status:400,headers:{"Cache-Control":"no-store"}});
   }
-  const queryTooLong = normalizedQuery.length > 200;
-  const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
+  const queryTooLong = forumSearchQueryTooLong(normalizedQuery);
+  // Keep the rejected value over the limit even when the first extra point
+  // is a folded space, so the form still shows the error and permits correction.
+  const query = queryTooLong
+    ? Array.from(normalizedQuery).slice(0, FORUM_SEARCH_LIMIT + 2).join("").trimEnd()
+    : rawQuery.trim().replace(/\s+/gu, " ");
 
-  const results = query && !queryTooLong
+  const results = normalizedQuery && !queryTooLong
     ? await forumReaderForRequest(context).search(query)
     : [];
   const registry = results.length > 0 ? (await registryForRequest(context)).registry : null;

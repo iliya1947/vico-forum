@@ -61,6 +61,7 @@ import type {
 } from "./mutations.server";
 import { ForumAvatar } from "./avatar";
 import { forumAttentionPath, forumProfilePath, forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath, forumPostPath } from "./paths";
+import { forumSearchQueryTooLong, normalizeForumSearchQuery } from "./search-query";
 import type { HomepageCategoryOverview } from "./homepage";
 import {
   PostBodyContent,
@@ -474,6 +475,24 @@ export function NotificationsView({
   );
 }
 
+function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:string}) {
+  const { t } = useTranslation("common");
+  const [query, setQuery] = useState(initialQuery);
+  const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
+  return <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search"
+    onSubmit={event=>{if(tooLong)event.preventDefault();}}>
+    <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
+    <div className="forum-search-row">
+      <input id="forum-search-query" name="q" type="search" value={query}
+        onChange={event=>setQuery(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+        aria-describedby={tooLong?"forum-search-query-limit":undefined} autoComplete="off" dir="auto"
+        placeholder={t("searchInputPlaceholder")}/>
+      <button type="submit">{t("searchSubmit")}</button>
+    </div>
+    {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
+  </Form>;
+}
+
 export function SearchView({
   locale,
   query,
@@ -497,27 +516,9 @@ export function SearchView({
         <p>{t("searchIntro")}</p>
       </header>
 
-      <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search">
-        <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
-        <div className="forum-search-row">
-          <input
-            id="forum-search-query"
-            name="q"
-            type="search"
-            key={location.key}
-            defaultValue={query}
-            maxLength={200}
-            autoComplete="off"
-            dir="auto"
-            placeholder={t("searchInputPlaceholder")}
-          />
-          <button type="submit">{t("searchSubmit")}</button>
-        </div>
-      </Form>
+      <ForumSearchForm key={location.key} locale={locale} initialQuery={query}/>
 
-      {queryTooLong ? (
-        <div className="search-empty"><EmptyState>{t("searchTooLong")}</EmptyState></div>
-      ) : !query ? (
+      {queryTooLong ? null : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
       ) : results.length === 0 ? (
         <div className="search-empty"><EmptyState>{t("searchNoResults", { query })}</EmptyState></div>
@@ -3446,6 +3447,7 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
+                  clipboardTargetKey={activeReplyTarget?.postId ?? null}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
