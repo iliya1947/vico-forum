@@ -4,8 +4,8 @@ import { useTranslation } from "react-i18next";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintSubmissionResponse } from "./response";
 
-export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId }: {
-  locale: string; topicId: string; postId?: string; revisionId: string;
+export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId, accountId }: {
+  locale: string; topicId: string; postId?: string; revisionId: string; accountId: string;
 }) {
   const { t } = useTranslation("common");
   const id = useId();
@@ -19,7 +19,8 @@ export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId }:
   if (completed && observedRevision === revisionId) return <p className="complaint-confirmation" role="status">{t("complaintSubmitted")}</p>;
   const title = t(postId ? "complaintReportPost" : "complaintReportTitle");
   if (!opened || completed) return <button type="button" className="complaint-open" onClick={() => {
-    setOperationId(crypto.randomUUID()); setObservedRevision(revisionId); setOpened(true);
+    fetcher.reset();
+    setReason("spam"); setOperationId(crypto.randomUUID()); setObservedRevision(revisionId); setOpened(true);
   }}>{title}</button>;
   return <fetcher.Form method="post" action={`/${encodeURIComponent(locale)}/topics/${encodeURIComponent(topicId)}/complaints`}
     className="complaint-form" aria-labelledby={id} aria-busy={pending}>
@@ -28,6 +29,7 @@ export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId }:
     {postId && <input type="hidden" name="postId" value={postId} />}
     <input type="hidden" name="revisionId" value={observedRevision} />
     <input type="hidden" name="operationId" value={operationId} />
+    <input type="hidden" name="expectedUserId" value={accountId} />
     <fieldset disabled={pending}>
       <label>{t("complaintReasonLabel")}<select name="reason" value={reason} onChange={event => setReason(event.target.value)}>
         {COMPLAINT_REASONS.map(key => <option key={key} value={key}>{t(`complaintReason_${key}`)}</option>)}
@@ -37,7 +39,7 @@ export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId }:
       </label>
       <div className="complaint-form-actions">
         <button type="submit">{t(pending ? "complaintSubmitting" : "complaintSubmit")}</button>
-        <button type="button" onClick={() => setOpened(false)}>{t("complaintCancel")}</button>
+        <button type="button" onClick={() => { fetcher.reset(); setOpened(false); }}>{t("complaintCancel")}</button>
       </div>
     </fieldset>
     {fetcher.data && "error" in fetcher.data && <p role="alert">{t(`complaintError_${fetcher.data.error}`, {

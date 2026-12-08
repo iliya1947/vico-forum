@@ -59,6 +59,9 @@ export async function action({ request, params, context }: {
     for (const name of ["kind","postId","revisionId","reason","explanation","operationId"]) {
       if (form.getAll(name).length > 1) return failure("invalid",400);
     }
+    const matchedActor = form.getAll("expectedUserId");
+    if (matchedActor.length !== 1 || !matchedActor[0]) return failure("invalid",400);
+    if (matchedActor[0] !== session.user.id) return failure("conflict",409);
     const kind = form.get("kind");
     if (kind !== "post" && kind !== "topic-title") return failure("invalid",400);
     const topicId = complaintId(params.topicId), revisionId = complaintId(form.get("revisionId"));
