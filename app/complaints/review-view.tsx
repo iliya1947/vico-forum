@@ -37,13 +37,13 @@ function ExpandPost({locale,id,post}:{locale:string;id:string;post:ReviewContext
   {fetcher.data?.source?<OriginalText source={fetcher.data.source}/>:null}
  </li>;
 }
-function CaseQuickActions({item,locale}:{item:ReviewCase;locale:string}){
+function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string;accountId:string}){
  const p=item.permissions,q=item.topic;
  const posts:Array<{id:string;solutionModerationStatus:"needs-review"|"outdated"|null;solutionOutdatedReason:string|null}>=
   item.context.items.map(x=>x.id===q.bestAnswer?.id?q.bestAnswer:
     ({id:x.id,solutionModerationStatus:null,solutionOutdatedReason:null}));
  if(q.bestAnswer&&!posts.some(x=>x.id===q.bestAnswer!.id))posts.push(q.bestAnswer);
- return <TopicQuickActions locale={locale} inline
+ return <TopicQuickActions locale={locale} actorId={accountId} inline
   topic={{id:q.id,isPinned:q.isPinned,isSolved:q.isSolved,bestAnswerPostId:q.bestAnswerPostId,
    duplicateOf:q.duplicateOf,duplicateRelationshipId:q.duplicateRelationshipId,
    title:{id:q.title.revisionId,originalContent:q.title.originalContent,sourceLocale:q.title.sourceLocale},
@@ -111,7 +111,7 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
    <ul>{item.context.items.map(post=><ExpandPost key={post.id} locale={locale} id={item.id} post={post}/>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="context" pages={pages} value={item.context}/>
   </section>
-  <CaseQuickActions locale={locale} item={item}/>
+  <CaseQuickActions locale={locale} item={item} accountId={accountId}/>
   <section>
    <h2>{t("complaintReviewNotes")}</h2>
    <ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
