@@ -1248,6 +1248,7 @@ export const canonicalEnglishCatalog = {
     settingsLocaleUnavailable: message("settingsLocaleUnavailable", "Language preferences are temporarily unavailable.", "User Settings: registry or own account storage unavailable."),
     settingsEditorHeading: message("settingsEditorHeading", "Editor and code", "User Settings: existing device-local Editor and code preferences."),
     settingsEditorLocalHint: message("settingsEditorLocalHint", "Saved in this browser for your account. Other devices have separate preferences.", "User Settings: existing per-account/device storage boundaries."),
+    settingsPreferenceTemporary: message("settingsPreferenceTemporary", "At least one editor setting applies only in this tab and may be lost when you reload.", "Forum functional feedback: settingsPreferenceTemporary."),
     settingsEditorMode: message("settingsEditorMode", "Writing mode", "User Settings: existing preferred Simple/Advanced Editor mode."),
     settingsEditorDefault: message("settingsEditorDefault", "Use editor default", "User Settings: clear the explicit Editor writing-mode override."),
     settingsEditorSpellcheckAuto: message("settingsEditorSpellcheckAuto", "Automatic (depends on writing mode)", "User Settings: clear the browser spellcheck override and apply mode defaults."),
