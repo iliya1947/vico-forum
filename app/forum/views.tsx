@@ -62,6 +62,7 @@ import type {
 } from "./mutations.server";
 import { ForumAvatar } from "./avatar";
 import { forumAttentionPath, forumProfilePath, forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath, forumPostPath } from "./paths";
+import { forumSearchQueryTooLong, normalizeForumSearchQuery } from "./search-query";
 import type { HomepageCategoryOverview } from "./homepage";
 import {
   PostBodyContent,
@@ -439,31 +440,45 @@ export function NotificationsView({
   );
 }
 
+function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:string}) {
+  const { t } = useTranslation("common");
+  const [query, setQuery] = useState(initialQuery);
+  const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
+  return <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search"
+    onSubmit={event=>{if(tooLong)event.preventDefault();}}>
+    <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
+    <div className="forum-search-row">
+      <input id="forum-search-query" name="q" type="search" value={query}
+        onChange={event=>setQuery(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+        aria-describedby={tooLong?"forum-search-query-limit":undefined} autoComplete="off" dir="auto"
+        placeholder={t("searchInputPlaceholder")}/>
+      <button type="submit">{t("searchSubmit")}</button>
+    </div>
+    {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
+  </Form>;
+}
+
 function NotificationRow({ notification, formatter, openError }: {
   notification: NotificationPresentation;
   formatter: Intl.DateTimeFormat;
   openError?: NotificationOpenActionError;
 }) {
   const { t } = useTranslation("common");
-  const fetcher = useFetcher<NotificationOpenActionError | ForumMutationError>();
-  const [submitted, setSubmitted] = useState(false);
-  const pending = fetcher.state !== "idle";
-  const result = fetcher.data ?? (submitted ? undefined : openError);
-  const failed = result && (!("operation" in result)
-    || (result.operation === "notificationOpen" && result.notificationId === notification.id));
+  const navigation = useNavigation();
+  const pending = navigation.state !== "idle"
+    && navigation.formData?.get("notificationId") === notification.id;
+  const failed = navigation.state === "idle"
+    && openError?.notificationId === notification.id;
   const unread = notification.readAt === null;
   const unavailable = notification.unavailable === true;
   const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
   const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
   return (
     <li>
-      <fetcher.Form method="post" className="notification-form" aria-busy={pending} onSubmit={event => {
-        if (event.defaultPrevented) return;
-        if (pending) { event.preventDefault(); return; }
-        // A fetcher may retain data from an earlier action; native action data
-        // must also stop being a fallback as soon as this row is resubmitted.
-        fetcher.reset();
-        setSubmitted(true);
+      <Form method="post" className="notification-form" aria-busy={pending} onSubmit={event => {
+        // One navigation channel makes a later selection supersede the earlier
+        // action/redirect, instead of racing independent row fetchers.
+        if (pending) event.preventDefault();
       }}>
         <input type="hidden" name="intent" value="open" />
         <input type="hidden" name="notificationId" value={notification.id} />
@@ -494,7 +509,7 @@ function NotificationRow({ notification, formatter, openError }: {
             <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
           </span>
         </button>
-      </fetcher.Form>
+      </Form>
       {pending ? <p role="status">{t("notificationOpening")}</p>
         : failed ? <p className="forum-write-alert" role="alert">{t("notificationOpenFailed")}</p> : null}
     </li>
@@ -524,27 +539,9 @@ export function SearchView({
         <p>{t("searchIntro")}</p>
       </header>
 
-      <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search">
-        <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
-        <div className="forum-search-row">
-          <input
-            id="forum-search-query"
-            name="q"
-            type="search"
-            key={location.key}
-            defaultValue={query}
-            maxLength={200}
-            autoComplete="off"
-            dir="auto"
-            placeholder={t("searchInputPlaceholder")}
-          />
-          <button type="submit">{t("searchSubmit")}</button>
-        </div>
-      </Form>
+      <ForumSearchForm key={location.key} locale={locale} initialQuery={query}/>
 
-      {queryTooLong ? (
-        <div className="search-empty"><EmptyState>{t("searchTooLong")}</EmptyState></div>
-      ) : !query ? (
+      {queryTooLong ? null : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
       ) : results.length === 0 ? (
         <div className="search-empty"><EmptyState>{t("searchNoResults", { query })}</EmptyState></div>
@@ -3465,6 +3462,7 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
+                  clipboardTargetKey={activeReplyTarget?.postId ?? null}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
