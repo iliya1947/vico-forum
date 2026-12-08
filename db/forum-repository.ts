@@ -1,3 +1,4 @@
+import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, normalizeForumSearchQuery } from "../app/forum/search-query";
 import {withOperationalFacts,type OwnerOperationalFactSink,type FileReferenceTransition} from "../app/observability/operational-facts";
 import { projectPublicAccountIdentity, PublicIdentityInvariantError } from "./public-identity";
 import { activeAccountPredicate, AccountInactiveError, assertActiveAccountForDrizzleMutation, type AccountState } from "./account-state";
@@ -8,7 +9,7 @@ import type {HelpSignalHistoryEffect} from "./admin-history";
 import { validateProfileFields, type ForumProfile, type ProfileFields } from "../app/forum/profile";
 import { MAX_PUBLICATION_MENTION_RECIPIENTS, publishedMentionRecipients } from "../app/forum/mentions";
 import { recordOrdinaryPostNotifications } from "./personal-notification-policy";
-import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 import {
@@ -1543,24 +1544,30 @@ export class DrizzleForumRepository {
   }
 
   async search(query: string, limit = 50): Promise<ForumSearchResult[]> {
-    const normalizedQuery = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    const normalizedQuery = normalizeForumSearchQuery(query);
     if (!normalizedQuery) return [];
-    if (normalizedQuery.length > 200) {
-      throw new RangeError("search query must be at most 200 characters");
+    if (forumSearchQueryTooLong(normalizedQuery)) {
+      throw new RangeError(`search query must be at most ${FORUM_SEARCH_LIMIT} characters`);
     }
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new RangeError("search limit must be an integer between 1 and 100");
     }
 
-    const pattern = `%${escapeSearchPattern(normalizedQuery)}%`;
-    const titleMatch = sql<boolean>`${forumTopicTitleRevisions.originalContent} ilike ${pattern} escape '!'`;
+    // Use one PostgreSQL Unicode table for both operands of the match.
+    // JS NFKC above still defines the product's input length, not the SQL pattern.
+    const pattern = sql<string>`'%' || replace(replace(replace(
+      ${normalizeSearchContent(sql`${query}`)}, '!', '!!'
+    ), '%', '!%'), '_', '!_') || '%'`;
+    const matches = (column: SQLWrapper) =>
+      sql<boolean>`${normalizeSearchContent(column)} ilike ${pattern} escape '!'`;
+    const titleMatch = matches(forumTopicTitleRevisions.originalContent);
     // Tag membership is independent of post membership. An EXISTS avoids
     // multiplying every matching topic's post/revision rows by its tag count.
     const tagMatch = sql<boolean>`exists (select 1 from ${forumTopicTags}
       inner join ${forumTags} on ${forumTags.key} = ${forumTopicTags.tagKey}
       where ${forumTopicTags.topicId} = ${forumTopics.id}
-        and (${forumTags.name} ilike ${pattern} escape '!' or ${forumTags.key} ilike ${pattern} escape '!'))`;
-    const postMatch = sql<boolean>`coalesce(${forumPostRevisions.originalContent} ilike ${pattern} escape '!', false)`;
+        and (${matches(forumTags.name)} or ${matches(forumTags.key)}))`;
+    const postMatch = sql<boolean>`coalesce(${matches(forumPostRevisions.originalContent)}, false)`;
     const matchRank = sql<number>`case
       when ${titleMatch} then 3
       when ${tagMatch} then 2
@@ -5564,6 +5571,20 @@ function helpSimilarTitleTokenPattern(value: string): string {
     escaped = escaped.split(char).join("\\" + char);
   }
   return `(^|[^[:alnum:]_])${escaped}([^[:alnum:]_]|$)`;
+}
+
+// Match the query's NFKC, trim, and whitespace rules in the database while
+// leaving the projected/persisted text untouched. Use ECMAScript's whitespace
+// set, not SQL's collation-dependent POSIX space class.
+const SEARCH_WHITESPACE = "\u0009\u000A\u000B\u000C\u000D\u0020\u00A0\u1680"
+  + "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A"
+  + "\u2028\u2029\u202F\u205F\u3000\uFEFF";
+const SEARCH_SPACES = " ".repeat(SEARCH_WHITESPACE.length);
+
+function normalizeSearchContent(column: SQLWrapper) {
+  return sql<string>`btrim(regexp_replace(
+    translate(normalize(${column}, NFKC), ${SEARCH_WHITESPACE}, ${SEARCH_SPACES}), ' +', ' ', 'g'
+  ))`;
 }
 
 function escapeSearchPattern(value: string): string {
