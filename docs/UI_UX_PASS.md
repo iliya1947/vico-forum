@@ -453,8 +453,8 @@ composition without changing the forum hierarchy or schema:
   the authoritative duplicate relationship. The pending `Disputed` badge is moderator-only in
   both Help question lists and topic presentation. The author sees their own pending appeal
   message; the badge separately requires duplicate-management permission. Help question lists keep public `Solved` and
-  `Duplicate`, omit the redundant
-  `Best answer` badge, keep `Solution outdated` public, and expose `Needs review` only to the
+  `Duplicate`. They also show `Best answer` when an answer has been selected, independently of whether the
+  question is marked `Solved`. They keep `Solution outdated` public and expose `Needs review` only to the
   relevant moderation actors. The appeal explanation remains private to the appealing author and
   duplicate managers. Reject preserves
   the relation, while accepting the dispute removes it. A question with its own selected best

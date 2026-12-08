@@ -1828,6 +1828,9 @@ function HelpQuestionCards({
                         <span className={"help-question-status " + (question.isSolved ? "is-solved" : "is-open")}>
                           {t(question.isSolved ? "solved" : "helpSolutionsOpen")}
                         </span>
+                        {question.hasBestAnswer ? (
+                          <span className="help-question-solution-moderation">{t("bestAnswer")}</span>
+                        ) : null}
                         {question.solutionModerationStatus === "outdated"
                           || (canViewSolutionModeration && question.solutionModerationStatus === "needs-review") ? (
                           <span className={"help-question-solution-moderation is-" + question.solutionModerationStatus}>
