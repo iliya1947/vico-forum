@@ -313,13 +313,11 @@ Target-language dictionaries не bundle-ятся целиком в client JavaS
 
 ### Read transport
 
-Read transport может быть route loader data или read-only endpoint вроде:
+Текущий read transport — данные locale route loader; отдельного `/api/i18n/*`
+route сейчас нет. В будущем transport может включать read-only endpoint, например
+`GET /api/i18n/:locale/:namespace`.
 
-```text
-GET /api/i18n/:locale/:namespace
-```
-
-Если используется endpoint, он обязан:
+Если такой endpoint будет добавлен, он обязан:
 
 ```text
 canonicalize/validate locale

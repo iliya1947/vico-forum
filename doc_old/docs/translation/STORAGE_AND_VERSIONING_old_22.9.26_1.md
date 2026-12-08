@@ -1,9 +1,13 @@
 # Translation storage, versioning и caching
 
+> Техническое примечание, 2026-12-08: после переноса в архив исправлены только
+> пути ссылок. Ссылка на архитектуру ведёт к актуальному документу для справки;
+> формулировки исторического текста сохранены.
+
 ## Scope
 
 Этот документ является единственным detail contract для компонентов `STO-*` из
-[`TRANSLATION_ARCHITECTURE.md`](../../TRANSLATION_ARCHITECTURE.md).
+[`TRANSLATION_ARCHITECTURE.md`](../../../TRANSLATION_ARCHITECTURE.md).
 
 Он определяет логические invariants. Финальная PostgreSQL schema, migration names,
 индексы и физическая cache topology проектируются на соответствующем DB этапе после

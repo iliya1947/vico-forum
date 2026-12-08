@@ -1,9 +1,13 @@
 # Translation providers и background jobs
 
+> Техническое примечание, 2026-12-08: после переноса в архив исправлены только
+> пути ссылок. Ссылка на архитектуру ведёт к актуальному документу для справки;
+> формулировки исторического текста сохранены.
+
 ## Scope
 
 Этот документ является detail contract для `PRV-*`, `JOB-*`, `SEC-02` и `SEC-04` из
-[`TRANSLATION_ARCHITECTURE.md`](../../TRANSLATION_ARCHITECTURE.md).
+[`TRANSLATION_ARCHITECTURE.md`](../../../TRANSLATION_ARCHITECTURE.md).
 
 ## TranslationProviderRouter (`PRV-01`)
 
@@ -274,4 +278,4 @@ Manual/local ingestion получает собственный origin/audit meta
 resource/store path, не притворяясь machine provider.
 
 Правила persistence описаны в
-[`STORAGE_AND_VERSIONING.md`](STORAGE_AND_VERSIONING.md).
+[`STORAGE_AND_VERSIONING.md`](STORAGE_AND_VERSIONING_old_22.9.26_1.md).

@@ -112,7 +112,7 @@ Permission key означает существующую capability прилож
 - `forum.complaint.appeal.review`;
 - `forum.complaint.priority.manage`.
 
-`forum.post.editOwn` применяется только к сообщениям с authoritative `author_id`, совпадающим с пользователем; `forum.post.history.read` открывает историю ревизий любому сообщению при наличии effective permission и не предоставляет права редактирования. По умолчанию editOwn получают все built-in роли, history.read — moderator/admin; изменяемые grants и overrides остаются authoritative.
+`forum.post.editOwn` применяется только к сообщениям с authoritative `author_id`, совпадающим с пользователем; `forum.post.history.read` разрешает обычное чтение ревизий только видимого сообщения в видимой теме и не даёт права на редактирование. Прежние ревизии скрытого содержимого доступны только через отдельную защищённую инспекцию, где дополнительно требуется `forum.content.visibility.manage`. По умолчанию editOwn получают все built-in роли, history.read — moderator/admin; изменяемые grants и overrides остаются authoritative.
 
 `forum.topic.title.editOwn` — отдельная own-capability для изменения текста заголовка только своей темы. Route проверяет fresh effective permission, а authoritative transaction повторно проверяет topic ownership, активность аккаунта, ожидаемую текущую revision и применимость AP-10 restriction `posts.edit`. Реальное изменение создаёт новую immutable title revision с `sourceLocale: "und"` и CAS-переключением current revision; no-op не создаёт новую revision. Stale revision возвращает conflict без автоматического повтора. Capability не даёт edit-any и не заменяет отдельные `forum.sourceLocale.correctOwn` / `forum.sourceLocale.correctAny`.
 
@@ -337,15 +337,14 @@ Exact administrative permission families, appeals and Owner immunity are defined
 - `allow` — permission разрешён независимо от role grant;
 - `deny` — permission запрещён независимо от role grant.
 
-Effective permission precedence:
+Для обычного пользователя сервер применяет следующий порядок. Для точного bound Owner он описывает только сохранённую роль и overrides, а не итоговые полномочия: Owner получает все реализованные ключи каталога независимо от персонального `deny` (см. раздел о server-bound Owner выше).
 
 1. explicit user `deny` → denied;
 2. explicit user `allow` → allowed;
 3. role grant → allowed;
 4. иначе → denied.
 
-Следствие: permission роли можно убрать для всех удалением role grant, а для отдельного
-пользователя permission можно как дополнительно выдать (`allow`), так и явно забрать (`deny`).
+Удаление role grant убирает разрешение, унаследованное от этой роли. Для обычного пользователя персональный `allow` или `deny` имеет приоритет над этим grant.
 
 ## Persistence contract
 

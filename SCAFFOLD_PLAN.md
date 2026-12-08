@@ -2,9 +2,9 @@
 
 Проверено/синхронизировано: **2026-09-10**.
 
-Этот документ фиксирует executable plan для Stage 1 из `ROADMAP.md`. Source of truth
-мультиязычности — `TRANSLATION_ARCHITECTURE.md`; этот файл не повторяет всю архитектуру,
-а переводит Stage 1 contracts в конкретные scaffold-задачи.
+Этот документ фиксирует исходный план Stage 1 из `ROADMAP.md`, а не список действующих
+маршрутов и требований релиза. Для текущего контракта мультиязычности см.
+[`TRANSLATION_ARCHITECTURE.md`](./TRANSLATION_ARCHITECTURE.md) и [реестр маршрутов](./app/routes.ts).
 
 ## Зафиксированный toolchain
 
@@ -95,7 +95,9 @@ pnpm create cloudflare@2.72.6 vico-forum-scaffold \
 ### 1. Routing и LocaleRegistry
 
 - public UI route — generic `/:locale/*`;
-- technical routes (`/api/*`, `/api/auth/*`, `/api/i18n/*`) не помещаются под `/:locale`;
+- technical routes (`/api/*`, `/api/auth/*`) не помещаются под `/:locale`;
+- `/api/i18n/*` рассматривался как отдельный route вне `/:locale`, но в текущем реестре
+  маршрутов отдельного endpoint нет;
 - route, владеющий locale boundary, экспортирует server `loader`;
 - `LocaleRegistry` — abstraction с config/in-memory adapter Stage 1;
 - canonical `en` — bootstrap active locale;
