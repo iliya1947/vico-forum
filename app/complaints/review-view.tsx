@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Link,useFetcher} from "react-router";
+import {Link,useFetcher,useRevalidator} from "react-router";
+import {complaintStaffFeedback} from "./staff-feedback";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
 import {TopicQuickActions} from "../admin/quick-actions";
@@ -57,6 +58,7 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
  const {t}=useTranslation("common");
  const note=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
  const decision=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
+ const revalidator=useRevalidator();
  const [noteDraft,setNoteDraft]=useState("");
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
@@ -122,8 +124,8 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
     <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" value={noteDraft} onChange={e=>setNoteDraft(e.currentTarget.value)}/></label>
     <button type="submit" disabled={note.state!=="idle"}>{t("complaintReviewNoteSave")}</button>
    </note.Form>
-   {note.data?.ok?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
-   {note.data?.error?<p role="alert">{t(note.data.error==="conflict"?"complaintTriageConflict":note.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":("complaintError_"+note.data.error) as "complaintError_invalid")}</p>:null}
+   {note.state==="idle"&&note.data?.ok?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
+   {note.state==="idle"&&note.data?.error?<p role="alert">{t(complaintStaffFeedback("note",note.data.error,"complaintStaffNoteConflict"))}</p>:null}
   </section>
   <section>
    <h2>{t("complaintReviewDecision")}</h2>
@@ -139,10 +141,19 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
       <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" onClick={()=>{setReviewedVersion(item.version);decisionNonce.current="";}}>{t("complaintReviewAcceptChanges")}</button></p>:null}
+      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.state!=="idle"} onClick={()=>{
+       if(decision.state!=="idle")return;
+       if(decision.data?.error==="conflict")decision.reset();
+       setReviewedVersion(item.version);
+       decisionNonce.current="";
+      }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
       <button type="submit" disabled={stale||decision.state!=="idle"}>{t("complaintReviewResolve")}</button>
      </decision.Form>}
-   {decision.data?.error?<p role="alert">{t(decision.data.error==="conflict"?"complaintReviewChanged":decision.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":("complaintError_"+decision.data.error) as "complaintError_invalid")}</p>:null}
+   {decision.state==="idle"&&decision.data?.error&&!(stale&&decision.data.error==="conflict")?
+    <p role="alert">{t(complaintStaffFeedback("decision",decision.data.error,"complaintReviewChanged"))}
+     {decision.data.error==="conflict"&&!item.decision?<button type="button" disabled={revalidator.state!=="idle"}
+      onClick={()=>void revalidator.revalidate()}>{t("measuresRefresh")}</button>:null}
+    </p>:null}
   </section>
  </section></ForumShell>;
 }

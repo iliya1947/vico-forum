@@ -1,3 +1,4 @@
+import { complaintStaffFeedback } from "./staff-feedback";
 import { Link, useFetcher } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
@@ -25,8 +26,8 @@ export function ComplaintPrioritySettingsView({locale,settings,canReview}:{local
         <button type="submit">{t("complaintPrioritySave")}</button>
       </fieldset>
     </fetcher.Form>
-    {fetcher.data?.ok&&<p role="status">{t("complaintPrioritySettingsSaved")}</p>}
-    {fetcher.data?.error&&<p role="alert">{t(fetcher.data.error==="conflict"?"complaintPrioritySettingsConflict":fetcher.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":`complaintError_${fetcher.data.error}`)}</p>}
+    {fetcher.state==="idle"&&fetcher.data?.ok&&<p role="status">{t("complaintPrioritySettingsSaved")}</p>}
+    {fetcher.state==="idle"&&fetcher.data?.error&&<p role="alert">{t(complaintStaffFeedback("weights",fetcher.data.error,"complaintPrioritySettingsConflict"))}</p>}
     <Link to={complaintPrioritySettingsPath(locale)}>{t("complaintPrioritySettingsReload")}</Link>
   </section></ForumShell>;
 }
