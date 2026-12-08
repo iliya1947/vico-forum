@@ -16,6 +16,7 @@ export interface RegistrationSettingsUpdate extends RegistrationFlags {
 }
 export class RegistrationSettingsForbiddenError extends Error {}
 export class RegistrationSettingsConflictError extends Error {}
+export class RegistrationSettingsVersionExhaustedError extends Error {}
 export class RegistrationSettingsValidationError extends Error {}
 export class RegistrationSettingsInvariantError extends Error {}
 
@@ -76,7 +77,7 @@ export class PostgresRegistrationSettingsRepository {
         await client.query("commit");
         return before;
       }
-      if (before.version >= 2147483647) throw new RegistrationSettingsConflictError("Registration settings version exhausted");
+      if (before.version >= 2147483647) throw new RegistrationSettingsVersionExhaustedError("Registration settings version exhausted");
       const saved = await client.query<RegistrationRow>(
         `update forum_registration_settings set google_registration_enabled=$1, email_registration_enabled=$2,
           version=version+1, updated_at=clock_timestamp() where id=1

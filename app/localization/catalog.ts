@@ -1211,6 +1211,8 @@ export const canonicalEnglishCatalog = {
     settingsRegistrationSaved: message("settingsRegistrationSaved", "Registration settings updated.", "Owner Settings: successful update or no-op."),
     settingsRegistrationInvalid: message("settingsRegistrationInvalid", "Invalid registration settings.", "Owner Settings: bad registration update input."),
     settingsRegistrationForbidden: message("settingsRegistrationForbidden", "Only the Owner can change registration settings.", "Owner Settings: forbidden registration update."),
+    settingsRegistrationExhausted: message("settingsRegistrationExhausted", "Registration settings cannot change because the version limit has been reached.", "Bound Owner changed registration flags but no next version can be represented; no retry or refresh is implied."),
+    settingsRegistrationNoChange: message("settingsRegistrationNoChange", "Registration settings were already up to date.", "Bound Owner registration settings write succeeded without changing either setting."),
     settingsRegistrationConflict: message("settingsRegistrationConflict", "Settings changed. Review the current values and try again.", "Owner Settings: stale registration version conflict."),
     settingsRegistrationUnavailable: message("settingsRegistrationUnavailable", "Registration settings are temporarily unavailable.", "Owner Settings: registration storage unavailable."),
     authEmailRegistrationClosed: message("authEmailRegistrationClosed", "New email registrations are currently closed. Existing users can sign in.", "Registration page: email/password new-user creation disabled."),
