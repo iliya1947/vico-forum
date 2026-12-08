@@ -6,9 +6,9 @@ import type { AdminHistoryEvent, AdminHistoryPage, AdminHistoryChange, UserMeasu
 
 import { actionLabels } from "./history-labels";
 import {StructureHistoryDetails} from "./structure-history";
-function StructuralTarget({change,locale}:{change:AdminHistoryChange;locale:string}){
+function StructuralTarget({change,locale,canReadForum}:{change:AdminHistoryChange;locale:string;canReadForum:boolean}){
   const routing=useAdministrativeRouting();
-  const path=change.targetType==="category"?routing.admin.category(locale,change.targetId)
+  const path=!canReadForum?null:change.targetType==="category"?routing.admin.category(locale,change.targetId)
     :change.targetType==="section"?routing.admin.section(locale,change.targetId)
     :change.action==="topic.moved"?routing.admin.topic(locale,change.targetId):null;
   return path?<Link to={path}><bdi>{change.targetLabel}</bdi></Link>:<bdi>{change.targetLabel}</bdi>;
@@ -119,24 +119,24 @@ function ChangeDetails({change,locale}: {change: AdminHistoryChange;locale:strin
     </p>;
   }
 }
-export function HistoryEvents({events,locale}: {events: AdminHistoryEvent[]; locale: string}) {
+export function HistoryEvents({events,locale,canReadForum}: {events: AdminHistoryEvent[]; locale: string; canReadForum:boolean}) {
   const {t} = useTranslation("common");
   const date = new Intl.DateTimeFormat(locale, {year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC",timeZoneName:"short"});
   return events.length ? <ol className="admin-history-events">{events.map(event => <li key={event.id}>
     <h3>{t(actionLabels[event.change.action])}</h3>
     <time dateTime={event.at}>{date.format(new Date(event.at))}</time>
     <p>{t("historyActor")}: <bdi>{event.actorLabel}</bdi> <code dir="ltr">{event.actorId}</code></p>
-    <p>{t("historyTarget")}: <StructuralTarget change={event.change} locale={locale}/> <code dir="ltr">{event.change.targetId}</code></p>
+    <p>{t("historyTarget")}: <StructuralTarget change={event.change} locale={locale} canReadForum={canReadForum}/> <code dir="ltr">{event.change.targetId}</code></p>
     <ChangeDetails change={event.change} locale={locale} />
     {event.reason ? <p>{t("historyReason")}: <bdi>{event.reason}</bdi></p> : null}
   </li>)}</ol> : <p>{t("historyEmpty")}</p>;
 }
-export function RecentHistory({recent,locale}: {recent: AdminHistoryPage | null; locale: string}) {
+export function RecentHistory({recent,locale,canReadForum}: {recent: AdminHistoryPage | null; locale: string; canReadForum:boolean}) {
   const {t} = useTranslation("common");
   const routing = useAdministrativeRouting();
   return <section aria-labelledby="admin-recent-heading">
     <h2 id="admin-recent-heading">{t("historyRecent")}</h2>
-    {recent ? <HistoryEvents events={recent.events} locale={locale}/> : <p role="status">{t("historyUnavailable")}</p>}
+    {recent ? <HistoryEvents events={recent.events} locale={locale} canReadForum={canReadForum}/> : <p role="status">{t("historyUnavailable")}</p>}
     <Link to={routing.admin.history(locale)}>{t("historyViewAll")}</Link>
   </section>;
 }
