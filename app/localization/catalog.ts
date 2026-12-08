@@ -1429,6 +1429,7 @@ export const canonicalEnglishCatalog = {
     helpSolutionsNeedsAttentionMode: message("helpSolutionsNeedsAttentionMode", "Needs attention", "Standalone restricted moderator inbox for Signals, Complaints and Security."),
     helpSolutionsNeedsAttentionHeading: message("helpSolutionsNeedsAttentionHeading", "Questions needing moderation", "Heading of the private moderator action queue for pending signals and appeals."),
     helpSolutionsNeedsAttentionEmpty: message("helpSolutionsNeedsAttentionEmpty", "No pending moderation cases.", "Empty private Help moderator queue when no signals or appeals require action."),
+    helpSolutionsNeedsAttentionPageEmpty: message("helpSolutionsNeedsAttentionPageEmpty", "No pending moderation cases on this page.", "Page-scoped empty state when the private Help moderation queue may have cases on other pages."),
     helpAttentionAppeals: message("helpAttentionAppeals", "Appeals", "Group of Help questions with pending appeals against moderation decisions."),
     helpAttentionMixed: message("helpAttentionMixed", "Mixed", "Additional group of Help questions with at least two pending user signals."),
     helpAttentionPendingSignals: message("helpAttentionPendingSignals", "Pending signals: {{count}}", "Number of unresolved user moderation signals concerning one Help question.", ["count"]),
