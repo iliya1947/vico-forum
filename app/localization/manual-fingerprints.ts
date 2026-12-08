@@ -998,6 +998,8 @@ export const reviewedCommonFingerprints = {
   measuresAdmin: "9b7fcbe31d7fdae4298efab15b2be06ab82c6a43f54a8d641e92110b08b08ae5",
   measuresPendingHeading: "80adfd8fd0b2f8c5b5774dd10f110a32796e9823a9c19ebfdf9483bfe79b5659",
   measuresPendingNone: "d5a916a6159091e61cef04efd4953bf73a667215c8f7fd199d519a543b5e8faa",
+  measuresPendingPageEmpty: "49535c43cc98bc5c70e0821aeeb21ab45473b0391f8afcd3d3b7aa35c87a3701",
+  measuresPendingFirst: "d3ecf27cdd90b825d30a83ad3c664b7e23f83fb0e88b00be69242523c098322d",
   measuresPendingOpen: "690061ff4ee929c98d0c0a6a8021a37ecb368b47d1a01a4633a2682c43e2d2f4",
   measuresPendingMore: "527e54fd04845a8af76a2800a097ee51ac67ff3ad54557011e89c7aee924f38f",
   measuresDurationMode: "e358bfd69d96a5447df3f0f25e76eafed1c17378640f4c442c42fc74fc3644d0",

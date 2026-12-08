@@ -197,7 +197,7 @@ export class PostgresUserMeasureReader {
           targetUserId:item.target_user_id,targetName:item.target_name,
         });
       }
-      return { appeals, nextPage:result.rows.length>25?page+1:null };
+      return { appeals, nextPage:result.rows.length>25&&page<1000?page+1:null };
     }, false);
   }
 

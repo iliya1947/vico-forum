@@ -37,7 +37,7 @@ export async function loader({request,params,context}:{
       !input ? capability.adminPendingAppeals(actorId,page) : Promise.resolve(null),
       authorizationForRequest(context).forUser(actorId).resolve(),
     ]);
-    return data({locale:params.locale??"en",target,pendingAppeals,requestedTarget:input??"",
+    return data({locale:params.locale??"en",target,pendingAppeals,pendingAppealsPage:page,requestedTarget:input??"",
       createId:crypto.randomUUID(),access:{...adminAccess(new Set(permissions.effectivePermissions)),actorId},
       maySelectAdministrativeRestrictions:rawUserMeasureAuthorityLevel(actorId,
         rawUserMeasurePermissions(permissions),
