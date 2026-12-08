@@ -1312,6 +1312,7 @@ export const canonicalEnglishCatalog = {
     profileOwnerMethods: message("profileOwnerMethods", "Recorded sign-in methods", "SA-03 unified user profile."),
     profileOwnerNone: message("profileOwnerNone", "None recorded", "SA-03 unified user profile."),
     profileOwnerSessionsNote: message("profileOwnerSessionsNote", "Recorded devices are not verified identities. Unexpired sessions do not prove online presence.", "SA-03 unified user profile."),
+    sessionDeviceNotRecorded: message("sessionDeviceNotRecorded", "Device not recorded", "Recorded device metadata is absent in the current account or Owner session list."),
     profileOwnerSessionDevice: message("profileOwnerSessionDevice", "Recorded device", "SA-03 unified user profile."),
     profileOwnerSessionIp: message("profileOwnerSessionIp", "Recorded network address", "SA-03 unified user profile."),
     profileOwnerSessionCurrent: message("profileOwnerSessionCurrent", "Current session", "SA-03 unified user profile."),
