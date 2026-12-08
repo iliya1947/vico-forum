@@ -10,6 +10,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
+import { attachmentUploadMaxBytesContext, parseAttachmentUploadMaxBytes } from "../app/forum/attachment-settings";
 import { forumReaderContext, forumWriterContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
@@ -141,6 +142,9 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
     context.set(forumAttachmentStoreContext, createHyperdriveForumAttachmentStore(webConnectionString, undefined, measureAdmission,operational.sink));
     const attachmentBucket = (env as Env & { ATTACHMENT_R2?: R2Bucket }).ATTACHMENT_R2;
+    context.set(attachmentUploadMaxBytesContext, parseAttachmentUploadMaxBytes(
+      (env as Env & { VICO_ATTACHMENT_MAX_BYTES?: string }).VICO_ATTACHMENT_MAX_BYTES,
+    ));
     context.set(privateAttachmentBucketContext, attachmentBucket ? privateAttachmentBucket(attachmentBucket,operational.storageCapture) : null);
     const requiredLocalization=observeRequiredLocalizationRead(createHyperdriveRegistryLoader(localizationConnectionString));
     context.set(registryLoaderContext,requiredLocalization.load);

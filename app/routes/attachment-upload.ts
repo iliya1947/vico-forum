@@ -12,6 +12,7 @@ import {
   AttachmentUploadReadError,
   storePrivateAttachmentStream,
 } from "../forum/attachment-r2";
+import { attachmentUploadMaxBytesContext } from "../forum/attachment-settings";
 import { authorizeEditorWrite } from "../forum/editor-permission.server";
 import { requireSameOrigin } from "../forum/mutations.server";
 import {
@@ -189,11 +190,14 @@ export async function action({ request, context }: { request: Request; context: 
     return json({ error: "invalid" }, 400);
   }
 
+  const maxBytes = context.get(attachmentUploadMaxBytesContext);
   // Before streaming/R2, allow a previously committed stable-ID result. New
   // uploads require current admission; the metadata transaction checks again
   // after R2 because a measure can become active during the upload.
   try {
-    const committed = await store.admitUpload(scope.userId, scope.contextKey, scope.draftId, attachmentId);
+    const committed = await store.admitUpload(scope.userId, scope.contextKey, scope.draftId, attachmentId, {
+      replayOnly: maxBytes === null,
+    });
     if (committed) {
       void request.body.cancel().catch(() => {});
       return json({ outcome: "stored", attachment: safeAttachment(committed) }, 201);
@@ -205,6 +209,11 @@ export async function action({ request, context }: { request: Request; context: 
       return failure;
     }
     throw error;
+  }
+
+  if (maxBytes === null) {
+    void request.body.cancel().catch(() => {});
+    return json({ error: "unavailable" }, 503);
   }
 
   let bucket;
@@ -219,7 +228,7 @@ export async function action({ request, context }: { request: Request; context: 
   try {
     result = await storePrivateAttachmentStream(bucket, {
       fileName, declaredMime, size, body: request.body,
-    }, undefined, (objectKey) => store.recordUploadObject(scope.userId, objectKey),
+    }, maxBytes, (objectKey) => store.recordUploadObject(scope.userId, objectKey),
     (objectKey, etag) => store.activateUploadObject(scope.userId, objectKey, etag));
   } catch (error) {
     if (error instanceof AttachmentLengthMismatchError || error instanceof AttachmentUploadReadError) {
