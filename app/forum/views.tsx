@@ -1071,6 +1071,18 @@ function formatCategorySectionActivity(activityAt: string, referenceTime: string
   }
 }
 
+function useAttachmentCancellationNotice(scope: string) {
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  const [noticeScope, setNoticeScope] = useState<string | null>(null);
+  return {
+    unconfirmed: noticeScope === scope,
+    report: () => {
+      if (currentScope.current === scope) setNoticeScope(scope);
+    },
+  };
+}
+
 type HelpSolutionsQuestionPresentation = Omit<
   ForumHelpSolutionsPage["questions"][number],
   "createdAt" | "activityAt"
@@ -1110,14 +1122,17 @@ export function HelpSolutionsView({
 }) {
   const { t } = useTranslation("common");
   const navigation = useNavigation();
+  const [cancelledAction, setCancelledAction] = useState<HelpQuestionActionData>();
+  const currentAction = actionData === cancelledAction ? undefined : actionData;
   const similarAction: HelpSimilarQuestionsActionData | undefined =
-    actionData && "operation" in actionData && actionData.operation === "helpSimilarQuestions"
-      ? actionData
+    currentAction && "operation" in currentAction && currentAction.operation === "helpSimilarQuestions"
+      ? currentAction
       : undefined;
-  const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
+  const mutationError = currentAction && "error" in currentAction ? currentAction.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
+  const questionCancelNotice = useAttachmentCancellationNotice(questionScope);
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1203,6 +1218,7 @@ export function HelpSolutionsView({
 
   return (
     <ForumShell locale={locale} variant="category">
+      {questionCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
       <div className="help-solutions-page">
         <Breadcrumbs locale={locale} items={[{ label: t("helpSolutionsHeading") }]} />
 
@@ -1370,13 +1386,14 @@ export function HelpSolutionsView({
                 <MarkdownEditor
                   id="help-question-body"
                   editorContextKey="help:new" editorLocale={locale}
+                  onAttachmentCancellationUnconfirmed={questionCancelNotice.report}
                   allowAttachmentUploads={canUploadAttachments}
                   publicationIntent="createHelpQuestion"
                   publicationPending={isQuestionSubmitting}
                   publicationDisabled={!canAskQuestion}
                   onPublicationReadyChange={setQuestionReady}
                   actions={<>
-                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => setQuestionComposerOpen(false)}>{t("postEditCancel")}</button>
+                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => { setCancelledAction(actionData); setQuestionComposerOpen(false); }}>{t("postEditCancel")}</button>
                     <button type="submit" name="intent" value="createHelpQuestion" disabled={isQuestionFormBusy || !questionReady || !canAskQuestion}>
                       {t(isQuestionSubmitting ? "helpSolutionsAskSubmitting" : "helpSolutionsAskSubmit")}
                     </button>
@@ -1954,6 +1971,7 @@ export function SectionView({
   section,
   canCreateTopic,
   canUploadAttachments = true,
+  showCreateEditor = true,
   topicReadStates,
   actionData,
 }: {
@@ -1962,6 +1980,7 @@ export function SectionView({
   section: ForumSectionPage;
   canCreateTopic: boolean;
   canUploadAttachments?: boolean;
+  showCreateEditor?: boolean;
   topicReadStates: Readonly<Record<string, ForumTopicReadKind>> | null;
   actionData?: ForumMutationError;
 }) {
@@ -1969,7 +1988,12 @@ export function SectionView({
   const navigation = useNavigation();
   const [topicReady, setTopicReady] = useState(false);
   const [composerOpen, setComposerOpen] = useState(true);
+  const [cancelledCreateAction, setCancelledCreateAction] = useState<ForumMutationError>();
+  const currentCreateAction = actionData === cancelledCreateAction ? undefined : actionData;
+  const focusCreateTitle = useRef(false);
+  const createTitleRef = useRef<HTMLInputElement>(null);
   const createScope = JSON.stringify([section.id, useHeaderAuthUser()?.id ?? null]);
+  const createCancelNotice = useAttachmentCancellationNotice(createScope);
   const [retainedCreateScope, setRetainedCreateScope] = useState<string | null>(
     canCreateTopic && composerOpen ? createScope : null,
   );
@@ -1977,7 +2001,12 @@ export function SectionView({
     setRetainedCreateScope(current => canCreateTopic && composerOpen
       ? createScope : composerOpen && current === createScope ? current : null);
   }, [canCreateTopic, composerOpen, createScope]);
-  const createEditorMounted = canCreateTopic || (composerOpen && retainedCreateScope === createScope);
+  const createEditorMounted = showCreateEditor && composerOpen && (canCreateTopic || retainedCreateScope === createScope);
+  useEffect(() => {
+    if (!createEditorMounted || !focusCreateTitle.current) return;
+    focusCreateTitle.current = false;
+    createTitleRef.current?.focus();
+  }, [createEditorMounted]);
   const isCreateTopicSubmitting =
     navigation.state !== "idle"
     && navigation.formData?.get("intent") === "createTopic";
@@ -1985,6 +2014,7 @@ export function SectionView({
 
   return (
     <ForumShell locale={locale} variant="section">
+      {createCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
       <Breadcrumbs locale={locale} items={[
         { label: section.category.name, to: forumCategoryPath(locale, section.category.id) },
         { label: section.name },
@@ -2003,7 +2033,12 @@ export function SectionView({
             <span>{t("messageCount", { count: messageTotal })}</span>
           </div>
           {canCreateTopic ? (
-            <a className="section-create-topic-link" href="#create-topic" onClick={() => setComposerOpen(true)}>
+            <a className="section-create-topic-link" href="#create-topic" onClick={event => {
+              if (composerOpen) return;
+              event.preventDefault();
+              focusCreateTitle.current = true;
+              setComposerOpen(true);
+            }}>
               {t("createTopicHeading")}
             </a>
           ) : null}
@@ -2075,7 +2110,7 @@ export function SectionView({
         <Form
           hidden={!composerOpen}
           onSubmit={event => { if (!canCreateTopic) event.preventDefault(); }}
-          key={section.id}
+          key={createScope}
           id="create-topic"
           method="post"
           className="forum-write-form section-create-form"
@@ -2092,9 +2127,9 @@ export function SectionView({
             <p>{t("createTopicHelp")}</p>
           </header>
 
-          {actionData?.error && (
+          {currentCreateAction?.error && (
             <p className="forum-write-alert" role="alert">
-              {t(`forumWriteError_${actionData.error}`)}
+              {t(`forumWriteError_${currentCreateAction.error}`)}
             </p>
           )}
 
@@ -2102,6 +2137,7 @@ export function SectionView({
             <div className="forum-write-field">
               <label htmlFor="create-topic-title">{t("topicTitleLabel")}</label>
               <input
+                ref={createTitleRef}
                 id="create-topic-title"
                 name="title"
                 required
@@ -2127,13 +2163,18 @@ export function SectionView({
               <MarkdownEditor
                 id="create-topic-body"
                 editorContextKey={`section:${section.id}:new`} editorLocale={locale}
+                onAttachmentCancellationUnconfirmed={createCancelNotice.report}
                 allowAttachmentUploads={canUploadAttachments}
                 publicationIntent="createTopic"
                 publicationPending={isCreateTopicSubmitting}
                 publicationDisabled={!canCreateTopic}
                 onPublicationReadyChange={setTopicReady}
                 actions={<>
-                  <button type="button" data-editor-cancel disabled={isCreateTopicSubmitting} onClick={() => setComposerOpen(false)}>{t("postEditCancel")}</button>
+                  <button type="button" data-editor-cancel disabled={isCreateTopicSubmitting} onClick={() => {
+                    setCancelledCreateAction(actionData);
+                    setTopicReady(false);
+                    setComposerOpen(false);
+                  }}>{t("postEditCancel")}</button>
                   <button type="submit" disabled={isCreateTopicSubmitting || !topicReady || !canCreateTopic}>
                     {t(isCreateTopicSubmitting ? "createTopicSubmitting" : "createTopicSubmit")}
                   </button>
@@ -2401,6 +2442,7 @@ export function TopicView({
   const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
   useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
   const replyScope = JSON.stringify([topic.id, headerActorId]);
+  const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
   useEffect(() => {
@@ -2556,7 +2598,8 @@ export function TopicView({
     releasingEdit.current = true;
     setEditNavigationHeld(false);
     setEditRecovery((current) => current ? { ...current, completedOperationId: undefined } : current);
-    editEditorRef.current?.cancelOperation();
+    if (savedPostId) editEditorRef.current?.resetAfterPublication();
+    else editEditorRef.current?.cancelOperation();
     setEditingPostId(null);
     setEditingPostScope(null);
     setEditBaseRevisionId(null);
@@ -2629,7 +2672,7 @@ export function TopicView({
       || (headerActorId !== null && published.authorId !== headerActorId)) return;
     setReplyTarget(null);
     setQuoteSelectionErrorPostId(null);
-    replyEditorRef.current?.cancelOperation();
+    replyEditorRef.current?.resetAfterPublication();
     replyPublicationRef.current = null;
   }, [forumWriteError, headerActorId, location.hash, location.search, navigation.formData, navigation.state, replyScope, topic.id, topic.posts]);
 
@@ -2782,6 +2825,7 @@ export function TopicView({
       units={generationUnits}
     >
       <ForumShell locale={locale} variant="topic">
+      {topicCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
         <div className="topic-breadcrumb-row">
           <Breadcrumbs
             locale={locale}
@@ -3210,6 +3254,7 @@ export function TopicView({
                           editorContextKey={`post:${post.id}:edit`}
                           editorLocale={locale}
                           allowAttachmentUploads={canUploadAttachments}
+                          onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
                           publicationIntent="editPost"
                           publicationPending={isEditSubmitting}
                           publicationDisabled={!editablePostIds.includes(post.id)}
@@ -3439,6 +3484,7 @@ export function TopicView({
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
                   clipboardTargetKey={activeReplyTarget?.postId ?? null}
+                  onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}

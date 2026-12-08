@@ -80,7 +80,7 @@ export default function SectionRoute() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<ForumMutationError>();
   const canShowPrivate=useOwnerSnapshot(data,data.accountId);
-  return <SectionView {...data} canCreateTopic={canShowPrivate && data.canCreateTopic}
+  return <SectionView {...data} showCreateEditor={canShowPrivate} canCreateTopic={canShowPrivate && data.canCreateTopic}
     canUploadAttachments={canShowPrivate && data.canUploadAttachments}
     topicReadStates={canShowPrivate ? data.topicReadStates : null} actionData={canShowPrivate ? actionData : undefined} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }

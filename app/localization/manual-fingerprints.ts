@@ -1854,6 +1854,8 @@ export const reviewedCommonFingerprints = {
   editorAttachmentErrorUnauthenticated: "f5ad752111506dc854935c0be5c5d73e733d9f1dcefb2790f5229373bf3c112f",
   editorAttachmentErrorForbidden: "39a9f1c80e370eb0fb86fe793b163a038f88a1ef3f7305ec558bfa6bbe6b0c3e",
   editorAttachmentErrorContext: "4d82529a4fdeaad98f60403a2e8b32a9af3486a1c3571dc36af63b44961692ac",
+  editorAttachmentPublicationOutcomeUnknown: "2184c5fd0a95babfcdeaf212060b32f340ac26f277a10f197ac35c132f909408",
+  editorAttachmentCancellationUnconfirmed: "e0ea42dbf6afb85feb560ea45be173e2eadc3b1276a9590ab7e034a416543260",
   editorAttachmentErrorUnavailable: "73de5754232e265c380c9c352a30f30f127fff0d7921c400a9aa0d914f4f5226",
   editorAttachmentErrorGeneric: "32bc180c8ed2844276e6d2755735ae7f45beaec7c23f8eb241c461edaa34827b",
   editorSimple: "03dbc348c380913c678687b4d0915395ce0698c09d613da8db8bc89b0f9b3d00",
