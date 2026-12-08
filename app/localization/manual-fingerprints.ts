@@ -911,6 +911,7 @@ export const reviewedCommonFingerprints = {
   adminUsersPublicProfile: "d94547764663737c538f43ae445cde9036629f716bea8350ded41a345ae05de4",
   adminUsersDetail: "44752fa817a54e32b7a226b2bfe74f41384a047281f55f8f40267b2ff2ca1d5c",
   adminForumSearch: "d9138d28bcb6c1ce735c954dba8227d7f35ee7d1c20e0f63686432254b7da1a8",
+  adminSearchCharacterLimit: "0c131076dd84d92cc2a391f05b664ada692569ff6cc2675315fe2bdd90f0418d",
   adminForumSearchSubmit: "8b193e981e4af11ea583035bcac32fdb934c2a5d0eba07c3d007166957c15060",
   adminForumMatches: "fa00e7b468c962cee2485854daa74cd35c3b56ae7ade539ebbc38ec0695b9ae1",
   adminForumPaging: "ae6168ae8bb209454d3f20108921a3607b758c4c9c3a5369e16a2648afbcaf9a",
