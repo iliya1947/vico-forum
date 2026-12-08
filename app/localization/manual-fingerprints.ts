@@ -1448,6 +1448,8 @@ export const reviewedCommonFingerprints = {
   notificationRead: "c1c86541af8663a9a003e1a9692e6d148cf5dcb2c0324410b1ec81ba05842e7b",
   notificationUnavailable: "30b859779662647cfa0e8a7c16416cc1c8b287d23b07638978c2fcd0b6ebc665",
   notificationOpen: "39d5e16282018851ca71a11461d7456a070f0bb77f334af55590a1a56923573c",
+  notificationOpenFailed: "34f176e251cdb14d6a6d27adb7621df9c6b58201ca6212666d3ab4972bd7d2f7",
+  notificationOpening: "73c12c2d75163c950f1611f18023783e9d5df25ed41fbad09cdcffa51e19680b",
   forumHomeNav: "cb49d2da75d234e54639f85eb8452fbda8cb5ecd8d9f14d251362711bf8826f1",
   helpSolutionsHeading: "1957dbb0683cf2dcdbfcf6a398b6f1ddf3be4acf95c6e5dac915488430da0df9",
   helpSolutionsIntro: "aa73662bc6681501268f77a15a6d4e273fd9dde41964a14b04e124d71f9c199e",
