@@ -12,6 +12,18 @@ function escapeLinkLabel(value: string): string {
     .join("");
 }
 
+/** The browser selection is rendered text, not the original author's Markdown. */
+export function escapeSelectedQuoteMarkdown(value: string): string {
+  const lines = value.replace(/\r\n?/gu, "\n").split("\n");
+  return lines.map((line, i) => {
+    // Encode boundary whitespace after escaping syntax. Four spaces or a tab
+    // must not turn visible punctuation into the contents of a Markdown code block.
+    const literal = line.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&")
+      .replace(/^[ \t]+|[ \t]+$/gu, run => run.replace(/[ \t]/gu, c => c === "\t" ? "&#9;" : "&#32;"));
+    return literal && i + 1 < lines.length && lines[i + 1] !== "" ? literal + "\\" : literal;
+  }).join("\n");
+}
+
 export function attributedQuoteMarkdown({
   author,
   messageNumber,

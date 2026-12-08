@@ -163,6 +163,7 @@ export function ForumQuotedBlock({
       <div
         className="forum-quote-content"
         id={contentId}
+        data-quote-clipped={collapsed ? "" : undefined}
         style={collapsed ? { maxHeight: geometry.firstThreeHeight, overflow: "hidden" } : undefined}
       >
         <div className="forum-quote-measure" ref={contentRef}>{body}</div>

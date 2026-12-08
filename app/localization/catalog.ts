@@ -1843,7 +1843,7 @@ export const canonicalEnglishCatalog = {
     directReplies: message("directReplies", "Direct replies", "Label for links to messages that directly reply to this message."),
     replyingToMessage: message("replyingToMessage", "Replying to Message #{{number}}", "Reply editor banner showing the currently targeted parent message.", ["number"]),
     clearReplyTarget: message("clearReplyTarget", "Reply to topic instead", "Action that clears the targeted parent message from the reply editor."),
-    quoteSelectionRequired: message("quoteSelectionRequired", "Select text in this message to quote it.", "Guidance shown when Quote is used without a valid text selection inside that message."),
+    quoteSelectionRequired: message("quoteSelectionRequired", "Select text in this message. Expand any folded quote or spoiler that the selection touches.", "Guidance shown when Quote is used without a valid text selection inside that message."),
     originalQuestion: message("originalQuestion", "Original question", "Label for the first message in a topic."),
     systemStateEyebrow: message("systemStateEyebrow", "System state", "Compact eyebrow for route error/system-state presentation."),
     routeBackToForum: message("routeBackToForum", "Back to forum", "Safe navigation action from a route error state."),

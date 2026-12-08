@@ -26,6 +26,9 @@ export interface MarkdownProse {
 }
 export type TechnicalSegment = MarkdownTable | MarkdownSpoiler | MarkdownProse | MarkdownProtected;
 
+const MAX_TABLE_COLUMNS = 40;
+const MAX_TABLE_DATA_ROWS = 200;
+
 interface Line { text: string; start: number; end: number }
 
 function linesOf(source: string): Line[] {
@@ -40,9 +43,11 @@ function linesOf(source: string): Line[] {
   return result;
 }
 
-function splitCells(line: Line): TableCell[] | null {
+// undefined ends a table (no delimiter); null protects a structural row
+// whose shape is unsupported.
+function splitCells(line: Line): TableCell[] | null | undefined {
   const source = line.text;
-  if (!source.includes("|")) return null;
+  if (!source.includes("|")) return undefined;
   const raw: SourceSpan[] = [];
   let start = 0;
   for (let i = 0; i < source.length; i++) {
@@ -53,10 +58,12 @@ function splitCells(line: Line): TableCell[] | null {
     raw.push({ start, end: i });
     start = i + 1;
   }
+  if (start === 0) return undefined; // Escaped pipes alone are not table delimiters.
   raw.push({ start, end: source.length });
   if (source.trimStart().startsWith("|")) raw.shift();
-  if (source.trimEnd().endsWith("|")) raw.pop();
-  if (raw.length < 1 || raw.length > 40) return null;
+  // Only a separator identified by the scanner can be the outer delimiter.
+  if (start === source.trimEnd().length) raw.pop();
+  if (raw.length < 1 || raw.length > MAX_TABLE_COLUMNS) return null;
   return raw.map((span) => {
     const part = source.slice(span.start, span.end);
     const before = part.length - part.trimStart().length;
@@ -87,11 +94,9 @@ function tableAt(lines: Line[], index: number): { table: MarkdownTable; next: nu
     const candidate = lines[next]!;
     if (candidate.text.trim() === "" || /^\s*[:]{3}/u.test(candidate.text)) break;
     const cells = splitCells(candidate);
-    if (!cells || cells.length !== header.length) {
-      if (candidate.text.includes("|")) return null; // complex shape remains protected
-      break;
-    }
-    if (rows.length >= 200) return null; // oversized ordinary table stays protected as one block
+    if (cells === undefined) break;
+    if (!cells || cells.length !== header.length) return null; // complex shape remains protected
+    if (rows.length >= MAX_TABLE_DATA_ROWS) return null; // oversized ordinary table stays protected as one block
     rows.push(cells);
     next++;
   }
@@ -281,9 +286,16 @@ export function serializeTable(
   return [row(headers), "| " + rules.join(" | ") + " |", ...rows.map(row)].join("\n");
 }
 
+export function canAddTableDimension(table: MarkdownTable, dimension: "row" | "column"): boolean {
+  return dimension === "row"
+    ? table.rows.length < MAX_TABLE_DATA_ROWS
+    : table.headers.length < MAX_TABLE_COLUMNS;
+}
+
 export function addTableDimension(
   source: string, table: MarkdownTable, dimension: "row" | "column",
 ): string {
+  if (!canAddTableDimension(table, dimension)) return source;
   const headers = table.headers.map((cell) => cell.text);
   const rows = table.rows.map((cells) => cells.map((cell) => cell.text));
   let align = [...table.align];

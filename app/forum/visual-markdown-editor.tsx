@@ -3,7 +3,7 @@ import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
 import { includeVisualWhitespace, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
-import { segmentTechnicalMarkdown, encodeTableCell, decodeTableCell, type MarkdownTable } from "./technical-markdown";
+import { canAddTableDimension, segmentTechnicalMarkdown, encodeTableCell, decodeTableCell, type MarkdownTable } from "./technical-markdown";
 import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
@@ -546,10 +546,10 @@ function VisualTable({
       </table>
     </div>
     <div className="markdown-editor-table-actions">
-      <button type="button" disabled={disabled} onClick={() => onTableDimension({
+      <button type="button" disabled={disabled || !canAddTableDimension(table, "row")} onClick={() => onTableDimension({
         ...table, span: { start: table.span.start + offset, end: table.span.end + offset },
       }, "row")}>{t("editorAddTableRow")}</button>
-      <button type="button" disabled={disabled} onClick={() => onTableDimension({
+      <button type="button" disabled={disabled || !canAddTableDimension(table, "column")} onClick={() => onTableDimension({
         ...table, span: { start: table.span.start + offset, end: table.span.end + offset },
       }, "column")}>{t("editorAddTableColumn")}</button>
     </div>
