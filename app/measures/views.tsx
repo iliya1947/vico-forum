@@ -142,15 +142,26 @@ export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): 
     if(!Number.isFinite(hours) || !hours || hours<=0)return;
     date=new Date(now+hours*60*60*1000);
   }
-  if(!Number.isFinite(date.getTime()) || date.getTime()<=now)return;
+  if(!Number.isFinite(date.getTime()) || date.getTime()<=now || date.getUTCFullYear()>9999)return;
   return date.toISOString();
 }
 
-function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>) {
-  const expiresAt=selectedMeasureExpiry(event.currentTarget);
-  const input=event.currentTarget.querySelector<HTMLInputElement>('input[name="expiresAt"]');
+function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>, feedback:{date:string;duration:string}) {
+  const form=event.currentTarget;
+  const input=form.querySelector<HTMLInputElement>('input[name="expiresAt"]');
   if(!input)return; // Rejected/lift decisions have no expiry field.
-  if(expiresAt===undefined) { event.preventDefault();return; }
+  const expiresAt=selectedMeasureExpiry(form);
+  if(expiresAt===undefined) {
+    event.preventDefault();
+    const date=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]");
+    const amount=form.querySelector<HTMLInputElement>("[data-measure-expiry-amount]");
+    const invalidField=date??amount;
+    if(invalidField){
+      invalidField.setCustomValidity(date?feedback.date:feedback.duration);
+      invalidField.reportValidity();
+    }
+    return;
+  }
   input.value=expiresAt;
 }
 
@@ -176,10 +187,13 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
     </label>
     {mode==="duration"&&<>
       <label>{t("measuresDurationAmount")}
-        <input data-measure-expiry-amount type="number" required min={1} step={1} defaultValue={1}/>
+        <input data-measure-expiry-amount type="number" required min={1} step={1} defaultValue={1}
+          onInput={event=>event.currentTarget.setCustomValidity("")}/>
       </label>
       <label>{t("measuresDurationMode")}
-        <select data-measure-expiry-unit defaultValue="days">
+        <select data-measure-expiry-unit defaultValue="days" onChange={event=>{
+          event.currentTarget.form?.querySelector<HTMLInputElement>("[data-measure-expiry-amount]")?.setCustomValidity("");
+        }}>
           <option value="hours">{t("measuresDurationUnitsHours")}</option>
           <option value="days">{t("measuresDurationUnitsDays")}</option>
           <option value="weeks">{t("measuresDurationUnitsWeeks")}</option>
@@ -188,7 +202,8 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
     </>}
     {mode==="date"&&<label>{t("measuresDurationEnd")}
       <input data-measure-expiry-date type="datetime-local" step={1} required
-        defaultValue={initial?new Date(initial).toISOString().slice(0,19):""} dir="ltr"/>
+        defaultValue={initial?new Date(initial).toISOString().slice(0,19):""}
+        onInput={event=>event.currentTarget.setCustomValidity("")} dir="ltr"/>
     </label>}
     <input type="hidden" name="expiresAt" defaultValue={initial??""}/>
   </fieldset>;
@@ -351,7 +366,9 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget
         {target.measures.length?<GroupedMeasures measures={target.measures} locale={locale} admin/>
           :<p>{t("measuresNone")}</p>}
         <Form method="post" key={createId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={encodeMeasureExpiry}>
+          onSubmitCapture={event=>encodeMeasureExpiry(event,{
+            date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
+          })}>
           <h3>{t("measuresCreate")}</h3>
           <input type="hidden" name="intent" value="create"/>
           <input type="hidden" name="measureId" value={createId}/>
@@ -377,7 +394,9 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
   const accepting=outcome==="accepted";
   const changing=accepting&&remedy==="change";
   return <Form method="post" id={"measure-review-"+appealId} className="profile-form" aria-busy={pending}
-    onSubmitCapture={encodeMeasureExpiry}>
+    onSubmitCapture={event=>encodeMeasureExpiry(event,{
+            date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
+          })}>
     <h3>{t("measuresReview")} #{ordinal}</h3>
     <input type="hidden" name="intent" value="review"/>
     <input type="hidden" name="appealId" value={appealId}/>
@@ -431,7 +450,9 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
       <MeasureInfo measure={measure} locale={locale}/>
       {isActive&&measure.canMutate&&<>
         <Form method="post" key={changeId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={encodeMeasureExpiry}>
+          onSubmitCapture={event=>encodeMeasureExpiry(event,{
+            date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
+          })}>
           <h3>{t("measuresChange")}</h3>
           <input type="hidden" name="intent" value="change"/>
           <input type="hidden" name="operationId" value={changeId}/>

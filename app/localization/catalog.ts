@@ -942,6 +942,8 @@ export const canonicalEnglishCatalog = {
     measuresDurationMonth: message("measuresDurationMonth", "30 days", "AP-10 measures: measuresDurationMonth."),
     measuresDurationCustom: message("measuresDurationCustom", "Custom duration", "AP-10 measures: measuresDurationCustom."),
     measuresDurationEnd: message("measuresDurationEnd", "End date and time (UTC)", "AP-10 measures: measuresDurationEnd."),
+    measuresExpiryMustBeFuture: message("measuresExpiryMustBeFuture", "Enter an end date and time in the future.", "Measure expiry must be a future UTC instant."),
+    measuresExpiryDurationInvalid: message("measuresExpiryDurationInvalid", "Enter a valid positive duration.", "Custom measure expiry duration could not be converted to a future UTC instant."),
     measuresDurationAmount: message("measuresDurationAmount", "Amount", "AP-10 measures: measuresDurationAmount."),
     measuresDurationUnitsHours: message("measuresDurationUnitsHours", "Hours", "AP-10 measures: measuresDurationUnitsHours."),
     measuresDurationUnitsDays: message("measuresDurationUnitsDays", "Days", "AP-10 measures: measuresDurationUnitsDays."),

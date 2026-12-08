@@ -1007,6 +1007,8 @@ export const reviewedCommonFingerprints = {
   measuresDurationMonth: "6b86e7ef4a00d619677eabfbf5bd77802720eda952938bc12950467e6db8f592",
   measuresDurationCustom: "8a551aee867e3585db1c7d142725587443cd1aec3832bcd4f67c539d2a4dabee",
   measuresDurationEnd: "0e5b7f3e64fe941b7ee411adfdd732486fe01b06d26a9e086e6d60d3baf6265c",
+  measuresExpiryMustBeFuture: "4e0e1da11b1da64a3462305a1f4a991824c8f464e007fc72fcc5d52b0e3b8e60",
+  measuresExpiryDurationInvalid: "742d284ebbaf7fc2d2be8c9fda8d956636e59bee8a664eb956bc399c55e18b28",
   measuresDurationAmount: "c0fe9399f488f8b3cbc01eec60e437ec80b1c913c53bbc33c17ce4dc65e050d5",
   measuresDurationUnitsHours: "ab20aeed5051d90233cad155a0cad8bb5b4cf3d15a96148ad81ae08bbef87a0e",
   measuresDurationUnitsDays: "afc74e2fb4fc0c852f7d04f604f70431e5ffeb244553c66999350f4315a6699b",
