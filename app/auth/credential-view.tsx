@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
@@ -19,6 +19,9 @@ export function CredentialView({
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const revalidator = useRevalidator();
+  const [hydrated, setHydrated] = useState(false);
+  const inFlight = useRef(false);
+  useEffect(() => { setHydrated(true); }, []);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"email" | "google" | "email-closed" | "rate-limited" | "unavailable" | null>(null);
   const [awaitingVerification, setAwaitingVerification] = useState(false);
@@ -29,7 +32,7 @@ export function CredentialView({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || !emailAllowed) return;
+    if (!hydrated || inFlight.current || !emailAllowed) return;
     const fields = new FormData(event.currentTarget);
     const name = String(fields.get("name") ?? "").trim();
     const email = String(fields.get("email") ?? "").trim();
@@ -38,6 +41,7 @@ export function CredentialView({
       setError("email");
       return;
     }
+    inFlight.current = true;
     setPending(true);
     setError(null);
     try {
@@ -56,12 +60,14 @@ export function CredentialView({
     } catch {
       setError("email");
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   }
 
   async function googleSignIn() {
-    if (pending || !googleAllowed) return;
+    if (!hydrated || inFlight.current || !googleAllowed) return;
+    inFlight.current = true;
     setPending(true);
     setError(null);
     try {
@@ -72,6 +78,7 @@ export function CredentialView({
     } catch {
       setError("google");
     } finally {
+      inFlight.current = false;
       setPending(false);
     }
   }
@@ -95,21 +102,22 @@ export function CredentialView({
         <h1 id="credential-heading">{t(registration ? "authRegisterHeading" : "authEmailHeading")}</h1>
         {registrationUnavailable ? <p className="credential-hint" role="status">{t("authRegistrationUnavailable")}</p> : null}
         {registration && !registrationUnavailable && !emailAllowed ? <p className="credential-hint" role="status">{t("authEmailRegistrationClosed")}</p> : null}
+        {emailAllowed || googleAllowed ? <noscript><p className="credential-hint">{t("authCredentialsNeedJavaScript")}</p></noscript> : null}
         {emailAllowed ? <form method="post" className="credential-form" onSubmit={submit}>
           {registration ? (
             <label>{t("authEmailName")}
-              <input name="name" type="text" autoComplete="name" required maxLength={100} dir="auto" disabled={pending} />
+              <input name="name" type="text" autoComplete="name" required maxLength={100} dir="auto" disabled={!hydrated || pending} />
             </label>
           ) : null}
           <label>{t("authEmailAddress")}
-            <input name="email" type="email" autoComplete="email" dir="ltr" required maxLength={320} disabled={pending} />
+            <input name="email" type="email" autoComplete="email" dir="ltr" required maxLength={320} disabled={!hydrated || pending} />
           </label>
           <label>{t("authEmailPassword")}
             <input name="password" type="password" autoComplete={registration ? "new-password" : "current-password"}
-              required minLength={8} maxLength={128} disabled={pending} />
+              required minLength={8} maxLength={128} disabled={!hydrated || pending} />
           </label>
           {registration ? <p className="credential-hint">{t("authEmailPasswordHint")}</p> : null}
-          <button className="auth-action auth-sign-in credential-submit" type="submit" disabled={pending}>
+          <button className="auth-action auth-sign-in credential-submit" type="submit" disabled={!hydrated || pending}>
             {pending ? t("authPending") : t(registration ? "authRegisterSubmit" : "authEmailSubmit")}
           </button>
         </form> : null}
@@ -122,7 +130,7 @@ export function CredentialView({
           {t(error === "email-closed" ? "authEmailRegistrationClosed" : error === "google" ? "authError" : error === "rate-limited" ? "authVerificationRateLimited" : error === "unavailable" ? (registration ? "authRegistrationUnavailable" : "authEmailSignInUnavailable") : registration ? "authRegisterFailure" : "authEmailFailure")}
         </p> : null}
         <div className="credential-alternatives">
-          {googleAllowed ? <button type="button" className="auth-action credential-google" onClick={googleSignIn} disabled={pending}>
+          {googleAllowed ? <button type="button" className="auth-action credential-google" onClick={googleSignIn} disabled={!hydrated || pending}>
             {t("authGoogleOption")}
           </button> : null}
           <Link to={credentialPagePath(locale, registration ? "sign-in" : "sign-up", returnTo)}>
