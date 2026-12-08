@@ -48,27 +48,27 @@ export function ComplaintQueueList({locale,queue}:{locale:string;queue:Complaint
   </div>;
 }
 
-export function ComplaintActivity({locale,caseId}:{locale:string;caseId:string}) {
+export function ComplaintActivity({accountId,locale,caseId}:{accountId:string;locale:string;caseId:string}) {
   const {revalidate}=useRevalidator();
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
     let stopped=false,busy=false;
     const send=(active:boolean)=>fetch(url,{method:"POST",credentials:"same-origin",keepalive:!active,
-      headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({active:String(active)})});
+      headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({expectedUserId:accountId,active:String(active)})});
     const ping=()=>{
       if(stopped||busy||document.visibilityState!=="visible")return;
       busy=true;
-      void send(true).then(r=>{if(stopped)return;if([401,403,404].includes(r.status)){stopped=true;return;}
+      void send(true).then(r=>{if(stopped)return;if([401,403,404,409].includes(r.status)){stopped=true;if(r.status===409)void revalidate();return;}
         if(r.ok)void revalidate();}).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
     };
-    const visibility=()=>{if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
+    const visibility=()=>{if(stopped)return;if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
     const timer=window.setInterval(ping,30_000);ping();document.addEventListener("visibilitychange",visibility);
-    return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);void send(false).catch(()=>{});};
-  },[locale,caseId,revalidate]);
+    return()=>{const wasStopped=stopped;stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);if(!wasStopped)void send(false).catch(()=>{});};
+  },[accountId,locale,caseId,revalidate]);
   return null;
 }
 
-export function ComplaintTriageView({locale,item}:{locale:string;item:ComplaintQueueCase}) {
+export function ComplaintTriageView({accountId,locale,item}:{accountId:string;locale:string;item:ComplaintQueueCase}) {
   const {t}=useTranslation("common");
   const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
   const nonce=useRef("");
@@ -79,13 +79,14 @@ export function ComplaintTriageView({locale,item}:{locale:string;item:ComplaintQ
     <Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link>
     <h1>{t("complaintTriageHeading")}</h1>
     <Link to={complaintReviewPath(locale,item.id)}>{t("complaintOpenCase")}</Link>
-    <ComplaintActivity locale={locale} caseId={item.id}/>
+    <ComplaintActivity accountId={accountId} locale={locale} caseId={item.id}/>
     <ComplaintCaseSummary locale={locale} item={item} openLink={false}/>
     <fetcher.Form key={item.version} method="post" className="complaint-priority-form" onSubmit={event=>{
       const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
       if(!nonce.current)nonce.current=crypto.randomUUID();
       input.value=nonce.current;
     }}>
+      <input type="hidden" name="expectedUserId" value={accountId}/>
       <input type="hidden" name="operationId" defaultValue=""/>
       <input type="hidden" name="expectedVersion" value={item.version}/>
       <fieldset disabled={fetcher.state!=="idle"}>

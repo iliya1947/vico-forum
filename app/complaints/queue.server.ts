@@ -42,6 +42,12 @@ export function complaintCommandFailure(error: unknown): ReturnType<typeof data<
   if(key)return data({error:key},{status,headers:complaintPrivateHeaders});
   throw error;
 }
+/** Bind commands issued from an account-specific view to the verified session. */
+export function requireComplaintViewAccount(form:URLSearchParams, actor:string):void {
+  const expectedUserId=form.get("expectedUserId");
+  if(!expectedUserId)throw new ComplaintInputError();
+  if(expectedUserId!==actor)throw new ComplaintConflictError("complaint view account changed");
+}
 export async function complaintCommand(request: Request, context: RouterContextProvider, permission: PermissionKey = "forum.complaint.review"): Promise<{actor:string;form:URLSearchParams}> {
   if(request.method!=="POST")throw new Response("Method Not Allowed",{status:405,headers:{...complaintPrivateHeaders,Allow:"POST"}});
   const actor=await complaintReviewer(context,permission);

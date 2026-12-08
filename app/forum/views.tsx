@@ -1,3 +1,4 @@
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
 import {appealReviewUrl} from "../complaints/appeal-review-view";
 import type { ComplaintResolvedHistoryPage } from "../../db/complaint-history-read";
@@ -1647,7 +1648,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           ) : (
             <ul className="attention-case-list">
               {cases.map(item => <li key={item.type + ":" + item.id}>
-                <AttentionCaseCard item={item} locale={locale} isPreview={isPreview} />
+                <AttentionCaseCard item={item} locale={locale} isPreview={isPreview} accountId={safeAccountId} />
               </li>)}
             </ul>
           )}
@@ -1720,10 +1721,11 @@ function SecurityAttachmentEventCard({ event, locale, accountId }: {
   );
 }
 
-function AttentionCaseCard({ item, locale, isPreview }: {
+function AttentionCaseCard({ item, locale, isPreview, accountId }: {
   item: AttentionCasePresentation;
   locale: string;
   isPreview: boolean;
+  accountId: string | null;
 }) {
   const { t } = useTranslation("common");
   const label = item.kind === "appeal" ? t("helpAttentionAppeals")
@@ -1782,16 +1784,17 @@ function AttentionCaseCard({ item, locale, isPreview }: {
         <p className="attention-case-guidance">{t("attentionCaseReviewGuidance")}</p>
       ) : (
         <Form method="post" className="attention-case-actions">
+          {accountId && <input type="hidden" name="editorActorId" value={accountId} />}
           <input type="hidden" name="topicId" value={item.topicId} />
           <input type="hidden" name="caseId" value={item.id} />
           <button type="submit" name="intent"
             value={item.type === "appeal" ? "rejectHelpDuplicateAppeal" : "rejectHelpSignal"}
-            disabled={isPreview || pendingThis}>
+            disabled={isPreview || !accountId || pendingThis}>
             {t(item.type === "appeal" ? "helpDuplicateAppealReject" : "attentionCaseReject")}
           </button>
           <button type="submit" name="intent"
             value={item.type === "appeal" ? "acceptHelpDuplicateAppeal" : "acceptHelpSignal"}
-            disabled={isPreview || pendingThis} className="attention-case-accept">
+            disabled={isPreview || !accountId || pendingThis} className="attention-case-accept">
             {pendingThis ? t("attentionCaseProcessing") : t(item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
           </button>
         </Form>
@@ -2357,6 +2360,13 @@ export function TopicView({
     return threadWindow.moreReplyParents.includes(id)
       ? <Link to={replyListPath(id)}>{t("directReplies")}</Link> : null;
   };
+  const moderatorBestAnswerCandidates = canManageAnySolution && !topic.duplicateOf
+    ? topic.posts.flatMap((post) => {
+        const number = messageNumberById.get(post.id);
+        return post.kind !== "hidden" && number !== undefined && number > 1
+          ? [{ id: post.id, number }] : [];
+      })
+    : [];
   const selectableBestAnswerPosts = canManageSolution && !canManageAnySolution && !topic.duplicateOf
     ? topic.posts.slice(1).filter((post) => post.kind !== "hidden" && post.id !== topic.bestAnswerPostId)
     : [];
@@ -2376,14 +2386,10 @@ export function TopicView({
   // A returning actor cannot re-trust the same loader snapshot after a viewer
   // switch or sign-out. Only a fresh public GET can reopen the inspector link.
   // The private inspection route independently enforces fresh authorization.
-  const topicLoaderSnapshot = useMatches().at(-1)?.loaderData;
-  const inspectorLinkLifetime = useRef({ snapshot: topicLoaderSnapshot, invalidated: false });
-  if (inspectorLinkLifetime.current.snapshot !== topicLoaderSnapshot) {
-    inspectorLinkLifetime.current = { snapshot: topicLoaderSnapshot, invalidated: false };
-  }
-  if (headerActorId !== watchActorId) inspectorLinkLifetime.current.invalidated = true;
-  const canShowTopicPrivateSnapshot = watchActorId !== null
-    && headerActorId === watchActorId && !inspectorLinkLifetime.current.invalidated;
+  const loaderData = useMatches().at(-1)?.loaderData;
+  const topicSnapshot = loaderData && typeof loaderData === "object" ? loaderData : topic;
+  const matchesTopicSnapshot = useOwnerSnapshot(topicSnapshot, watchActorId ?? undefined);
+  const canShowTopicPrivateSnapshot = watchActorId !== null && matchesTopicSnapshot;
   const canOpenHiddenInspection = canManageVisibility && canShowTopicPrivateSnapshot;
   // Canonical loaders supply an explicit private snapshot even for guests.
   // Legacy view-only test stubs without filter metadata do not represent a stale actor.
@@ -2500,7 +2506,7 @@ export function TopicView({
   const replyPublicationAllowed = canParticipate && !closedReplyErrorActive
     && !freshDeniedReply && !deniedReplyRefreshing;
   const readStateFetcher = useFetcher();
-  const markedReadSnapshot = useRef<string | null>(null);
+  const markedReadSnapshot = useRef<{ key: string; snapshot: object } | null>(null);
   const mountedTopicIdRef = useRef(topic.id);
 
   useEffect(() => {
@@ -2647,7 +2653,7 @@ export function TopicView({
   }, [legacyTarget, location.pathname, location.search, location.hash, navigate]);
 
   const visiblePagePostIds = new Set(topic.posts.filter(post => post.kind !== "hidden").map(post => post.id));
-  const deliveredLatestPostId = topicReadState && !legacyTarget ? (threadWindow
+  const deliveredLatestPostId = canShowTopicPrivateSnapshot && topicReadState && !legacyTarget ? (threadWindow
     ? (topicReadState.firstUnreadPostId && threadWindow.pagePostIds.includes(topicReadState.firstUnreadPostId)
       ? threadWindow.pagePostIds.slice().reverse().find(id => visiblePagePostIds.has(id)) : undefined)
     : topic.posts.at(-1)?.id) : undefined;
@@ -2655,15 +2661,15 @@ export function TopicView({
     // Never advance beyond the latest post actually delivered in this page
     // snapshot. A separate read-state query may already observe a concurrent post.
     const latestPostId = deliveredLatestPostId;
-    if (!latestPostId) return;
-    const snapshot = `${topic.id}:${latestPostId}`;
-    if (markedReadSnapshot.current === snapshot) return;
-    markedReadSnapshot.current = snapshot;
+    if (!latestPostId || !watchActorId) return;
+    const snapshot = JSON.stringify([watchActorId, topic.id, latestPostId]);
+    if (markedReadSnapshot.current?.key === snapshot && markedReadSnapshot.current.snapshot === topicSnapshot) return;
+    markedReadSnapshot.current = { key: snapshot, snapshot: topicSnapshot };
     void readStateFetcher.submit(
-      { intent: "markTopicRead", postId: latestPostId },
+      { intent: "markTopicRead", editorActorId: watchActorId, postId: latestPostId },
       { method: "post" },
     );
-  }, [deliveredLatestPostId, readStateFetcher, topic.id]);
+  }, [deliveredLatestPostId, readStateFetcher, topic.id, topicSnapshot, watchActorId]);
 
   const completedEditOperationId = editRecovery?.topicId === topic.id && editRecovery.post.id === editingPostId
     ? editRecovery.completedOperationId : undefined;
@@ -2811,6 +2817,7 @@ export function TopicView({
 
               {canShowTopicPrivateSnapshot && (canUseAdminPanel || canManageVisibility || canMoveTopic) ? (
                 <TopicQuickActions locale={locale} topic={topic} actorId={watchActorId}
+                  postCandidates={moderatorBestAnswerCandidates}
                   canManagePin={canManagePin} canManageClosure={canManageClosure}
                   canManageVisibility={canManageVisibility} canMoveTopic={canMoveTopic}
                   canManageAnySolution={canManageAnySolution} canManageHelpDuplicate={canManageHelpDuplicate}

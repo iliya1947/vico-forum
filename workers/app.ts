@@ -211,8 +211,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     }
 }
 
-/** The default entrypoint never supplies local mail fixtures. A separate CI-only
- * entrypoint can inject the existing request-local mail boundary. */
+/** The default entrypoint uses the configured request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
   createChallengeRuntime?: RequestChallengeFactory) {
   return {

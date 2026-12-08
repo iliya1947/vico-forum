@@ -58,17 +58,16 @@ const HUMAN_LANGUAGE_LETTER = /\p{L}/u;
 
 const CLI_OPTION_PATTERN = /--?[A-Za-z][A-Za-z0-9-]*/gu;
 
+// Remaining expressions either have a literal prefix and consume their
+// nonempty run, or can start at most once per lexical run. The recognizers
+// with overlapping start positions use explicit scans below.
 const TECHNICAL_PATTERNS = [
   /https?:\/\/[^\s<>"'`]+/gu,
   /mailto:[^\s<>"'`]+/gu,
-  /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gu,
   /@[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+/gu,
   /\b[A-Za-z]:\\(?:[^\\\s]+\\)*[^\\\s]+/gu,
   /(?:\.{1,2}\/|\/)[A-Za-z0-9._~!$&'()*+,;=:@%/-]+/gu,
-  /\b[A-Za-z_$][A-Za-z0-9_$]*(?:[.:/\\][A-Za-z0-9_$@%+~#-]+)+\b/gu,
-  /\b[A-Za-z_$][A-Za-z0-9_$]*\(\)/gu,
   /\b[A-Za-z][A-Za-z0-9]*(?:\+\+|#)(?=\s|$|[.,;:!?])/gu,
-  /\b(?:[a-z]+[A-Z][A-Za-z0-9_$]*|[A-Z][A-Za-z0-9_$]*[a-z][A-Za-z0-9_$]*[A-Z][A-Za-z0-9_$]*|[A-Za-z0-9]+_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]{2,}|v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9.-]+)?)\b/gu,
 ] as const;
 
 export class ProtectedMarkdownTranslationDocument {
@@ -467,52 +466,217 @@ function normalizeSourceLocaleDetectionText(value: string): string {
 }
 
 function technicalSpans(value: string): readonly TechnicalSpan[] {
-  const candidates: TechnicalSpan[] = [];
+  // The old sorted candidate selection chose the longest span at each start,
+  // then discarded overlaps. A start-index table gives the identical result
+  // without an input-sized sort or retaining every overlapping candidate.
+  const ends = new Uint32Array(value.length + 1);
+  const add = (start: number, end: number) => {
+    if (end > ends[start]!) ends[start] = end;
+  };
 
   for (const pattern of TECHNICAL_PATTERNS) {
     pattern.lastIndex = 0;
     for (const match of value.matchAll(pattern)) {
       if (match.index === undefined || !match[0]) continue;
-      let matched = match[0];
-      if (/^(?:https?:\/\/|mailto:)/u.test(matched)) {
-        matched = matched.replace(/[.,;:!?]+$/u, "");
+      const start = match.index;
+      let end = start + match[0].length;
+      if (match[0].startsWith("https://") || match[0].startsWith("http://") || match[0].startsWith("mailto:")) {
+        while (end > start && ".,;:!?".includes(value[end - 1]!)) end--;
       }
-      if (!matched) continue;
-      candidates.push({
-        start: match.index,
-        end: match.index + matched.length,
-      });
+      if (end > start) add(start, end);
     }
   }
+
+  collectEmailSpans(value, add);
+  collectIdentifierSpans(value, add);
+  collectQualifiedAndCallSpans(value, add);
 
   CLI_OPTION_PATTERN.lastIndex = 0;
   for (const match of value.matchAll(CLI_OPTION_PATTERN)) {
-    if (
-      match.index === undefined
-      || !match[0]
-      || !hasCliOptionBoundary(value, match.index)
-    ) {
-      continue;
+    if (match.index !== undefined && match[0] && hasCliOptionBoundary(value, match.index)) {
+      add(match.index, match.index + match[0].length);
     }
-    candidates.push({
-      start: match.index,
-      end: match.index + match[0].length,
-    });
   }
-
-  candidates.sort((left, right) =>
-    left.start - right.start
-    || (right.end - right.start) - (left.end - left.start)
-  );
 
   const selected: TechnicalSpan[] = [];
-  let cursor = -1;
-  for (const candidate of candidates) {
-    if (candidate.start < cursor) continue;
-    selected.push(candidate);
-    cursor = candidate.end;
+  for (let start = 0; start < value.length;) {
+    const end = ends[start]!;
+    if (end > start) {
+      selected.push({ start, end });
+      start = end;
+    } else start++;
   }
   return selected;
+}
+
+function isAsciiLetter(code: number): boolean {
+  return code >= 65 && code <= 90 || code >= 97 && code <= 122;
+}
+function isAsciiDigit(code: number): boolean { return code >= 48 && code <= 57; }
+function isAsciiWord(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code) || code === 95;
+}
+function isWordBoundary(value: string, index: number): boolean {
+  // JavaScript's case-sensitive \b is ASCII-based, including in Unicode mode.
+  return isAsciiWord(value.charCodeAt(index - 1)) !== isAsciiWord(value.charCodeAt(index));
+}
+function isEmailLocal(code: number): boolean {
+  return isAsciiWord(code) || code === 46 || code === 37 || code === 43 || code === 45;
+}
+function isEmailDomain(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code) || code === 46 || code === 45;
+}
+
+/** Same leftmost/greedy email grammar, with each local/domain run scanned once. */
+function collectEmailSpans(value: string, add: (start: number, end: number) => void): void {
+  for (let cursor = 0; cursor < value.length;) {
+    if (!isEmailLocal(value.charCodeAt(cursor))) { cursor++; continue; }
+    let localEnd = cursor;
+    while (isEmailLocal(value.charCodeAt(localEnd))) localEnd++;
+    let start = cursor;
+    while (start < localEnd && !isWordBoundary(value, start)) start++;
+    let end = -1;
+    if (start < localEnd && value.charCodeAt(localEnd) === 64) {
+      const domainStart = localEnd + 1;
+      let domainEnd = domainStart;
+      while (isEmailDomain(value.charCodeAt(domainEnd))) domainEnd++;
+      for (let position = domainStart + 1; position < domainEnd; position++) {
+        if (value.charCodeAt(position) !== 46) continue;
+        let lettersEnd = position + 1;
+        while (isAsciiLetter(value.charCodeAt(lettersEnd))) lettersEnd++;
+        if (lettersEnd - position > 2 && isWordBoundary(value, lettersEnd)) end = lettersEnd;
+        // Alphabetic suffixes after distinct dots never overlap.
+        position = Math.max(position, lettersEnd - 1);
+      }
+    }
+    if (end >= 0) {
+      add(start, end);
+      cursor = end; // Preserve matchAll's non-overlap within this grammar.
+    } else cursor = localEnd;
+  }
+}
+
+const VERSION_PATTERN = /v?\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9.-]+)?\b/uy;
+
+/** Linear recognition of the original camel/snake/acronym/version alternatives. */
+function collectIdentifierSpans(value: string, add: (start: number, end: number) => void): void {
+  const candidates: TechnicalSpan[] = [];
+  for (let cursor = 0; cursor < value.length;) {
+    const code = value.charCodeAt(cursor);
+    if (!isAsciiWord(code) && code !== 36) { cursor++; continue; }
+    const runStart = cursor;
+    while (isAsciiWord(value.charCodeAt(cursor)) || value.charCodeAt(cursor) === 36) cursor++;
+    const runEnd = cursor;
+    let greedyEnd = runEnd;
+    while (greedyEnd > runStart && value.charCodeAt(greedyEnd - 1) === 36) greedyEnd--;
+    let suffixUpper = false, suffixLowerBeforeUpper = false;
+    let lowerCamel = false, snake = false, wordEnd = runEnd, acronymEnd = runEnd;
+    const runCandidates: TechnicalSpan[] = [];
+    for (let index = runEnd - 1; index >= runStart; index--) {
+      const current = value.charCodeAt(index), next = value.charCodeAt(index + 1);
+      const lower = current >= 97 && current <= 122;
+      const upper = current >= 65 && current <= 90;
+      const alphanumeric = isAsciiLetter(current) || isAsciiDigit(current);
+      if (current === 36) wordEnd = index;
+      else if (index + 1 === runEnd || next === 36) wordEnd = index + 1;
+      lowerCamel = lower && (next >= 65 && next <= 90 || next >= 97 && next <= 122 && lowerCamel);
+      snake = alphanumeric && (next === 95 ? index + 2 < wordEnd :
+        (isAsciiLetter(next) || isAsciiDigit(next)) && snake);
+      if (!(upper || isAsciiDigit(current) || current === 95)) acronymEnd = index;
+      else if (index + 1 === runEnd || !(
+        next >= 65 && next <= 90 || isAsciiDigit(next) || next === 95
+      )) acronymEnd = index + 1;
+      if (isWordBoundary(value, index)) {
+        // Alternative order matches the original combined expression.
+        const end = lowerCamel || upper && suffixLowerBeforeUpper ? greedyEnd :
+          snake ? wordEnd : upper && acronymEnd - index >= 3 && isWordBoundary(value, acronymEnd) ? acronymEnd : -1;
+        if (end > index) runCandidates.push({ start: index, end });
+      }
+      if (lower && suffixUpper) suffixLowerBeforeUpper = true;
+      if (upper) suffixUpper = true;
+    }
+    for (let index = runCandidates.length - 1; index >= 0; index--) candidates.push(runCandidates[index]!);
+  }
+
+  let candidateIndex = 0;
+  for (let cursor = 0; cursor < value.length;) {
+    while (candidateIndex < candidates.length && candidates[candidateIndex]!.start < cursor) candidateIndex++;
+    const candidate = candidates[candidateIndex];
+    if (candidate?.start === cursor) {
+      add(cursor, candidate.end);
+      cursor = candidate.end;
+      continue;
+    }
+    if (isWordBoundary(value, cursor) && (value[cursor] === "v" || isAsciiDigit(value.charCodeAt(cursor)))) {
+      // The numeric components are bounded (at most three); the optional
+      // suffix is one disjoint run. Failed attempts cannot retry inside a
+      // digit run because there is no word boundary there.
+      VERSION_PATTERN.lastIndex = cursor;
+      const version = VERSION_PATTERN.exec(value);
+      if (version) {
+        add(cursor, cursor + version[0].length);
+        cursor += version[0].length;
+        continue;
+      }
+    }
+    cursor++;
+  }
+}
+
+function isIdentifierUnit(code: number): boolean { return isAsciiWord(code) || code === 36; }
+function isIdentifierStart(code: number): boolean {
+  return isAsciiLetter(code) || code === 95 || code === 36;
+}
+function isQualifiedSeparator(code: number): boolean {
+  return code === 46 || code === 58 || code === 47 || code === 92;
+}
+function isQualifiedUnit(code: number): boolean {
+  return isIdentifierUnit(code) || code === 64 || code === 37 || code === 43 ||
+    code === 126 || code === 35 || code === 45;
+}
+
+/** Match the qualified-name and call grammars without revisiting failed suffixes. */
+function collectQualifiedAndCallSpans(value: string, add: (start: number, end: number) => void): void {
+  // For a separator before a nonempty group, pick the furthest usable
+  // word boundary in that group or any following qualified group.
+  const qualifiedEnds = new Uint32Array(value.length);
+  let runEnd = value.length, lastBoundary = 0;
+  for (let index = value.length - 1; index >= 0; index--) {
+    const code = value.charCodeAt(index);
+    const next = value.charCodeAt(index + 1);
+    if (isQualifiedUnit(code)) {
+      if (!isQualifiedUnit(next)) {
+        runEnd = index + 1;
+        lastBoundary = 0;
+      }
+      if (!lastBoundary && isWordBoundary(value, index + 1)) lastBoundary = index + 1;
+    } else if (isQualifiedSeparator(code) && isQualifiedUnit(next)) {
+      qualifiedEnds[index] = qualifiedEnds[runEnd] || lastBoundary;
+    }
+  }
+
+  let afterQualified = 0, afterCall = 0;
+  for (let cursor = 0; cursor < value.length;) {
+    if (!isIdentifierUnit(value.charCodeAt(cursor))) { cursor++; continue; }
+    const start = cursor;
+    while (isIdentifierUnit(value.charCodeAt(cursor))) cursor++;
+    const qualifiedEnd = qualifiedEnds[cursor] ?? 0;
+    const callEnd = value.startsWith("()", cursor) ? cursor + 2 : 0;
+    if (qualifiedEnd === 0 && callEnd === 0) continue;
+    for (let index = start; index < cursor; index++) {
+      if (!isIdentifierStart(value.charCodeAt(index)) || !isWordBoundary(value, index)) continue;
+      // The old patterns each had their own global match cursor.
+      if (qualifiedEnd > index && index >= afterQualified) {
+        add(index, qualifiedEnd);
+        afterQualified = qualifiedEnd;
+      }
+      if (callEnd > index && index >= afterCall) {
+        add(index, callEnd);
+        afterCall = callEnd;
+      }
+      if (afterQualified >= cursor && afterCall >= cursor) break;
+    }
+  }
 }
 
 function hasCliOptionBoundary(value: string, optionStart: number): boolean {

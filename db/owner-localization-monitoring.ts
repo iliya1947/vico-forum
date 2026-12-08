@@ -37,6 +37,29 @@ const ROW_LIMIT=10000;
 // String.length is available without encoding/copying the historical body.
 const MAX_MARKDOWN_REVISION_UNITS=1024*1024;
 const MAX_MARKDOWN_SNAPSHOT_UNITS=8*MAX_MARKDOWN_REVISION_UNITS;
+// The shared Markdown parser may look back across prior events for each
+// attention/strikethrough marker, including leftover parts of a run. Use a
+// conservative work proxy as well as the
+// byte ceiling; only the monitor refuses expensive inputs, not publication.
+// These are admission units, not a guarantee of wall-clock execution time.
+const MAX_MARKDOWN_REVISION_WORK=32*1024*1024;
+const MAX_MARKDOWN_SNAPSHOT_WORK=64*1024*1024;
+
+function markdownWork(text:string,remaining:number):number{
+  const limit=Math.min(MAX_MARKDOWN_REVISION_WORK,remaining);
+  const width=text.length;
+  let work=width;
+  if(work>limit)throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+  for(let index=0;index<width;index++){
+    const code=text.charCodeAt(index);
+    if(code===42||code===95||code===126){
+      work+=width;
+      if(work>limit)throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+    }
+  }
+  return work;
+}
+
 // Refuse oversized current/retained payloads before PostgreSQL sends the
 // strings to the Worker. This is separate from the parser budget.
 const MAX_CONTENT_SNAPSHOT_BYTES=8*1024*1024;
@@ -182,6 +205,7 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
   v.staleRetainedResults=BigInt(translations.filter(r=>current.get(JSON.stringify([r.contentType,r.contentId]))!==r.revisionId).length);
   if(BigInt(revisions.length)*BigInt(active.length)>100000n)throw new OwnerLocalizationUnavailableError("Localization pair verification capacity unavailable");
   let markdownUnitsRemaining=MAX_MARKDOWN_SNAPSHOT_UNITS;
+  let markdownWorkRemaining=MAX_MARKDOWN_SNAPSHOT_WORK;
   // Account for every document that may be parsed, including revalidation of
   // a stored translation, not just the first eligibility pass for each body.
   const chargeMarkdown=(text:string)=>{
@@ -189,6 +213,7 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
     if(units>MAX_MARKDOWN_REVISION_UNITS||units>markdownUnitsRemaining){
       throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
     }
+    markdownWorkRemaining-=markdownWork(text,markdownWorkRemaining);
     markdownUnitsRemaining-=units;
   };
   for(const revision of revisions){
