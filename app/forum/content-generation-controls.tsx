@@ -104,7 +104,7 @@ export function ContentGenerationManager({
     const queue = automaticSnapshot.current ?? [];
     while (queueIndex.current < queue.length) {
       const unit = queue[queueIndex.current++]!;
-      if (attemptedKeys.current.has(unit.key)) continue;
+      if (attemptedKeys.current.has(unit.key) || !units.some((current) => current.key === unit.key)) continue;
 
       attemptedKeys.current.add(unit.key);
       inFlightKey.current = unit.key;
