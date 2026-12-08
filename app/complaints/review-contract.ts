@@ -20,7 +20,7 @@ export interface ReviewContextPost {
 export interface ReviewTopic {
   id: string; title: ReviewSource; authorId: string; sectionId: string;
   isPinned: boolean; isSolved: boolean; bestAnswerPostId: string | null; bestAnswerHidden?: boolean;
-  duplicateRelationshipId: string | null; duplicateOf: { id: string } | null;
+  duplicateRelationshipId: string | null; duplicateOf: { id: string; unavailable?: boolean } | null;
   bestAnswer: { id: string; solutionModerationStatus: "needs-review" | "outdated" | null; solutionOutdatedReason: string | null } | null;
   pendingHelpDuplicateAppeal: { id: string } | null;
 }

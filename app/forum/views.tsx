@@ -1736,6 +1736,7 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
     : t("helpDuplicateBadge");
   const url = forumTopicPath(locale, item.topicId);
   const pending = useNavigation();
+  const waitingForOriginal=item.type==="signal"&&item.kind==="duplicate"&&!item.original;
   const pendingThis = pending.state !== "idle" && pending.formData?.get("caseId") === item.id
     && pending.formData?.get("topicId") === item.topicId;
   const dateLabel = new Intl.DateTimeFormat(locale, {
@@ -1775,13 +1776,15 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
             <bdi dir="auto">{item.original.title}</bdi>
           </Link>
         </p>
-      ) : item.type === "appeal" ? (
+      ) : item.type === "appeal" || waitingForOriginal ? (
         <p className="attention-case-original">
           {t("attentionCaseOriginal")}: {t("helpDuplicateOriginalUnavailable")}
         </p>
       ) : null}
       {item.type === "review-status" ? (
         <p className="attention-case-guidance">{t("attentionCaseReviewGuidance")}</p>
+      ) : waitingForOriginal ? (
+        <p className="attention-case-guidance">{t("attentionDuplicateSignalPendingUnavailable")}</p>
       ) : (
         <Form method="post" className="attention-case-actions">
           {accountId && <input type="hidden" name="editorActorId" value={accountId} />}

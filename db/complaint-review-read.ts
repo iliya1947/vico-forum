@@ -31,7 +31,7 @@ async function base(tx:Tx,id:string,actor:string,help:boolean):Promise<Base>{
   topic.section_id as "sectionId",topic.author_id as "topicAuthorId",topic.is_hidden as "topicHidden",topic.is_solved as "isSolved",
   exists(select 1 from forum_topic_pins pin where pin.topic_id=topic.id) as "isPinned",
   topic.best_answer_post_id as "bestAnswerPostId",
-  rel.id as "duplicateRelationshipId",rel.original_topic_id as "duplicateOriginalId",
+  rel.id as "duplicateRelationshipId",original.id as "duplicateOriginalId",
   best.solution_moderation_status as "bestStatus",best.solution_outdated_reason as "bestReason",best.is_hidden as "bestHidden",
   ${help?sql`(select appeal.id from forum_help_duplicate_appeals appeal
    where appeal.relationship_id=rel.id and appeal.status='pending' limit 1)`:sql`null::text`} as "pendingHelpAppealId",
@@ -50,6 +50,7 @@ async function base(tx:Tx,id:string,actor:string,help:boolean):Promise<Base>{
  left join forum_topic_title_revisions tr on tr.id=t.title_revision_id and tr.topic_id=t.topic_id
  left join forum_post_revisions cp on cp.id=p.current_revision_id and cp.post_id=p.id
  left join forum_help_duplicate_relationships rel on rel.duplicate_topic_id=topic.id and rel.removed_at is null
+ left join forum_topics original on original.id=rel.original_topic_id and not original.is_hidden
  left join forum_posts best on best.id=topic.best_answer_post_id
  where c.id=${id}`);
  if(!query.rows[0])throw new ComplaintNotFoundError("case not found");
@@ -122,7 +123,7 @@ export async function readComplaintReviewInTx(tx:Tx,id:string,actor:string,pages
    ...(permissions.solution&&!b.topicHidden&&!b.bestHidden&&x.visible&&Number(x.number)>1?{eligibleForBestAnswer:true}:{})})),n.context,pages.context,COMPLAINT_CONTEXT_PAGE_SIZE),
   topic:{id:b.topicId,title:source(b.titleId,b.titleText,b.titleLocale,b.titleAt),sectionId:b.sectionId,authorId:b.topicAuthorId,
    isPinned:b.isPinned,isSolved:b.isSolved,bestAnswerPostId:b.bestAnswerPostId,bestAnswerHidden:b.bestHidden===true,
-   duplicateRelationshipId:b.duplicateRelationshipId,duplicateOf:b.duplicateOriginalId?{id:b.duplicateOriginalId}:null,
+   duplicateRelationshipId:b.duplicateRelationshipId,duplicateOf:b.duplicateOriginalId?{id:b.duplicateOriginalId}:b.duplicateRelationshipId?{id:"",unavailable:true}:null,
    bestAnswer:b.bestAnswerPostId?{id:b.bestAnswerPostId,solutionModerationStatus:b.bestStatus,solutionOutdatedReason:b.bestReason}:null,
    pendingHelpDuplicateAppeal:b.pendingHelpAppealId?{id:b.pendingHelpAppealId}:null},
   decision:decision?{...decision,createdAt:iso(decision.createdAt)}:null,permissions,
