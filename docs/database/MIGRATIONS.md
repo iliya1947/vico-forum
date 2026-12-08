@@ -16,9 +16,10 @@
 - PostgreSQL schema changes коммитятся как reviewed forward SQL в `drizzle/` и применяются
   через Drizzle migration history. Production schema changes не используют `drizzle-kit push`.
 - `pnpm db:check` проверяет migration metadata.
-- Pull-request CI защищает accepted migration history, проверяет migration metadata и
-  соответствие Drizzle schema сгенерированным метаданным. Проверка фактической PostgreSQL schema
-  требует отдельной изолированной базы и не следует из зелёного технического CI.
+- При необходимости технический CI по точному коммиту проверяет принятые
+  миграции, metadata и соответствие Drizzle schema сгенерированным данным.
+  Это не универсальное условие мержа и не проверка фактической PostgreSQL
+  schema: для неё нужна отдельная изолированная база.
 - Во время active pre-release feature-разработки новая migration может быть merged вместе с
   runtime/domain code, если change не выкатывается автоматически во внешний runtime и local/CI
   проверки доказывают согласованность schema + code.
@@ -33,7 +34,7 @@
 После попадания migration в `main` её SQL и соответствующий Drizzle snapshot считаются
 accepted history и не переписываются. Исправления делаются новой forward migration.
 
-PR CI отклоняет:
+Проверка истории миграций (локально или в применимом техническом CI) отклоняет:
 
 - modification/deletion/rename accepted `drizzle/*.sql`;
 - modification/deletion/rename accepted `drizzle/meta/*_snapshot.json`;
@@ -83,8 +84,11 @@ Workflow использует две разные fail-closed verification phase
 
 1. **pre-migration**: target ledger обязан быть exact prefix checked-in migrations по паре
    `created_at + Drizzle SHA-256 hash` и не может быть короче known-applied target prefix
-   `0000`–`0003`; extra/reordered/rewritten/divergent history rejected. До write также проверяются PostgreSQL 17/UTF-8, dedicated migrator, stable
-   `0000`–`0003` schema/data invariants и существующий localization least-privilege contract.
+   `0000`–`0003`; extra/reordered/rewritten/divergent history rejected. До write
+   также проверяются PostgreSQL 17/UTF-8, dedicated migrator, исходные schema/data
+   invariants и существующий localization least-privilege contract. Допустимый
+   ledger prefix сам по себе не доказывает прохождение preflight: совместимость
+   с фактической схемой проверяют отдельно для целевой базы.
 2. **post-migration**: ledger обязан точно совпасть с complete checked-in migration history по
    `created_at + Drizzle SHA-256 hash`, а target schema —
    с repository-owned full structural manifest для последней migration в checked-in journal.
@@ -121,10 +125,14 @@ exact complete `0000`–`0020` ledger, repository-owned full structural manifest
 privilege contract. Repository-owned accepted migration→runtime evidence теперь покрывает
 `0020_translation_generation_permission`.
 
-Это подтверждает historical external target до `0020`, но не применение всех migrations
-текущего repository journal. Перед schema-dependent rollout требуется evidence именно для
-выбранной runtime revision и её schema dependency. Worker, OAuth и translation Queue/provider
-runtime этим не принимаются; rollout остаётся отдельным Stage 6 шагом.
+Это историческая внешняя приёмка до `0020`. В репозитории целевая схема
+задаётся последней записью [журнала Drizzle](../../drizzle/meta/_journal.json)
+и совпадающим `targetMigration` в
+[манифесте схемы](../../.github/production-schema-manifest.json).
+Репозиторный target не доказывает применение этих migrations во внешней базе.
+До schema-dependent rollout нужно подтвердить схему и права для выбранной
+runtime revision. Worker, OAuth и translation Queue/provider этим не приняты;
+rollout остаётся отдельным шагом Stage 6.
 
 ## Runtime rollout workflow evidence gate
 
@@ -177,23 +185,23 @@ production role grants или external catalog acceptance для ещё не в�
 Runtime capabilities разделяются по реальной ответственности и principle of least privilege.
 Existing localization role не расширяется на forum/auth writes.
 
-После schema-first acceptance `0000`–`0020` reviewed repository contract разделяет две HTTP
-capabilities:
+Контракт репозитория разделяет две HTTP capabilities:
 
 - `localization-read`: только `SELECT` на `locales`, `ui_translations`,
   `ui_translation_bundles`;
-- `web`: Better Auth CRUD, forum read/write, dynamic authorization management и persisted
-  forum-content presentation reads по exact ACL matrix из `HYPERDRIVE.md`.
+- `web`: Better Auth, чтение и запись форума, авторизация, администрирование
+  и мониторинг по точной матрице
+  [`runtimeCapabilityContracts`](../../.github/scripts/runtime-privileges.mjs).
 
-При текущем Worker composition content-generation action остаётся disabled, поэтому web role не
-получает task/generation-head/request-budget/UI-translation write capabilities. Background
-translation execution/publication и maintenance остаются отдельной будущей Stage 6 execution
-boundary.
+Предусмотренные матрицей `SELECT` на служебные таблицы задач, поколений и
+бюджетов переводов не дают прав записи в эти таблицы. Действие генерации
+контента в Worker отключено. Подключение и внешняя приёмка фонового
+исполнения, публикации переводов и обслуживания остаются на Stage 6.
 
-Production role names environment-specific и не hard-code-ятся в migrations. Repository verifier
-получает existing localization role через `RUNTIME_DATABASE_ROLE`, а current provisioned web role
-через protected `WEB_RUNTIME_DATABASE_ROLE`; current production value подтверждён как
-`vico_forum_web`.
+Имена ролей задаются для окружения, а не в migrations. Verifier получает
+роль локализации через `RUNTIME_DATABASE_ROLE`, а роль web через защищённый
+`WEB_RUNTIME_DATABASE_ROLE`. В последней записанной внешней приёмке web-роль
+называлась `vico_forum_web`.
 
 Runtime privilege acceptance отделена от production migration workflow:
 
@@ -214,11 +222,11 @@ Runtime privilege acceptance отделена от production migration workflow
    `Production runtime privilege verification` read-only проверяет exact roles/ACLs в target DB;
 6. только после successful privilege evidence может рассматриваться Worker wiring/deployment.
 
-Current production execution завершила owner phase, exact migrator relation grants и read-only
-runtime privilege verification successfully. Последующий owner-controlled standalone password
-precedent создал usable web credential, а Cloudflare принял отдельный unbound cache-disabled
-Hyperdrive `vico-forum-web`. Это не означает, что production Worker binding/routing или rollout
-уже выполнены.
+В последней записанной внешней приёмке завершились owner phase, выдача прав
+со стороны migrator и read-only проверка тогдашней матрицы. Позднее владелец
+подготовил web credential и отдельный cache-disabled Hyperdrive
+`vico-forum-web`. Сверка не доказывает действующие grants для новой ревизии
+или уже выполненный binding/routing либо rollout Worker.
 
 Runtime verifier требует для обоих roles LOGIN + effective database `CONNECT`, отсутствие
 dangerous attributes, inherited memberships/ownership, `public.USAGE` без `CREATE` и полный
@@ -233,16 +241,14 @@ default boundary сохраняет только уже принятую hard-wi
 inbound admin control допускается только в уже принятой non-inheriting /
 non-SET форме.
 
-Current production уже имеет reviewed web PostgreSQL role, exact relation grants и usable
-credential, подтверждённые соответствующими Stage 6 gates. Cloudflare содержит отдельную unbound
-cache-disabled configuration `vico-forum-web`; repository wiring готовится отдельно, а deployed
-Worker binding/routing и deployment ещё не приняты. Migration workflow намеренно остаётся
-независимым от web runtime provisioning, поэтому будущая schema migration не связывается с
-наличием или rollout web capability.
+Migration workflow не зависит от web runtime provisioning: новая schema
+migration не требует предварительного rollout web capability. Фактические
+grants и binding/routing Worker проверяются отдельно при подготовке
+выбранного кандидата на Stage 6.
 
-Runtime-role deadline defaults и exact new Hyperdrive binding name/ID — operational runtime-wiring
-configuration, не portable schema. Existing localization defaults/acceptance и reviewed web matrix
-описаны в `HYPERDRIVE.md`.
+Runtime-role deadline defaults и Hyperdrive binding name/ID относятся к
+конфигурации окружения, а не к переносимой схеме. Историческая приёмка и
+разделение capabilities описаны в [HYPERDRIVE.md](HYPERDRIVE.md).
 
 ## Migration → runtime evidence
 
@@ -267,9 +273,9 @@ target migration workflow run
 - SHA-256 Drizzle journal;
 - newest migration tag, от которой зависит внешний runtime rollout.
 
-Обычный pull-request CI проверяет repository-local migration history и метаданные,
-но не обращается к GitHub Actions API и не требует актуальный external migration workflow run.
-Это не доказательство фактического состояния внешней базы.
+При запуске применимого pull-request CI проверка миграций ограничена
+репозиторием: она не запрашивает внешний migration workflow run и не
+доказывает состояние внешней базы.
 
 Live verification workflow identity, `main`, successful completion, ancestry и journal coverage
 обязательна на границе фактического **external schema-dependent runtime rollout**.
@@ -303,9 +309,9 @@ Stage 4A runtime dependency не добавлялась: Better Auth initializat
 OAuth, auth Hyperdrive/role/grants и Worker auth writes отсутствуют. Поэтому отсутствие
 runtime evidence для `0003` не блокирует Stage 4B forum development.
 
-Stage 6 schema-first prerequisite для Better Auth/forum/translation runtime теперь выполнен:
-все migrations through `0020` применены/verified, а repository-owned evidence обновлён до
-external runtime rollout.
+На этом историческом этапе schema-first checkpoint был закрыт только по
+`0020`: миграции до этой версии применены, проверены и записаны в evidence.
+Это не приёмка более поздней схемы или внешнего runtime.
 
 ### Stage 6 migration bootstrap capability
 

@@ -2,9 +2,9 @@
 
 Проверено/синхронизировано: **2026-09-10**.
 
-Этот документ фиксирует executable plan для Stage 1 из `ROADMAP.md`. Source of truth
-мультиязычности — `TRANSLATION_ARCHITECTURE.md`; этот файл не повторяет всю архитектуру,
-а переводит Stage 1 contracts в конкретные scaffold-задачи.
+Этот документ фиксирует исходный план Stage 1 из `ROADMAP.md`, а не список действующих
+маршрутов и требований релиза. Для текущего контракта мультиязычности см.
+[`TRANSLATION_ARCHITECTURE.md`](./TRANSLATION_ARCHITECTURE.md) и [реестр маршрутов](./app/routes.ts).
 
 ## Зафиксированный toolchain
 

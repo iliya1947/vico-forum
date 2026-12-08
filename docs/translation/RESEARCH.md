@@ -87,6 +87,9 @@ https://node-postgres.com/apis/client
   использует отдельную cache-disabled Hyperdrive configuration, сохраняя connection pooling.
 - Advisory locks перечислены Cloudflare среди unsupported PostgreSQL features Hyperdrive;
   `pg_advisory_xact_lock` не входит в Vico write protocol.
+  **Уточнение 2026-12-08:** [текущая документация Cloudflare](https://developers.cloudflare.com/hyperdrive/concepts/connection-pooling/#pooling-mode)
+  подтверждает поддержку транзакционных advisory locks внутри явной транзакции;
+  сессионные advisory locks не поддерживаются. Выбранный Vico protocol не меняется.
 - Для Neon origin за Hyperdrive используется direct/unpooled endpoint: Hyperdrive сам
   выполняет pooling. Migration/admin connection идёт напрямую и не использует Hyperdrive.
 - При compatibility date Vico `2026-09-09` explicit positive `nodejs_compat` flag не нужен:
