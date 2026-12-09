@@ -1,0 +1,263 @@
+{
+ "sha": "00519eb6b26eee4fe212185142b5db96ca57b0f4",
+ "tree": "60ec0f99efb0de9632402e1d337040d52cdd8287",
+ "counts": {
+  "acquired": 778,
+  "wave1_witnesses": 51,
+  "wave2_refs": 102,
+  "new_wave2_witnesses": 100,
+  "witnesses": 151,
+  "open_without_scenario": 627,
+  "fileWideOpen": 778,
+  "runtimeOpen": 778,
+  "scenarios": 31
+ },
+ "scenarios": {
+  "AU-CREDENTIAL": {
+   "entrypoint": "GET sign-in, sign-up; email sign-in/sign-up",
+   "static_result": "Existing sessions redirected; read flags for independent Google/email NEW registration; storage failure not advertised as closed; submit disabled before hydration. Credential sign-in wraps native dispatch in transaction; successful signup receipt is neutral.",
+   "refs": {
+    "app/routes/credential-sign-in.tsx": "8–23",
+    "app/routes/credential-sign-up.tsx": "10–38",
+    "app/auth/credential-view.tsx": "22–78,93–137",
+    "app/auth/credential-path.ts": "1–56",
+    "app/auth/auth-client.ts": "13–69",
+    "app/auth/credential-auth-endpoints.server.ts": "11–59",
+    "app/auth/email-verification-endpoints.server.ts": "95–126",
+    "db/registration-settings.ts": "31–60",
+    "db/hyperdrive-registration-settings.ts": "21–37",
+    "app/auth/registration-admission.ts": "11–41"
+   },
+   "open": "Real OAuth, deployed Better Auth and email provider remain OPEN."
+  },
+  "AU-RESEND": {
+   "entrypoint": "GET /:locale/{resend-verification,verify-email}; JS resend/inspect/confirm",
+   "static_result": "DEFECT: resend page alone exposes submit before JS hydration; HTML posts to literal matched route with no action. Once hydrated it invokes the actual auth endpoint. Inspect is read-only; explicit confirmation consumes inside transaction.",
+   "refs": {
+    "app/routes/resend-verification.tsx": "8–53",
+    "app/routes/verify-email.tsx": "7–55",
+    "app/auth/auth-client.ts": "16–42",
+    "app/auth/email-verification-endpoints.server.ts": "130–172",
+    "app/auth/email-verification.server.ts": "95–165",
+    "app/auth/lifecycle-plugin.server.ts": "58–113",
+    "app/routes/auth-api.ts": "1–31",
+    "app/auth/credential-view.tsx": "22–35,102–121",
+    "app/routes/forgot-password.tsx": "8–49"
+   },
+   "open": "No browser, mail or deployed endpoint invoked."
+  },
+  "AU-RECOVER": {
+   "entrypoint": "GET forgot-password/reset-password; password-reset request and consume",
+   "static_result": "Guest receives neutral request acknowledgement; verified eligible credential becomes challenge; reset consumes once, checks active actor, rotates credentials and invalidates other proofs/sessions transactionally; failed or uncertain commit is not success.",
+   "refs": {
+    "app/routes/forgot-password.tsx": "8–49",
+    "app/routes/reset-password.tsx": "6–47",
+    "app/auth/credential-recovery-client.ts": "3–34",
+    "app/auth/credential-lifecycle-endpoints.server.ts": "78–126",
+    "app/auth/credential-lifecycle.server.ts": "97–119,165–229",
+    "app/auth/lifecycle-state.server.ts": "withSubject,inspect,consume",
+    "app/auth/lifecycle-transaction.server.ts": "115–205",
+    "app/auth/lifecycle-budget.server.ts": "admission",
+    "app/auth/auth-mail-urls.server.ts": "108ff",
+    "app/auth/session-context.ts": "11–43"
+   },
+   "open": "Delivery and native driver behavior OPEN."
+  },
+  "AU-ADD-PASSWORD": {
+   "entrypoint": "Settings Account > create password for verified Google-only account",
+   "static_result": "Fresh, expected own user/session required, proof bound to purpose, replay/other purposes rejected; submitted credential stored after validation; underlying existing password path distinguished.",
+   "refs": {
+    "app/auth/credential-creation-view.tsx": "20–83",
+    "app/auth/credential-lifecycle-proof.server.ts": "password-create",
+    "app/auth/credential-lifecycle-endpoints.server.ts": "128–147",
+    "app/auth/credential-lifecycle.server.ts": "122–134,173–229",
+    "app/routes/settings-account.tsx": "156–215",
+    "app/auth/credential-recovery-client.ts": "3–34"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "AU-CHANGE-ACCOUNT": {
+   "entrypoint": "Settings Account > change email old+new, unlink Google",
+   "static_result": "Only second (new address) proof applies email; other sessions revoked; cannot unlink last usable auth method; client renders pending phases and disables until hydrated, actor/session-bound endpoint.",
+   "refs": {
+    "app/routes/settings-account.tsx": "43–73,156–215",
+    "app/auth/account-security-view.tsx": "18–79",
+    "app/auth/account-security-wire.server.ts": "35–73",
+    "app/auth/account-security-endpoints.server.ts": "32–86",
+    "app/auth/account-security-lifecycle.server.ts": "13–36,58–132",
+    "app/auth/own-session.server.ts": "7–17",
+    "app/auth/lifecycle-plugin.server.ts": "58ff",
+    "docs/SETTINGS.md": "267–307"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "ST-LOCALE": {
+   "entrypoint": "Settings User > save locale, follow redirect, reload/back",
+   "static_result": "Submitted receipt and account-scoped nav are required for saved message; current active DB row updated; fresh read on next request; reload/back is not confirmation.",
+   "refs": {
+    "app/routes/settings-user.tsx": "32–96,101–160",
+    "app/settings/use-locale-save-receipt.ts": "7–45",
+    "db/hyperdrive-user-locale.ts": "31–59",
+    "db/account-state.ts": "84–108,155–166",
+    "docs/SETTINGS.md": "134–173"
+   },
+   "open": "UI synchronization following external same-account edit not verified."
+  },
+  "ST-PRIVACY": {
+   "entrypoint": "Settings Privacy > online visibility on/off",
+   "static_result": "User-bound form checks one value, active identity and permission; SQL upsert and presence removal use a transaction; keyed form follows authoritative saved setting; typed failures are not acknowledged.",
+   "refs": {
+    "app/routes/settings-privacy.tsx": "28–96,99–139",
+    "db/user-privacy.ts": "16–58",
+    "db/hyperdrive-user-privacy.ts": "23–55",
+    "db/account-state.ts": "138–149,180–199",
+    "docs/SETTINGS.md": "355ff"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "ST-REG-CAS": {
+   "entrypoint": "Settings Forum & Roles > save same/new/stale registration flags",
+   "static_result": "Owner/version are checked under row lock; unchanged returns same version and no history, changed increments version and appends history, rejected version blocks repeat; UI offers explicit refresh.",
+   "refs": {
+    "app/routes/settings-forum.tsx": "34–97,102–149",
+    "db/registration-settings.ts": "63–103",
+    "db/hyperdrive-registration-settings.ts": "21–37",
+    "docs/SETTINGS.md": "63–82"
+   },
+   "open": "Runtime DB contention, registration challenge and role-mutation matrix OPEN."
+  },
+  "OW-ACSEC": {
+   "entrypoint": "Owner Monitoring Accounts and Security / area load",
+   "static_result": "DEFECT: four accounts and three security measurements, sample writes, and history-read warnings are obtained for BOTH areas on each single-area request; only then filtered. Failure in an unrelated area can fail or mark a healthy requested area as recording-unavailable. Narrow area reader exists separately.",
+   "refs": {
+    "app/routes/super-admin-accounts.tsx": "6–11",
+    "app/routes/super-admin-security.tsx": "6–11",
+    "app/super-admin/current-loader.server.ts": "7–23",
+    "app/super-admin/current-route.tsx": "21ff",
+    "db/hyperdrive-owner-system.ts": "39–60",
+    "db/owner-sa02-current.ts": "110–165,209–264",
+    "db/owner-overview-monitoring.ts": "104–109",
+    "app/super-admin/access.server.ts": "9–20",
+    "docs/SUPER_ADMIN.md": "112–129,161–175"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "OW-NATIVE": {
+   "entrypoint": "Owner native Current / Forum / administration / moderation / notifications",
+   "static_result": "Exact owner, selected area and allowed query route to per-area catalog and SQL snapshot. Compared read measured vs separate persistence failure, not every aggregate. Stale snapshots stop showing upon viewer change.",
+   "refs": {
+    "app/routes/super-admin-forum.tsx": "6–10",
+    "app/routes/super-admin-administration.tsx": "6–10",
+    "app/routes/super-admin-moderation.tsx": "6–10",
+    "app/routes/super-admin-notifications.tsx": "6–10",
+    "app/super-admin/native-loader.server.ts": "7–17",
+    "app/super-admin/native-current.tsx": "16–45",
+    "app/super-admin/owner-snapshot.ts": "5–17",
+    "db/owner-native-current.ts": "165–201",
+    "db/owner-monitor-catalog.ts": "11–38",
+    "db/hyperdrive-owner-system.ts": "52–65"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "OW-SYSTEM-OVERVIEW": {
+   "entrypoint": "Owner overview, System monitoring and monitoring index/Infrastructure",
+   "static_result": "Real DB observation; source-level savings groups distinguish missing sources from partial measurements; 5-item Overview emits cursor for full Events, no invented full log. Infrastructure explicitly deferred Stage 6.",
+   "refs": {
+    "app/routes/super-admin.tsx": "12–25",
+    "app/routes/super-admin-system.tsx": "12–34",
+    "app/routes/super-admin-monitoring.tsx": "6–12",
+    "app/routes/super-admin-infrastructure.tsx": "7–19",
+    "app/super-admin/overview.tsx": "30–70",
+    "db/owner-overview-monitoring.ts": "65–100,124–176",
+    "db/owner-system-monitoring.ts": "108–145,178–191",
+    "app/super-admin/view.tsx": "24ff",
+    "db/owner-sa02-history.ts": "418–438",
+    "docs/SUPER_ADMIN.md": "28–45,374–392"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "OW-EVENTS": {
+   "entrypoint": "Global Events and scoped area/monitor History paging",
+   "static_result": "Exact scope, supported filters and bound cursor validated, correct limit+1 consumption; links retain original filters; invalid filters and missing monitor return distinct 400/404.",
+   "refs": {
+    "app/routes/super-admin-events.tsx": "14–32",
+    "app/routes/super-admin-monitor-history.tsx": "20–62",
+    "app/super-admin/history-query.server.ts": "7–31",
+    "app/super-admin/history-query-links.ts": "4–15",
+    "db/owner-sa02-history.ts": "218–255,418–438",
+    "db/owner-native-history.ts": "78–86",
+    "app/super-admin/view.tsx": "Timeline"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "OW-BACKGROUND-FILES": {
+   "entrypoint": "Owner Files/Background > source aggregates and storage samples",
+   "static_result": "Asset/queue figures read database; absent fixed storage slot is unmeasured; no external provider check implied. Scheduler and consumer are explicitly disabled/unwired; persistence separate from measurement.",
+   "refs": {
+    "app/routes/super-admin-background.tsx": "8–20",
+    "app/routes/super-admin-files.tsx": "8–19",
+    "db/owner-file-monitoring.ts": "30–92,98ff",
+    "db/owner-task-monitoring.ts": "45–65,69–99",
+    "app/super-admin/file-current.tsx": "10–42",
+    "app/super-admin/task-current.tsx": "11–32"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "OW-DATA-LOCALE-INTEGRATIONS": {
+   "entrypoint": "Owner Data, Localization, Integrations area current",
+   "static_result": "Data savepoint classifies individual check and does not convert unavailable result into zero; locale source records compare retained vs compiled bundles and distinguish disabled provider; integrations show unmeasured and retained facts with actual provenance.",
+   "refs": {
+    "app/routes/super-admin-data.tsx": "8–15",
+    "app/routes/super-admin-localization.tsx": "8–19",
+    "app/routes/super-admin-integrations.tsx": "8–14",
+    "db/owner-data-monitoring.ts": "17–32,65–94",
+    "db/owner-localization-monitoring.ts": "97–160,288–325",
+    "db/owner-integration-monitoring.ts": "47–107,107–132",
+    "app/super-admin/data-current.tsx": "15–40",
+    "app/super-admin/localization-current.tsx": "9–34",
+    "app/super-admin/integration-current.tsx": "19–35"
+   },
+   "open": "Not all per-field counts cross-verified; no provider called."
+  },
+  "OW-DEACTIVATE": {
+   "entrypoint": "Owner account deactivation normal, replay and new operation on already inactive target",
+   "static_result": "Checks admitted owner/form target; transition sets minimum retention, removes presence, inserts one occurrence; replay and repeat use existing state. Thrown/uncertain commit maps private 503. No physical deletion asserted.",
+   "refs": {
+    "app/routes/owner-deactivate.ts": "20–32,73–94",
+    "db/hyperdrive-owner-account-lifecycle.ts": "28–40",
+    "db/owner-account-lifecycle.ts": "112–192",
+    "db/account-state.ts": "84–108,117–148",
+    "app/profile/owner-view.tsx": "40–63",
+    "docs/SUPER_ADMIN.md": "223–242,285ff"
+   },
+   "open": "Not invoked. Full mutation transaction/connection edge cases OPEN."
+  },
+  "M-APPEAL-UNICODE": {
+   "entrypoint": "Own appeal; admin create, change, lift, review reason",
+   "static_result": "DEFECT: five textarea controls hard-limit UTF-16 units to 2000 while server accepts 2000 trimmed Unicode code points. Valid astral input cannot be expressed in UI. Own list/detail bound in SQL, submit quota/idempotency checked.",
+   "refs": {
+    "app/routes/account-measures.tsx": "21–33",
+    "app/routes/account-measure.tsx": "24–51",
+    "app/routes/admin-measures.tsx": "48–65",
+    "app/routes/admin-measure.tsx": "32–65",
+    "app/measures/routes.server.ts": "37–75",
+    "app/measures/views.tsx": "329,388,434,472,484",
+    "db/hyperdrive-user-measures.ts": "42–52",
+    "db/user-measure-read.ts": "103–115",
+    "db/user-measures.ts": "91–138,215–248,589–596"
+   },
+   "open": "Full branches, deployment and integration/runtime outcomes remain OPEN."
+  },
+  "M-FORM-REFRESH": {
+   "entrypoint": "Admin measure creation, changing and lifting > displayed Refresh while editing",
+   "static_result": "DEFECT: each GET supplies random operation ID used as key on editable form. Explicit Refresh unmounts form and loses draft even for same target/version. Compare separately keyed review form.",
+   "refs": {
+    "app/routes/admin-measure.tsx": "15–29",
+    "app/routes/admin-measures.tsx": "35–45",
+    "app/measures/views.tsx": "349,379–391,459–492",
+    "app/measures/revalidation.ts": "3–15"
+   },
+   "open": "Browser execution/open remaining form-state transitions not claimed."
+  }
+ }
+}
