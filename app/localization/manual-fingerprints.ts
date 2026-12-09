@@ -1781,7 +1781,7 @@ export const reviewedCommonFingerprints = {
   directRepliesCompact: "f35e32633bd291d2dedf152ab6ae77759d3dfabecd6f8c6443edbdf4018e257f",
   replyingToMessage: "3c7cc8616f9a6f326740f4576d01a7afad00d597bfeb3cf41efa32e3d9131155",
   clearReplyTarget: "4e7eb2098f08b83f8c9c0a17ba47a4c4ea464e4335f126ca47560c550849e811",
-  quoteSelectionRequired: "4e40f767e22a01a5a79e94aa1f6f31859452f98457e8f9369867522607bd3d9d",
+  quoteSelectionRequired: "0c3c47377c024baddf6f080deac7a75ef25a5ab7196ed6db5c228fe29cae1ce8",
   originalQuestion: "35df5ccda93785aab4d424662283c21bbc833825c65fb20fc640e26272dec240",
   systemStateEyebrow: "b5623402fabcf27b83b82b8ae2d646c115315e56d72495a28c5925638ad05d7b",
   routeBackToForum: "065efa184053b273c47737f84234babddc191ceaa7977521d860fa61ad31a123",

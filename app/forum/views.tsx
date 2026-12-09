@@ -75,7 +75,7 @@ import {
 } from "./content-generation-controls";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
-import { attributedQuoteMarkdown } from "./quote-markdown";
+import { attributedQuoteMarkdown, escapeSelectedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
   locale,
@@ -2758,7 +2758,7 @@ export function TopicView({
     if (!source || source.kind === "hidden" || !editor || ordinal === undefined) return;
     const permalink = forumPostPath(locale, topic.id, postId);
     const quote = attributedQuoteMarkdown({
-      author: source.authorName,
+      author: source.authorIdentityKind === "deleted" ? t("deletedUser") : source.authorName,
       messageNumber: ordinal,
       permalink,
       content,
@@ -2782,22 +2782,27 @@ export function TopicView({
     const postElement = document.getElementById(`post-${postId}`);
     const bodyElement = postElement?.querySelector<HTMLElement>("[data-message-body]");
     const selection = window.getSelection();
-    const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
-    const selectedText = selection?.toString().trim() ?? "";
+    const range = selection && selection.rangeCount === 1 ? selection.getRangeAt(0) : null;
 
     if (
       !bodyElement
       || !range
       || selection?.isCollapsed
-      || !selectedText
       || !bodyElement.contains(range.startContainer)
       || !bodyElement.contains(range.endContainer)
+      || [...bodyElement.querySelectorAll("[data-quote-clipped], .forum-markdown-spoiler:not([open]) > :not(summary)")]
+        .some((folded) => range.intersectsNode(folded))
     ) {
       setQuoteSelectionErrorPostId(postId);
       return;
     }
 
-    insertAttributedQuote(postId, selectedText);
+    const selectedText = selection?.toString() ?? "";
+    if (!selectedText.trim()) {
+      setQuoteSelectionErrorPostId(postId);
+      return;
+    }
+    insertAttributedQuote(postId, escapeSelectedQuoteMarkdown(selectedText));
   }
   return (
     <ContentGenerationNavigationBoundary

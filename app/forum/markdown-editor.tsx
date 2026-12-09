@@ -557,6 +557,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function extendTable(table: MarkdownTable, dimension: "row" | "column") {
       const next = addTableDimension(value, table, dimension);
+      if (next === value) return;
       historyRef.current = recordEditorEdit(historyRef.current, next, table.span, table.span);
       setValue(next);
     }
