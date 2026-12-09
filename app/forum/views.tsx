@@ -2307,6 +2307,7 @@ export function TopicView({
   canReply,
   canUploadAttachments = true,
   editablePostIds = [],
+  correctablePostIds = [],
   canReadPostHistory = false,
   canEditOwnTitle = false,
   watchActorId = null,
@@ -2344,6 +2345,7 @@ export function TopicView({
   canReply: boolean;
   canUploadAttachments?: boolean;
   editablePostIds?: readonly string[];
+  correctablePostIds?: readonly string[];
   canReadPostHistory?: boolean;
   canEditOwnTitle?: boolean;
   watchActorId?: string | null;
@@ -3433,6 +3435,8 @@ export function TopicView({
                         actorId={watchActorId} canHideVisibility={canManageVisibility}
                         visibilityVersion={post.visibilityVersion}
                         canCorrectAnySourceLocale={canCorrectAnySourceLocale}
+                        canCorrectOwnSourceLocale={canShowTopicPrivateSnapshot && !canCorrectAnySourceLocale
+                          && correctablePostIds.includes(post.id)}
                         canReadPostHistory={canReadPostHistory}/>
                       <div className="topic-message-desktop-actions">
                         <MessagePermalinkControl

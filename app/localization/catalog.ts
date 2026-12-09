@@ -2012,6 +2012,7 @@ export const canonicalEnglishCatalog = {
     sourceLocaleCurrent: message("sourceLocaleCurrent", "Source language: {{locale}}", "Current source-language metadata for forum content.", ["locale"]),
     sourceLocaleCorrectionInput: message("sourceLocaleCorrectionInput", "Correct source language", "Label for the source-language correction input."),
     sourceLocaleCorrectionSubmit: message("sourceLocaleCorrectionSubmit", "Correct language", "Submit action for source-language metadata correction."),
+    sourceLocaleCorrectionNoChange: message("sourceLocaleCorrectionNoChange", "The source language is already set to this value.", "Confirmed no-change result for a source-language correction."),
     sourceLocaleCorrectionError_invalid: message("sourceLocaleCorrectionError_invalid", "Enter a valid BCP-47 source language.", "Invalid source-language correction."),
     sourceLocaleCorrectionError_unauthenticated: message("sourceLocaleCorrectionError_unauthenticated", "Sign in to correct the source language.", "Unauthenticated source-language correction."),
     sourceLocaleCorrectionError_origin: message("sourceLocaleCorrectionError_origin", "This correction request could not be verified.", "Origin failure for source-language correction."),

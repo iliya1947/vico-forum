@@ -13,6 +13,7 @@ interface MessageQuickActionsProps {
   revisionId: string;
   sourceLocale: string;
   canCorrectAnySourceLocale: boolean;
+  canCorrectOwnSourceLocale?: boolean;
   canReadPostHistory: boolean;
   canHideVisibility?: boolean;
   visibilityVersion?: number;
@@ -22,11 +23,13 @@ type HistoryResponse = { operation: "postHistory"; postId: string; revisions: Ar
   id: string; authorId: string; authorName: string; authorIdentityKind?: "deleted";
   originalContent: string; sourceLocale: string; createdAt: string;
 }> } | { error: string };
-type CorrectionResponse = { ok?: boolean; error?: SourceLocaleCorrectionMutationError["error"] };
+type CorrectionResponse = {
+  operation: "correctPostSourceLocale"; ok: true; actorId: string; topicId: string; postId: string; revisionId: string; changed: boolean;
+} | { error: SourceLocaleCorrectionMutationError["error"] | "unexpected" };
 
 function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: string }) {
   const { locale, topicId, postId, revisionId, sourceLocale, actorId,
-    canCorrectAnySourceLocale, canReadPostHistory, canHideVisibility, visibilityVersion } = props;
+    canCorrectAnySourceLocale, canCorrectOwnSourceLocale, canReadPostHistory, canHideVisibility, visibilityVersion } = props;
   const { t } = useTranslation("common");
   const correction = useFetcher<CorrectionResponse>();
   const history = useFetcher<HistoryResponse>();
@@ -36,28 +39,36 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyRevision, setHistoryRevision] = useState<string | null>(null);
   const path = forumTopicPath(locale, topicId);
+  const correctionScope = canCorrectAnySourceLocale ? "any" : canCorrectOwnSourceLocale ? "own" : null;
+  const [submittedRevision, setSubmittedRevision] = useState<string | null>(null);
+  const [receiptVisible, setReceiptVisible] = useState(false);
+  const correctionResult = correction.state === "idle" ? correction.data : undefined;
+  const correctionError = correctionResult && "error" in correctionResult ? correctionResult.error : undefined;
+  const outcomeUnknown = correctionError === "unexpected" || correctionError === "unavailable";
+  const matchingCorrection = receiptVisible && correctionResult && "ok" in correctionResult && correctionResult.operation === "correctPostSourceLocale"
+    && correctionResult.actorId === actorId && correctionResult.topicId === topicId
+    && correctionResult.postId === postId && correctionResult.revisionId === revisionId;
 
   // 409 does not revalidate framework loaders by default. Refresh the snapshot;
   // never replay a stale command.
   useEffect(() => {
-    if (correction.state !== "idle" || correction.data?.error !== "conflict"
+    if (correctionError !== "conflict"
       || lastRefreshedConflict.current === correction.data) return;
     lastRefreshedConflict.current = correction.data;
     void revalidator.revalidate();
-  }, [correction.state, correction.data, revalidator]);
+  }, [correctionError, correction.data, revalidator]);
 
   // A revoked capability also needs an explicit refresh: 401/403 actions do
   // not revalidate the protected loader automatically.
   useEffect(() => {
-    const sourceDenied = correction.state === "idle" &&
-      (correction.data?.error === "forbidden" || correction.data?.error === "unauthenticated");
+    const sourceDenied = correctionError === "forbidden" || correctionError === "unauthenticated";
     const historyDenied = history.state === "idle" && history.data && "error" in history.data &&
       (history.data.error === "forbidden" || history.data.error === "unauthenticated");
     const response = sourceDenied ? correction.data : historyDenied ? history.data : null;
     if (!response || lastRefreshedDenial.current === response) return;
     lastRefreshedDenial.current = response;
     void revalidator.revalidate();
-  }, [correction.state, correction.data, history.state, history.data, revalidator]);
+  }, [correctionError, correction.data, history.state, history.data, revalidator]);
 
   function toggleHistory() {
     if (history.state !== "idle") return;
@@ -82,27 +93,41 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
       {canHideVisibility && typeof visibilityVersion==="number"
         && Number.isInteger(visibilityVersion) && visibilityVersion>=0
         && visibilityVersion<=2_147_483_647
-        ? <VisibilityHideForm locale={locale} topicId={topicId} postId={postId}
+        ? <VisibilityHideForm key={revisionId} locale={locale} topicId={topicId} postId={postId}
             actorId={actorId} revisionId={revisionId} visibilityVersion={visibilityVersion}/>
         : null}
-      {canCorrectAnySourceLocale ? <div className="message-source-correction">
-        <correction.Form method="post" action={path} className="source-locale-form">
+      {correctionScope ? <div className="message-source-correction">
+        <correction.Form method="post" action={path} className="source-locale-form" onSubmit={event => {
+          if (event.defaultPrevented) return;
+          if (outcomeUnknown || correction.state !== "idle" || revalidator.state !== "idle") { event.preventDefault(); return; }
+          setSubmittedRevision(revisionId);
+          setReceiptVisible(true);
+        }}>
           <input type="hidden" name="intent" value="correctPostSourceLocale"/>
           <input type="hidden" name="inlineQuickAction" value="1"/>
-          <input type="hidden" name="operationScope" value="any"/>
+          <input type="hidden" name="operationScope" value={correctionScope}/>
           <input type="hidden" name="editorActorId" value={actorId}/>
           <input type="hidden" name="postId" value={postId}/>
           <input type="hidden" name="expectedRevisionId" value={revisionId}/>
           <p>{t("sourceLocaleCurrent", { locale: sourceLocale })}</p>
           <label>{t("sourceLocaleCorrectionInput")}
             <input key={revisionId} name="sourceLocale" required
+              readOnly={outcomeUnknown || correction.state !== "idle" || revalidator.state !== "idle"}
+              onChange={() => setReceiptVisible(false)}
               defaultValue={sourceLocale === "und" ? "" : sourceLocale} autoComplete="off"/>
           </label>
-          <button type="submit" disabled={correction.state !== "idle"}>{t("sourceLocaleCorrectionSubmit")}</button>
+          <button type="submit" disabled={outcomeUnknown || correction.state !== "idle" || revalidator.state !== "idle"}>{t("sourceLocaleCorrectionSubmit")}</button>
         </correction.Form>
-        {correction.state === "idle" && correction.data?.ok ? <p role="status">{t("complaintReviewActionSaved")}</p> : null}
-        {correction.state === "idle" && correction.data?.error
-          ? <p role="alert">{t(`sourceLocaleCorrectionError_${correction.data.error}`)}</p> : null}
+        {matchingCorrection ? <p role="status">{t(correctionResult.changed
+          ? "complaintReviewActionSaved" : "sourceLocaleCorrectionNoChange")}</p> : null}
+        {outcomeUnknown ? <>
+          <p role="alert">{t("structureActionUnconfirmed")}</p>
+          <button type="button" disabled={revalidator.state !== "idle"} onClick={async () => {
+            await revalidator.revalidate();
+            correction.reset();
+          }}>{t("measuresRefresh")}</button>
+        </> : correctionError && (submittedRevision === revisionId || correctionError === "conflict")
+          ? <p role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p> : null}
       </div> : null}
       {canReadPostHistory ? <div className="message-history-action">
         <button type="button" onClick={toggleHistory} disabled={history.state !== "idle"}>
@@ -140,9 +165,9 @@ export function MessageQuickActions(props: MessageQuickActionsProps) {
   const canHide = props.canHideVisibility && typeof props.visibilityVersion==="number"
     && Number.isInteger(props.visibilityVersion) && props.visibilityVersion>=0
     && props.visibilityVersion<=2_147_483_647;
-  if (!actorId || (!props.canCorrectAnySourceLocale && !props.canReadPostHistory && !canHide)) return null;
+  if (!actorId || (!props.canCorrectAnySourceLocale && !props.canCorrectOwnSourceLocale && !props.canReadPostHistory && !canHide)) return null;
   const key = JSON.stringify([
-    actorId, props.topicId, props.postId, props.revisionId, props.canCorrectAnySourceLocale,
+    actorId, props.topicId, props.postId, props.canCorrectAnySourceLocale, props.canCorrectOwnSourceLocale,
     props.canReadPostHistory, canHide, props.visibilityVersion,
   ]);
   return <MessageActionsForActor key={key} {...props} actorId={actorId}/>;
