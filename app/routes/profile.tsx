@@ -1,6 +1,7 @@
 import {readBoundedFormData} from "../forum/bounded-form.server";
-import { data, redirect, useActionData, useLoaderData, useLocation, useNavigate, useRouteError, isRouteErrorResponse, type RouterContextProvider } from "react-router";
-import { useEffect, useRef } from "react";
+import { createCookie, data, redirect, redirectDocument, useActionData, useLoaderData, useLocation, useNavigate, useNavigation, useNavigationType, useRouteError, isRouteErrorResponse, type RouterContextProvider } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useHeaderAuthUser } from "../auth/auth-controls";
 import { authSessionForRequest } from "../auth/request-context";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { forumReaderForRequest, forumWriterForRequest } from "../forum/request-context";
@@ -9,6 +10,7 @@ import { InvalidForumContentError } from "../../db/forum-service";
 import { forumProfilePath } from "../forum/paths";
 import { InvalidProfileError, validateProfileFields } from "../forum/profile";
 import { ProfileView } from "../forum/profile-view";
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import { readProfilePrivilegedSections } from "../profile/sections.server";
 import { ForumRouteError } from "../forum/ui";
 import { ForumEntityNotFoundError } from "../../db/forum-repository";
@@ -20,6 +22,25 @@ type ProfileArgs = { request: Request; params: { locale?: string; userId?: strin
 export type ProfileActionError = "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "unavailable";
 export interface ProfileDraft { bio: string; githubUrl: string; websiteUrl: string }
 export interface ProfileActionData { error: ProfileActionError; draft?: ProfileDraft }
+
+// A receipt is an optional presentation correlation, never identity or write authority.
+function profileReceiptValue(values: readonly unknown[]): string | null {
+  const token = values[0];
+  return values.length === 1 && typeof token === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(token) ? token : null;
+}
+
+// Native form redirects cannot carry the in-memory enhanced submission receipt.
+function nativeProfileReceiptCookie(url: URL) {
+  return createCookie("vico-profile-saved", {
+    path: url.pathname, httpOnly: true, sameSite: "lax", secure: url.protocol === "https:", maxAge: 120,
+  });
+}
+
+async function nativeProfileReceiptStamp(token: string, sessionId: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([token, sessionId])));
+  return Array.from(new Uint8Array(digest), part => part.toString(16).padStart(2, "0")).join("");
+}
 
 export function headers() { return { "Cache-Control": "private, no-store" }; }
 export function meta() { return [{ title: "Profile · Vico Forum" }]; }
@@ -42,7 +63,17 @@ export async function loader({ request, params, context }: ProfileArgs) {
     }
     const canEditProfile = isSelf && profile.identityKind !== "deleted" &&
       !(await measureRestrictionsForPresentation(context,profile.id)).has("profile.edit");
-    const query = new URL(request.url).searchParams;
+    const url = new URL(request.url);
+    const query = url.searchParams;
+    const nativeToken = isSelf ? profileReceiptValue(query.getAll("savedNative")) : null;
+    const responseHeaders = new Headers({ "Cache-Control": "private, no-store" });
+    let nativeSaved = false;
+    if (nativeToken && session) {
+      const cookie = nativeProfileReceiptCookie(url);
+      const stamp = await cookie.parse(request.headers.get("Cookie")).catch(() => null);
+      nativeSaved = typeof stamp === "string" && stamp === await nativeProfileReceiptStamp(nativeToken, session.session.id);
+      if (nativeSaved) responseHeaders.append("Set-Cookie", await cookie.serialize("", { maxAge: 0 }));
+    }
     const privileged = await readProfilePrivilegedSections(request, context, profile.id);
     return data({
       locale: params.locale ?? "en",
@@ -55,8 +86,10 @@ export async function loader({ request, params, context }: ProfileArgs) {
       },
       isSelf, canEditProfile, privileged,
       blockActorId: session?.user.id ?? null, blockState,
-      editing: canEditProfile && query.get("edit") === "1", saved: isSelf && query.get("saved") === "1",
-    }, { headers: { "Cache-Control": "private, no-store" } });
+      editing: canEditProfile && query.get("edit") === "1",
+      profileReceipt: isSelf ? profileReceiptValue(query.getAll("saved")) : null,
+      nativeSaved,
+    }, { headers: responseHeaders });
   } catch (error) {
     if (error instanceof ForumStorageUnavailableError) throw new Response("Unavailable", { status: 503, headers: { "Cache-Control": "private, no-store" } });
     throw error;
@@ -113,8 +146,19 @@ export async function action({ request, params, context }: ProfileArgs) {
   const draft = { bio: bio.slice(0, 2000), githubUrl: githubUrl.slice(0, 2048), websiteUrl: websiteUrl.slice(0, 2048) };
   try {
     const fields = validateProfileFields({ bio, githubUrl, websiteUrl });
+    const receipt = profileReceiptValue(form.getAll("profileReceipt"));
+    const path = forumProfilePath(params.locale, session.user.id);
+    const headers = new Headers({ "Cache-Control": "private, no-store" });
+    let location = `${path}?saved=${receipt}`;
+    if (!receipt) {
+      const nativeToken = crypto.randomUUID();
+      const cookie = nativeProfileReceiptCookie(new URL(path, request.url));
+      headers.append("Set-Cookie", await cookie.serialize(await nativeProfileReceiptStamp(nativeToken, session.session.id)));
+      location = `${path}?savedNative=${nativeToken}`;
+    }
     await forumWriterForRequest(context).updateProfile({ actorId: session.user.id, fields });
-    return redirect(`${forumProfilePath(params.locale, session.user.id)}?saved=1`, { headers: { "Cache-Control": "private, no-store" } });
+    // The path-scoped receipt cookie belongs to the document URL, not its .data request.
+    return receipt ? redirect(location, { headers }) : redirectDocument(location, { headers });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError)
       return failure("unauthenticated", 401);
@@ -130,8 +174,66 @@ export async function action({ request, params, context }: ProfileArgs) {
   }
 }
 
+type ProfileReceipt = { actorId: string; token: string; locationKey: string };
+
+function useProfileSaveReceipt(marker: string | null, actorId: string | null) {
+  const { key } = useLocation();
+  const { state } = useNavigation();
+  const navigationType = useNavigationType();
+  const attempt = useRef<ProfileReceipt | null>(null);
+  const [receipt, setReceipt] = useState<ProfileReceipt | null>(null);
+
+  useLayoutEffect(() => {
+    if (attempt.current?.actorId !== actorId) attempt.current = null;
+    setReceipt(current => current?.actorId === actorId ? current : null);
+  }, [actorId]);
+
+  useEffect(() => {
+    if (state !== "idle") return;
+    const pending = attempt.current;
+    attempt.current = null;
+    if (pending && pending.actorId === actorId && pending.token === marker
+      && pending.locationKey !== key && navigationType !== "POP") {
+      setReceipt({ ...pending, locationKey: key });
+    }
+  }, [actorId, key, marker, navigationType, state]);
+
+  useEffect(() => {
+    const clearRestoredReceipt = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      attempt.current = null;
+      setReceipt(null);
+    };
+    window.addEventListener("pageshow", clearRestoredReceipt);
+    return () => window.removeEventListener("pageshow", clearRestoredReceipt);
+  }, []);
+
+  function begin(token: string) {
+    attempt.current = token && actorId ? { token, actorId, locationKey: key } : null;
+    setReceipt(null);
+  }
+
+  return { begin, confirmed: state === "idle" && navigationType !== "POP"
+    && receipt !== null && receipt.actorId === actorId && receipt.token === marker && receipt.locationKey === key };
+}
+
 export default function ProfileRoute() {
-  return <ProfileView {...useLoaderData<typeof loader>()} feedback={useActionData<ProfileActionData>()} />;
+  const loaderState = useLoaderData<typeof loader>();
+  const { profileReceipt, nativeSaved, ...state } = loaderState;
+  const currentActor = useHeaderAuthUser()?.id;
+  const actorId = state.isSelf && currentActor === state.profile.id ? currentActor : null;
+  const { begin, confirmed } = useProfileSaveReceipt(profileReceipt, actorId);
+  const showNativeReceipt = useOwnerSnapshot(loaderState, state.profile.id);
+  const [restoredNativeDocument, setRestoredNativeDocument] = useState(false);
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setRestoredNativeDocument(true);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
+  return <ProfileView {...state} saved={confirmed || (nativeSaved && showNativeReceipt && !!actorId && !restoredNativeDocument)} onBeginSaveReceipt={begin}
+    feedback={useActionData<ProfileActionData>()} />;
 }
 export function ErrorBoundary() {
   const error = useRouteError();
