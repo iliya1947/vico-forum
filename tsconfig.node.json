@@ -18,6 +18,8 @@
     "app/auth/own-session.server.ts",
     "app/auth/credential-lifecycle.server.ts",
     "app/auth/credential-auth-endpoints.server.ts",
+    "app/auth/session-presentation.server.ts",
+    "app/auth/sign-out-receipt.ts",
     "app/auth/credential-lifecycle-endpoints.server.ts",
     "app/auth/credential-lifecycle-proof.server.ts",
     "app/auth/email-verification-endpoints.server.ts",
