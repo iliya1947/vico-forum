@@ -1519,6 +1519,7 @@ export const canonicalEnglishCatalog = {
     helpSolutionOutdatedReasonInput: message("helpSolutionOutdatedReasonInput", "Reason the solution is outdated", "Label for the required reason when marking a Help & solutions solution outdated."),
     helpSolutionMarkOutdated: message("helpSolutionMarkOutdated", "Mark solution outdated", "Moderator action that marks a solved Help & solutions solution outdated."),
     helpSolutionClearModeration: message("helpSolutionClearModeration", "Clear solution status", "Moderator action that clears the Help & solutions solution moderation status."),
+    helpSolutionsFilteredEmpty: message("helpSolutionsFilteredEmpty", "No questions match these filters.", "Empty Help question list with one or more active filters."),
     helpSolutionsEmpty: message("helpSolutionsEmpty", "There are no questions yet.", "Empty state for the Help & solutions question list."),
     helpSolutionsOpen: message("helpSolutionsOpen", "Open", "Status label for a Help & solutions question that is not solved."),
     helpSolutionsReplyCount: pluralMessage(

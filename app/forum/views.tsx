@@ -1492,7 +1492,7 @@ export function HelpSolutionsView({
         <section className="help-solutions-questions" aria-labelledby="help-solutions-mode-heading">
           <h2 id="help-solutions-mode-heading">{listHeading}</h2>
           {page.questions.length === 0 ? (
-            <EmptyState>{emptyCopy}</EmptyState>
+            <EmptyState>{hasHelpFilters ? t("helpSolutionsFilteredEmpty") : emptyCopy}</EmptyState>
           ) : (
             <HelpQuestionCards
               questions={page.questions}

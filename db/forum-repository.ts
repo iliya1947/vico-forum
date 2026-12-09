@@ -2373,8 +2373,8 @@ export class DrizzleForumRepository {
   ): Promise<ForumHelpSimilarQuestionSummary[]> {
     const normalizedTitle = query.title.normalize("NFKC").trim().replace(/\s+/gu, " ");
     if (!normalizedTitle) return [];
-    if (normalizedTitle.length > 200) {
-      throw new RangeError("similar-question title must be at most 200 characters");
+    if (normalizedTitle.length > 200 || normalizedTitle.includes("\u0000")) {
+      throw new RangeError("similar-question title must be at most 200 characters and contain no NUL");
     }
     if (!Number.isInteger(limit) || limit < 1 || limit > 10) {
       throw new RangeError("similar-question limit must be an integer between 1 and 10");
@@ -2387,7 +2387,7 @@ export class DrizzleForumRepository {
       body: query.body,
       tags: query.tags,
     });
-    if (terms.length === 0 && normalizedTags.length === 0) return [];
+    // Even stop-word-only titles can match an existing title exactly.
 
     const patterns = terms.map((term) => `%${escapeSearchPattern(term)}%`);
     const titlePatterns = terms.map(helpSimilarTitleTokenPattern);
@@ -2461,9 +2461,14 @@ export class DrizzleForumRepository {
       sql` + `,
     )})::int`;
 
+    // Match a short/no-token title using the same database Unicode rules
+    // on both operands. Preserve ranked token/tag/body branches unchanged.
+    const literalTitlePattern = sql<string>`replace(replace(replace(
+      ${normalizeSearchContent(sql`${query.title}`)}, '!', '!!'
+    ), '%', '!%'), '_', '!_')`;
     const exactTitleMatch = sql<boolean>`
-      ${forumTopicTitleRevisions.originalContent} ilike
-      ${escapeSearchPattern(normalizedTitle)} escape '!'
+      ${normalizeSearchContent(forumTopicTitleRevisions.originalContent)} ilike
+      ${literalTitlePattern} escape '!'
     `;
     const exactTagMatch = normalizedTags.length > 0
       ? sql<boolean>`exists (
