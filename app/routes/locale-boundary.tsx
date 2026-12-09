@@ -1,22 +1,14 @@
 import { useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Outlet, redirect, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
-import { manualTranslationPacks } from "../localization/manual-packs";
+import { commonTranslationSnapshot } from "../localization/common-snapshot.server";
 import { parseLocaleCandidate } from "../localization/locale";
 import {
   localeContext,
   registryForRequest,
-  uiTranslationStoreForRequest,
-  uiGenerationPolicyContext,
 } from "../localization/request-context";
-import { TranslationResourceLoader } from "../localization/resource-loader";
 import { resolveExplicitLocale } from "../localization/resolver";
 import { createTranslationRuntime } from "../localization/runtime";
-import {
-  DatabaseMachineTranslationSource,
-  DatabaseManualTranslationSource,
-} from "../localization/persistent-sources";
-import { CanonicalEnglishSource, LocalTranslationSource } from "../localization/sources";
 import { authSessionForRequest } from "../auth/request-context";
 import { HeaderAuthProvider } from "../auth/auth-controls";
 import { AdministrativeRoutingProvider } from "../administrative-routing/provider";
@@ -85,9 +77,6 @@ export function headers({ parentHeaders, errorHeaders, loaderHeaders, actionHead
   return result;
 }
 
-const localSource = new LocalTranslationSource(manualTranslationPacks);
-const canonicalEnglishSource = new CanonicalEnglishSource();
-
 export async function loader(args: LocaleBoundaryArgs) {
   let locale;
   try {
@@ -101,15 +90,7 @@ export async function loader(args: LocaleBoundaryArgs) {
     .map(({ tag, nativeName, direction }) => ({ tag, nativeName, direction }))
     .sort((left, right) => left.tag < right.tag ? -1 : left.tag > right.tag ? 1 : 0);
 
-  const store = uiTranslationStoreForRequest(args.context);
-  const generationPolicyVersion = args.context.get(uiGenerationPolicyContext);
-  const resourceLoader = new TranslationResourceLoader([
-    localSource,
-    new DatabaseManualTranslationSource(store),
-    ...(generationPolicyVersion === null ? [] : [new DatabaseMachineTranslationSource(store, undefined, generationPolicyVersion)]),
-    canonicalEnglishSource,
-  ], store, generationPolicyVersion);
-  const snapshot = await resourceLoader.load(locale, ["common"]);
+  const snapshot = await commonTranslationSnapshot(args.context, locale);
   const session = authSessionForRequest(args.context);
   // Presentation-only link: a missing optional binding in a non-Worker context is not Owner authority.
   let ownerBinding: unknown;

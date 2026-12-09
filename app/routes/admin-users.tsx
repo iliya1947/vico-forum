@@ -3,6 +3,9 @@ import { requireAdminUsersAccess, adminBrowseQuery, readAdminUsers, adminPrivate
 import { AdminUsersIndex } from "../admin/users";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { ForumRouteError } from "../forum/ui";
+import { commonTranslationSnapshot } from "../localization/common-snapshot.server";
+import { localeContext } from "../localization/request-context";
+import { createTranslationRuntime } from "../localization/runtime";
 export { headers, meta } from "./admin";
 
 export async function loader({ request, params, context }: {
@@ -10,7 +13,10 @@ export async function loader({ request, params, context }: {
 }) {
   const access = await requireAdminUsersAccess(context);
   const query = adminBrowseQuery(request.url);
-  const page = await readAdminUsers(context, reader => reader.listUsers(query));
+  const deletedUserLabel = query.search
+    ? createTranslationRuntime(await commonTranslationSnapshot(context, context.get(localeContext))).t("deletedUser")
+    : DELETED_USER_NAME;
+  const page = await readAdminUsers(context, reader => reader.listUsers(query, deletedUserLabel));
   return data({
     locale: params.locale ?? "en", access, query,
     page: {
