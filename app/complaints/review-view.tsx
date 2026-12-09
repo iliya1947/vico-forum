@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {Link,useFetcher} from "react-router";
+import {Link,useFetcher,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
 import {TopicQuickActions} from "../admin/quick-actions";
@@ -53,22 +53,37 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
   canCorrectAnySourceLocale={p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
-export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
+export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase|null}){
  const {t}=useTranslation("common");
  const note=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
  const decision=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
+ const revalidator=useRevalidator();
  const [noteDraft,setNoteDraft]=useState("");
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
- const [reviewedVersion,setReviewedVersion]=useState(item.version);
+ const [reviewedVersion,setReviewedVersion]=useState(item?.version??null);
  const noteNonce=useRef(""),decisionNonce=useRef(""),lastAck=useRef("");
  useEffect(()=>{
   if(note.data?.ok&&note.data.intent==="note"&&note.data.operationId===noteNonce.current&&lastAck.current!==note.data.operationId){
    lastAck.current=note.data.operationId;noteNonce.current="";setNoteDraft("");
   }
  },[note.data]);
+ const loadedVersion=item?.version;
+ useEffect(()=>{
+  if(loadedVersion!==undefined)setReviewedVersion(previous=>previous??loadedVersion);
+ },[loadedVersion]);
+ // Keep this component's local drafts and command state mounted, but do not
+ // render old case details or accept writes until an authorized read succeeds.
+ if(!item)return <ForumShell locale={locale} variant="attention">
+  <section className="complaint-review">
+   <h1>{t("complaintReviewHeading")}</h1>
+   <p role="alert">{t("routeUnavailableBody")}</p>
+   <button type="button" disabled={revalidator.state!=="idle"}
+    onClick={()=>void revalidator.revalidate()}>{t("measuresRefresh")}</button>
+  </section>
+ </ForumShell>;
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
- const stale=item.version!==reviewedVersion;
+ const stale=reviewedVersion!==null&&item.version!==reviewedVersion;
  const onSubmitNonce=(ref:{current:string})=>(event:FormEvent<HTMLFormElement>)=>{
   const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
   if(!ref.current)ref.current=crypto.randomUUID();
@@ -132,7 +147,7 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
     :<decision.Form method="post" onSubmit={onSubmitNonce(decisionNonce)}>
       <input type="hidden" name="expectedUserId" value={accountId}/>
       <input type="hidden" name="intent" value="decision"/><input type="hidden" name="operationId" defaultValue=""/>
-      <input type="hidden" name="expectedVersion" value={reviewedVersion}/>
+      <input type="hidden" name="expectedVersion" value={reviewedVersion??item.version}/>
       <label>{t("complaintReviewOutcome")}<select name="outcome" value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>
        <option value="confirmed">{t("complaintReviewConfirmed")}</option>
        <option value="not-confirmed">{t("complaintReviewNotConfirmed")}</option>

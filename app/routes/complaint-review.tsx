@@ -1,8 +1,10 @@
+import {authSessionForRequest} from "../auth/request-context";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import {data,useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
 import {registryForRequest} from "../localization/request-context";
 import {RegistryConnectionUnavailableError} from "../localization/persistent-registry";
 import {ComplaintStorageUnavailableError} from "../../db/hyperdrive-complaints";
+import {AuthorizationUnavailableError} from "../../db/authorization-service";
 import {complaintReviewContext} from "../complaints/review-context";
 import {presentReviewTopic,reviewPages,reviewHeaders} from "../complaints/review.server";
 import {complaintReviewer,complaintHttpError,complaintCommandFailure,requireComplaintViewAccount} from "../complaints/queue.server";
@@ -18,9 +20,11 @@ export function shouldRevalidate({actionStatus,formData,defaultShouldRevalidate}
  return defaultShouldRevalidate;
 }
 export async function loader({url,params,context}:{request:Request;url:URL;params:{locale?:string;caseId?:string};context:RouterContextProvider}){
+ const locale=params.locale??"en";
+ let caseId:string|undefined;
  try{
   const actor=await complaintReviewer(context);
-  const id=complaintId(params.caseId);
+  const id=caseId=complaintId(params.caseId);
   const page=await context.get(complaintReviewContext).read(actor,id,reviewPages(url.href));
   let registry;
   try{({registry}=await registryForRequest(context));}
@@ -33,8 +37,19 @@ export async function loader({url,params,context}:{request:Request;url:URL;param
   const item={...page,topic:presentReviewTopic(page),reported:present(page.reported),current:present(page.current),
     currentTopicTitle:present(page.currentTopicTitle),
     context:{...page.context,items:page.context.items.map(post=>({...post,direction:direction(post.sourceLocale)}))}};
-  return data({accountId:actor,locale:params.locale??"en",item},{headers:reviewHeaders});
- }catch(e){return complaintHttpError(e);}
+  return data({accountId:actor,locale,caseId:id,item},{headers:reviewHeaders});
+ }catch(e){
+  // A recoverable read failure must not unmount the same viewer's draft.
+  // This response contains no case data and grants no permission.
+  if(e instanceof ComplaintStorageUnavailableError||e instanceof AuthorizationUnavailableError){
+   const accountId=authSessionForRequest(context)?.user.id;
+   if(accountId){
+    try{caseId??=complaintId(params.caseId);}catch{return complaintHttpError(e);}
+    return data({accountId,locale,caseId,item:null},{status:503,headers:reviewHeaders});
+   }
+  }
+  return complaintHttpError(e);
+ }
 }
 export async function action({request,params,context}:{request:Request;params:{caseId?:string};context:RouterContextProvider}){
  try{
@@ -70,5 +85,5 @@ export async function action({request,params,context}:{request:Request;params:{c
   return data({ok:true as const,intent,operationId},{headers:reviewHeaders});
  }catch(error){return complaintCommandFailure(error);}
 }
-export default function ComplaintReviewRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintReviewView key={JSON.stringify([data.accountId,data.item.id])} {...data}/>;}
+export default function ComplaintReviewRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintReviewView key={JSON.stringify([data.accountId,data.caseId])} {...data}/>;}
 export const ErrorBoundary=ForumRouteError;
