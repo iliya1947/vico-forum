@@ -385,6 +385,7 @@ export function UnreadView({
 }
 
 type NotificationPresentation = Omit<ForumNotificationSummary, "createdAt" | "readAt"> & {
+  topicTitleDirection?:"ltr"|"rtl"|"auto";
   createdAt: string;
   readAt: string | null;
 };
@@ -495,7 +496,7 @@ function NotificationRow({ notification, formatter, openError }: {
                 notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result"?
                 <strong>{t(notification.kind==="complaint-decision"?"notificationDecisionResult":"complaintAppealNotification")}</strong>:
                 <><span>{t(notification.kind==="mention"?"notificationMentionBy":"notificationReplyBy",{actor:actorLabel})}</span>
-                <strong dir="auto">{notification.topicTitle}</strong></>}
+                <strong lang={notification.topicSourceLocale??undefined} dir={notification.topicTitleDirection??"auto"}>{notification.topicTitle}</strong></>}
             </span>
             <time dateTime={notification.createdAt}>
               {formatter.format(new Date(notification.createdAt))}
