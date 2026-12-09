@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useState } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
@@ -20,7 +21,9 @@ type PrivacyError = "invalid" | "origin" | "conflict" | "unavailable";
 type PrivacyOutcome = { saved: true } | { error: PrivacyError };
 
 export function headers() { return settingsPrivateHeaders; }
-export function meta() { return [{ title: "Privacy · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "settingsPrivacy");
+}
 
 export async function loader({ params, context }: Args) {
   const session = authSessionForRequest(context);

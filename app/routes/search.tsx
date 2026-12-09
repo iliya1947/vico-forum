@@ -7,9 +7,10 @@ import { forumReaderForRequest } from "../forum/request-context";
 import { registryForRequest } from "../localization/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { SearchView } from "../forum/views";
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 
-export function meta() {
-  return [{ title: "Search · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "searchHeading");
 }
 
 /** Search results change as soon as a topic/post is hidden or restored. */

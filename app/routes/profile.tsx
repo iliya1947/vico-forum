@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { createCookie, data, redirect, redirectDocument, useActionData, useLoaderData, useLocation, useNavigate, useNavigation, useNavigationType, useRouteError, isRouteErrorResponse, type RouterContextProvider } from "react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -43,7 +44,9 @@ async function nativeProfileReceiptStamp(token: string, sessionId: string): Prom
 }
 
 export function headers() { return { "Cache-Control": "private, no-store" }; }
-export function meta() { return [{ title: "Profile · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "profileHeading");
+}
 
 export async function loader({ request, params, context }: ProfileArgs) {
   if (!params.userId) throw new Response("Not Found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
