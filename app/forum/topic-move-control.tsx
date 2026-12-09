@@ -1,3 +1,4 @@
+import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useFetcher, useMatches, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -19,14 +20,17 @@ const readMessage=(error:StructureInlineError["error"])=>error==="unavailable"?"
 type Attempt={actorId:string;topicId:string;sectionId:string;structureVersion:string;locationVersion:string;targetId:string};
 
 /** One source-free Move form, used both inside an open topic and by the private direct route. */
-export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
-  locale:string;context:TopicMoveContext;onRefresh?:()=>void;suspended?:boolean;
+export function TopicMoveForm({locale,context:newContext,contextReadId,onRefresh,suspended=false,contextUnavailable=false}:{
+  locale:string;context:TopicMoveContext;contextReadId:string;onRefresh:()=>string;suspended?:boolean;contextUnavailable?:boolean;
 }){
   const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
   const viewer=useHeaderAuthUser()?.id??null;
   const destinationFetcher=useFetcher<InlineRead<InlinePage>>();
   const moveFetcher=useFetcher<TopicMoveActionResult>();
+  const [context,setContext]=useState(newContext);
+  const contextPending=context!==newContext;
+  const explicitReadAfterOutcome=useRef<string|null>(null);
   const revalidator=useRevalidator();
   const revalidatedReceipt=useRef<unknown>(null);
   const [query,setQuery]=useState("");
@@ -41,8 +45,7 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
   const [appliedRead,setAppliedRead]=useState("");
   const [requestedRead,setRequestedRead]=useState("");
   const [attempt,setAttempt]=useState<Attempt|null>(null);
-  const [unknown,setUnknown]=useState(false);
-  const [sawSubmission,setSawSubmission]=useState(false);
+  const submitted=useRef(false);
   const lastPage=useRef<unknown>(null);
   const seq=useRef(0);
   const pageMode=useRef<"replace"|"append">("replace");
@@ -61,7 +64,9 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
   // submission. Never overwrite a pending POST with a newer expected version.
   useEffect(()=>{
     if(moveFetcher.state==="idle")moveFetcher.reset();
-    setAttempt(null);setUnknown(false);setSawSubmission(false);
+    submitted.current=false;
+    setAttempt(null);
+    setSelected("");setRetained(null);
     load(searched,"replace");
     // The snapshot itself, rather than a numeric version, establishes freshness.
   },[context,load]);
@@ -79,10 +84,6 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
     setNext(page.next);
     setEmpty(page.total===0);
   },[destinationFetcher.state,destinationFetcher.data,requestedRead,context.actorId]);
-  useEffect(()=>{
-    if(moveFetcher.state==="submitting")setSawSubmission(true);
-    if(moveFetcher.state==="idle"&&attempt&&sawSubmission&&!moveFetcher.data)setUnknown(true);
-  },[moveFetcher.state,moveFetcher.data,attempt,sawSubmission]);
   const receipt=moveFetcher.state==="idle"&&attempt&&moveFetcher.data?.operation==="topicMove"
     ?moveFetcher.data:null;
   const stillSame=Boolean(attempt&&attempt.actorId===context.actorId
@@ -93,46 +94,59 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
     &&receipt.actorId===attempt?.actorId&&receipt.topicId===attempt?.topicId
     &&receipt.currentSectionId===attempt?.targetId);
   useEffect(()=>{
-    if(!success||!receipt||revalidatedReceipt.current===receipt)return;
+    if(!success||!receipt||!("ok" in receipt)||!receipt.changed||revalidatedReceipt.current===receipt)return;
     revalidatedReceipt.current=receipt;
     void revalidator.revalidate();
-    onRefresh?.();
+    onRefresh();
   },[success,receipt,revalidator,onRefresh]);
   const failure=stillSame&&receipt&&"error" in receipt?receipt.error:null;
+  useEffect(()=>{
+    if(!contextPending||moveFetcher.state!=="idle")return;
+    // A read that began before the move settled does not resolve a rejected or
+    // unconfirmed outcome. The Moderator must request a new read after it.
+    const readAfterOutcome=explicitReadAfterOutcome.current!==null
+      && Number(contextReadId)>=Number(explicitReadAfterOutcome.current);
+    if(attempt&&!success&&!readAfterOutcome)return;
+    explicitReadAfterOutcome.current=null;
+    setContext(newContext);
+  },[attempt,contextPending,contextReadId,moveFetcher.state,newContext,success]);
   const page=destinationFetcher.state==="idle"&&destinationFetcher.data?.readId===requestedRead
     ?destinationFetcher.data:null;
   const pageError=isReadError(page)?page.error:null;
   const pageFresh=Boolean(page&&!isReadError(page)&&page.actorId===context.actorId
     &&page.structureVersion===context.structureVersion&&appliedRead===requestedRead);
   const denied=failure==="forbidden"||failure==="unauthenticated"||failure==="notFound";
-  const uncertain=unknown||failure==="unavailable";
   const conflict=failure==="conflict";
   const invalid=failure==="invalid";
+  // The route can return an untagged transport error or a mismatched receipt.
+  // Neither authorizes replay; only a fresh read re-arms the form.
+  const uncertain=Boolean(attempt&&moveFetcher.state==="idle"&&!success&&!denied&&!conflict&&!invalid);
   const matchingViewer=Boolean(viewer&&viewer===context.actorId);
-  const busy=suspended||destinationFetcher.state!=="idle"||moveFetcher.state!=="idle"||revalidator.state!=="idle";
+  const refreshBusy=suspended||moveFetcher.state!=="idle"||revalidator.state!=="idle";
+  const busy=refreshBusy||contextPending||destinationFetcher.state!=="idle";
   const valid=items.find(item=>item.id===selected)??null;
   // Retained labels are for display, not post-refresh authorization/selection.
   const shown=valid??(retained?.id===selected?retained:null);
-  const blocked=Boolean(denied||uncertain||conflict||invalid||success||pageError||!pageFresh);
-  const ready=Boolean(matchingViewer&&pageFresh&&valid&&!busy&&!blocked);
+  const blocked=Boolean(contextUnavailable||denied||uncertain||conflict||invalid||success||pageError||!pageFresh);
+  const ready=Boolean(matchingViewer&&pageFresh&&valid&&!attempt&&!busy&&!blocked);
   const errorKey=pageError?readMessage(pageError):uncertain?"topicMoveUnconfirmed":
-    conflict?"topicMoveConflict":denied?"topicMoveDenied":invalid?"topicMoveInvalid":null;
+    conflict?"topicMoveConflict":denied?"topicMoveDenied":invalid?"topicMoveInvalid":contextUnavailable?"structureActionUnconfirmed":null;
   const lifetime=useRef({snapshot:context,invalidated:false});
   if(lifetime.current.snapshot!==context)lifetime.current={snapshot:context,invalidated:false};
   if(!matchingViewer)lifetime.current.invalidated=true;
   if(lifetime.current.invalidated)return null;
   const refresh=()=>{
-    if(moveFetcher.state!=="idle")return;
-    if(onRefresh)onRefresh();
-    else void revalidator.revalidate(); // private direct route reloads F4 guarded context
+    if(refreshBusy)return;
+    explicitReadAfterOutcome.current=onRefresh();
   };
   const search=()=>{
     if(busy||searchTooLong)return;
     setSearched(query);load(query,"replace");
   };
   const submit=(event:FormEvent<HTMLFormElement>)=>{
-    if(!ready){event.preventDefault();return;}
-    setUnknown(false);
+    if(!ready||submitted.current){event.preventDefault();return;}
+    submitted.current=true;
+    explicitReadAfterOutcome.current=null;
     setAttempt({actorId:context.actorId,topicId:context.topicId,
       sectionId:context.currentSection.id,structureVersion:context.structureVersion,
       locationVersion:context.locationVersion,targetId:selected});
@@ -185,11 +199,12 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
       </fieldset>
       <button type="submit" disabled={!ready}>{t(busy?"topicMoveLoading":"topicMoveSubmit")}</button>
     </moveFetcher.Form>
-    {success?<p role="status">{t("topicMoveSaved")}</p>:null}
+    {success&&receipt&&"ok" in receipt
+      ?<p role="status">{t(receipt.changed?"topicMoveSaved":"topicMoveNoChange")}</p>:null}
     {errorKey?<p role="alert">{t(errorKey)}</p>:null}
     {!pageFresh&&!pageError&&destinationFetcher.state==="idle"
       ?<p role="alert">{t("topicMoveConflict")}</p>:null}
-    {blocked?<button type="button" disabled={busy} onClick={refresh}>
+    {blocked?<button type="button" disabled={refreshBusy} onClick={refresh}>
       {t("topicMoveRefresh")}
     </button>:null}
   </div>;
@@ -207,33 +222,55 @@ function useMoveContext(locale:string,topicId:string,actorId:string,initial?:Top
   const applied=useRef("");
   const seq=useRef(0);
   const url=routing.admin.topicMove(locale,topicId);
+  const initialVersion=initial
+    ?JSON.stringify([initial.actorId,initial.topicId,initial.locationVersion,initial.structureVersion,
+      initial.isHidden,initial.currentSection.id,initial.currentSection.name]):null;
+  const [seenInitialVersion,setSeenInitialVersion]=useState(initialVersion);
+  const initialChanged=initialVersion!==seenInitialVersion;
   const refresh=useCallback(()=>{
     const id=String(++seq.current);
     setReadId(id);
     void fetcher.load(url+"?"+new URLSearchParams({inlineMove:"1",readId:id}));
+    return id;
   },[fetcher.load,url]);
+  useEffect(()=>{
+    if(!initialChanged)return;
+    setSeenInitialVersion(initialVersion);
+    // A direct route can update independently of the accepted inline move snapshot.
+    refresh();
+  },[initialChanged,initialVersion,refresh]);
   const result=fetcher.state==="idle"&&fetcher.data?.readId===readId?fetcher.data:null;
   useEffect(()=>{
     if(!result)return;
     if(isReadError(result)){
-      applied.current=readId;setError(result.error);setAccepted(null);return;
+      setError(result.error);
+      applied.current=readId;
+      if(result.error!=="unavailable")setAccepted(null);
+      return;
+    }
+    // A current authorization/target mismatch supersedes even an accepted ID.
+    if(result.actorId!==actorId||result.topicId!==topicId){
+      applied.current=readId;setError("forbidden");setAccepted(null);return;
     }
     if(applied.current===readId)return;
     applied.current=readId;
-    if(result.actorId===actorId&&result.topicId===topicId){
-      setError(null);setAccepted({readId,context:result});
-    }
+    setError(null);setAccepted({readId,context:result});
   },[result,readId,actorId,topicId]);
-  const valid=!error&&accepted?.context.actorId===actorId
+  const valid=(!error||error==="unavailable")&&accepted?.context.actorId===actorId
     &&accepted.context.topicId===topicId?accepted.context:null;
-  return {valid,error,refresh,pending:fetcher.state!=="idle"||accepted?.readId!==readId};
+  return {valid,error,refresh,acceptedReadId:accepted?.readId??"",
+    pending:initialChanged||fetcher.state!=="idle"||(!error&&accepted?.readId!==readId)};
 }
 
 /** Direct entry keeps the same explicit-read fence as the inline control. */
 export function TopicMoveDirectForm({locale,context}:{locale:string;context:TopicMoveContext}){
   const {t}=useTranslation("common");
-  const {valid,error,pending,refresh}=useMoveContext(locale,context.topicId,context.actorId,context);
-  return valid?<TopicMoveForm locale={locale} context={valid} suspended={pending} onRefresh={refresh}/>
+  const routing=useAdministrativeRouting();
+  const {valid,error,pending,refresh,acceptedReadId}=useMoveContext(locale,context.topicId,context.actorId,context);
+  return valid?<>{!pending&&!error?<p><Link to={valid.isHidden
+    ?hiddenInspectionPath(locale,{kind:"topic",topicId:valid.topicId},routing)
+    :forumTopicPath(locale,valid.topicId)}>{t(valid.isHidden?"topicMoveBackToInspector":"topicMoveBackToTopic")}</Link></p>:null}
+    <TopicMoveForm locale={locale} context={valid} contextReadId={acceptedReadId} suspended={pending} contextUnavailable={error==="unavailable"} onRefresh={refresh}/></>
     :<><p role="alert">{t(error?readMessage(error):"topicMoveLoading")}</p>
       <button type="button" disabled={pending&&!error} onClick={refresh}>{t("topicMoveRefresh")}</button></>;
 }
@@ -248,7 +285,7 @@ export function TopicMoveControl({locale,topicId,actorId}:{locale:string;topicId
     lifetime.current={snapshot:loaderSnapshot,invalidated:false};
   if(viewer!==actorId)lifetime.current.invalidated=true;
   const [opened,setOpened]=useState(false);
-  const {valid,error,pending,refresh}=useMoveContext(locale,topicId,actorId);
+  const {valid,error,pending,refresh,acceptedReadId}=useMoveContext(locale,topicId,actorId);
   if(lifetime.current.invalidated)return null;
   return <div className="topic-move-control">
     <button type="button" disabled={pending&&opened&&!error} aria-expanded={opened}
@@ -256,12 +293,12 @@ export function TopicMoveControl({locale,topicId,actorId}:{locale:string;topicId
         if(opened){setOpened(false);return;}
         setOpened(true);refresh();
       }}>{t("topicMoveTitle")}</button>
-    {opened?(valid?<><TopicMoveForm key={JSON.stringify([actorId,topicId])}
-      locale={locale} context={valid} suspended={pending} onRefresh={refresh}/>
+    {valid?<div hidden={!opened}><TopicMoveForm key={JSON.stringify([actorId,topicId])}
+      locale={locale} context={valid} contextReadId={acceptedReadId} suspended={pending} contextUnavailable={error==="unavailable"} onRefresh={refresh}/>
       {pending?<p role="status">{t("topicMoveLoading")}</p>:null}
-    </>:<>
+    </div>:opened?<>
       {error?<p role="alert">{t(readMessage(error))}</p>:<p role="status">{t("topicMoveLoading")}</p>}
       {error?<button type="button" onClick={refresh}>{t("topicMoveRefresh")}</button>:null}
-    </>):null}
+    </>:null}
   </div>;
 }
