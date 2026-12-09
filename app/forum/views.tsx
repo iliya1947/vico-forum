@@ -18,8 +18,8 @@ import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
-import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useRevalidator, useBlocker } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
+import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useRevalidator, useBlocker } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, recordAttentionIndex } from "../settings/administrator-preferences";
@@ -2511,6 +2511,10 @@ export function TopicView({
   const replyEditorMounted = canParticipate || retainedReplyScope === replyScope;
   const [closedReplyResponseVersion, setClosedReplyResponseVersion] = useState<number | null>(null);
   const lastClosedReplyResponse = useRef<unknown>(null);
+  const bestAnswerMenu = useRef<HTMLDetailsElement>(null);
+  const solutionConfirmation = useRef<HTMLElement>(null);
+  const attemptedBestAnswer = useRef<{ scope: string; postId: string; locationKey: string } | null>(null);
+  const solutionNavigationType = useNavigationType();
   const solutionPromptPostId = new URLSearchParams(location.search).get("solutionPrompt");
   const promptedBestAnswerPostId =
     isTopicAuthor
@@ -2580,6 +2584,16 @@ export function TopicView({
     existingPostIds: Set<string>;
   } | null>(null);
   const navigation = useNavigation();
+  useLayoutEffect(() => {
+    if (navigation.state !== "idle") return;
+    const attempt = attemptedBestAnswer.current;
+    attemptedBestAnswer.current = null;
+    if (!attempt || attempt.scope !== replyScope || solutionNavigationType === "POP"
+      || attempt.locationKey === location.key || attempt.postId !== promptedBestAnswerPostId) return;
+    if (bestAnswerMenu.current) bestAnswerMenu.current.open = false;
+    solutionConfirmation.current?.focus({ preventScroll: true });
+  }, [location.key, navigation.state, promptedBestAnswerPostId, replyScope, solutionNavigationType]);
+
   // 409 does not guarantee loader revalidation. Refresh once; never resubmit the reply.
   useEffect(() => {
     if (navigation.state !== "idle" || forumWriteError !== "topicClosed"
@@ -2909,11 +2923,15 @@ export function TopicView({
           {(selectableBestAnswerPosts.length > 0 || canUseAdminPanel || canManageVisibility || canMoveTopic) ? (
             <div className="topic-breadcrumb-actions">
               {selectableBestAnswerPosts.length > 0 ? (
-                <details className="topic-best-answer-tools">
+                <details className="topic-best-answer-tools" ref={bestAnswerMenu}>
                   <summary>{t("selectBestAnswer")}</summary>
                   <div className="topic-best-answer-panel">
                     {selectableBestAnswerPosts.map((post) => (
-                      <Form method="post" className="solution-form topic-best-answer-form" key={post.id}>
+                      <Form method="post" className="solution-form topic-best-answer-form" key={post.id}
+                        onSubmit={event => {
+                          if (event.defaultPrevented) return;
+                          attemptedBestAnswer.current = { scope: replyScope, postId: post.id, locationKey: location.key };
+                        }}>
                         <input type="hidden" name="intent" value="selectBestAnswer" />
                         <input type="hidden" name="operationScope" value="own" />
                         <input type="hidden" name="postId" value={post.id} />
@@ -3003,7 +3021,8 @@ export function TopicView({
         ) : null}
 
         {promptedBestAnswerPostId && (
-          <section id="solution-confirmation" className="solution-confirmation" aria-label={t("problemSolvedPrompt")}>
+          <section id="solution-confirmation" ref={solutionConfirmation} tabIndex={-1}
+            className="solution-confirmation" aria-label={t("problemSolvedPrompt")}>
             <strong>{t("problemSolvedPrompt")}</strong>
             <div className="solution-confirmation-actions">
               <Form method="post" className="solution-form">
