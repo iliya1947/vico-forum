@@ -1394,6 +1394,7 @@ export const reviewedCommonFingerprints = {
   profileOwnerMethods: "035c7106220998a082b9192a88fe66e6c8d2965a5a73f697be55d4087bcb8cb0",
   profileOwnerNone: "97b1f664bd987c9a1675da9327b75e83e0b9e70f6e8773aafbcda20296454846",
   profileOwnerSessionsNote: "05953af91e4a96e8f8f21f7404e5fab1092dd739d5fb538f058266147f09952a",
+  sessionDeviceNotRecorded: "64e06b9bd4b910df993d82a59ffae334f49e9323f347aed4b9cd4ef920c329ba",
   profileOwnerSessionDevice: "638de68b10f88b1bc0832c8ea9926728207c969701570e79843bf2ae7831642c",
   profileOwnerSessionIp: "c729c57d58ad5353da1d52053b6a01afb2afd1ca4aaec84fd24568f7e348eaf5",
   profileOwnerSessionCurrent: "954738f98b869b9d8d3ab5c8387401a1394e6fb364c79c008678c805a3cfebe5",

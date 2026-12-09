@@ -16,7 +16,7 @@ export interface OwnerTargetSession {
   readonly expiresAt: string;
   readonly status: "active" | "expired-retained";
   readonly current: boolean;
-  readonly deviceLabel: string;
+  readonly deviceLabel: string | null;
   readonly recordedIp: string | null;
 }
 export interface OwnerUserProfileSnapshot {

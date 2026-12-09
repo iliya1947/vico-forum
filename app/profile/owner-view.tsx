@@ -78,7 +78,7 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
               <dl>
                 <div><dt>{t("profileOwnerSessionCreated")}</dt><dd><time dateTime={session.createdAt}>{utc(session.createdAt, locale)}</time></dd></div>
                 <div><dt>{t("profileOwnerSessionExpires")}</dt><dd><time dateTime={session.expiresAt}>{utc(session.expiresAt, locale)}</time></dd></div>
-                <div><dt>{t("profileOwnerSessionDevice")}</dt><dd><bdi dir="auto">{session.deviceLabel}</bdi></dd></div>
+                <div><dt>{t("profileOwnerSessionDevice")}</dt><dd><bdi dir="auto">{session.deviceLabel ?? t("sessionDeviceNotRecorded")}</bdi></dd></div>
                 <div><dt>{t("profileOwnerSessionIp")}</dt><dd><bdi>{session.recordedIp ?? t("superAdminHistoryUnknown")}</bdi></dd></div>
               </dl>
             </li>)}</ol> : <p>{t("profileOwnerNone")}</p>}

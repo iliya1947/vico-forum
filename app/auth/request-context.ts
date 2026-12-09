@@ -38,7 +38,7 @@ export interface AccountSecuritySession {
   readonly createdAt: string;
   readonly expiresAt: string;
   readonly current: boolean;
-  readonly deviceLabel: string;
+  readonly deviceLabel: string | null;
 }
 
 export interface AccountSecuritySnapshot {

@@ -220,7 +220,7 @@ export default function SettingsAccountRoute() {
               <ul className="settings-account-sessions">
                 {state.sessions.map(session => <li key={session.id}>
                   <div className="settings-account-session-info">
-                    <strong><bdi dir="auto">{session.deviceLabel}</bdi></strong>
+                    <strong><bdi dir="auto">{session.deviceLabel ?? t("sessionDeviceNotRecorded")}</bdi></strong>
                     {session.current ? <span>{t("settingsSecurityThisSession")}</span> : null}
                     <span>{t("settingsSecuritySessionCreated")}: <time dateTime={session.createdAt}>
                       {formatDate(session.createdAt)}</time></span>
