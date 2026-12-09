@@ -853,6 +853,7 @@ export const canonicalEnglishCatalog = {
     adminUsersPublicProfile: message("adminUsersPublicProfile", "View public profile", "Administrative user directory: adminUsersPublicProfile."),
     adminUsersDetail: message("adminUsersDetail", "User details", "Administrative user directory: adminUsersDetail."),
     adminForumSearch: message("adminForumSearch", "Search by name or ID", "Administrative category/section browsing: adminForumSearch."),
+    adminSearchCharacterLimit: message("adminSearchCharacterLimit", "Search accepts up to {{max}} characters.", "Forum functional feedback: adminSearchCharacterLimit.", ["max"]),
     adminForumSearchSubmit: message("adminForumSearchSubmit", "Search", "Administrative category/section browsing: adminForumSearchSubmit."),
     adminForumMatches: message("adminForumMatches", "Matching items", "Administrative category/section browsing: adminForumMatches."),
     adminForumPaging: message("adminForumPaging", "Forum pages", "Administrative category/section browsing: adminForumPaging."),

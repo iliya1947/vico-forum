@@ -1,5 +1,5 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
-import {Form,Link,useFetcher,useRevalidator,isRouteErrorResponse,useRouteError,useLocation,useParams} from "react-router";
+import {Link,useFetcher,useRevalidator,isRouteErrorResponse,useRouteError,useLocation,useParams} from "react-router";
 import {useEffect,useRef,useState} from "react";
 import type {CategoryCreateResult} from "./structure-actions.server";
 import {ForumRouteError} from "../forum/ui";
@@ -12,6 +12,7 @@ import type {AdminAccess} from "./access";
 import {adminForumPath,adminCategoryPath,adminSectionPath,adminTopicPath,adminBrowsePath} from "./forum-paths";
 import {hiddenQueuePath} from "./visibility-queue-path";
 import {StructureChangeForm} from "./structure-forms";
+import {AdminBrowseSearch} from "./search-controls";
 
 function Counts({locale,category,section}:{locale:string;category?:AdminForumCategory;section?:AdminForumSection}) {
   const {t}=useTranslation("common");const number=new Intl.NumberFormat(locale);
@@ -24,10 +25,8 @@ function Counts({locale,category,section}:{locale:string;category?:AdminForumCat
 function BrowseControls({path,query,page,locale}:{path:string;query:AdminBrowseQuery;page:AdminBrowsePage<unknown>;locale:string}) {
   const {t}=useTranslation("common");
   return <>
-    <Form method="get" action={path} className="admin-forum-search">
-      <label htmlFor="admin-forum-query">{t("adminForumSearch")}</label>
-      <div><input id="admin-forum-query" type="search" name="q" defaultValue={query.search} key={query.search} maxLength={400}/><button type="submit">{t("adminForumSearchSubmit")}</button></div>
-    </Form>
+    <AdminBrowseSearch key={query.search} path={path} id="admin-forum-query" initialSearch={query.search}
+      label="adminForumSearch" submitLabel="adminForumSearchSubmit"/>
     <p>{t("adminForumMatches")}: {new Intl.NumberFormat(locale).format(page.total)}</p>
   </>;
 }

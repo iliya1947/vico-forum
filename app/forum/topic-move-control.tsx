@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useFetcher, useMatches, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -7,6 +7,7 @@ import { forumTopicPath, forumSectionPath } from "./paths";
 import type { TopicMoveContext, DestinationPage, StructureDestination } from "../../db/forum-structure-reader";
 import type { StructureInlineError } from "../admin/structure-inline.server";
 import type { TopicMoveActionResult } from "./topic-move.server";
+import { AdminSearchLimit, adminSearchTooLong } from "../admin/search-controls";
 
 type InlineContext=TopicMoveContext&{readId?:string};
 type InlinePage=DestinationPage&{readId:string};
@@ -29,6 +30,8 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
   const revalidator=useRevalidator();
   const revalidatedReceipt=useRef<unknown>(null);
   const [query,setQuery]=useState("");
+  const searchHint=useId();
+  const searchTooLong=adminSearchTooLong(query);
   const [searched,setSearched]=useState("");
   const [selected,setSelected]=useState("");
   const [retained,setRetained]=useState<StructureDestination|null>(null);
@@ -123,6 +126,10 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
     if(onRefresh)onRefresh();
     else void revalidator.revalidate(); // private direct route reloads F4 guarded context
   };
+  const search=()=>{
+    if(busy||searchTooLong)return;
+    setSearched(query);load(query,"replace");
+  };
   const submit=(event:FormEvent<HTMLFormElement>)=>{
     if(!ready){event.preventDefault();return;}
     setUnknown(false);
@@ -145,12 +152,16 @@ export function TopicMoveForm({locale,context,onRefresh,suspended=false}:{
       <fieldset className="admin-forum-picker">
         <legend>{t("topicMoveDestination")}</legend>
         <label>{t("topicMoveSearch")}
-          <input type="search" value={query} maxLength={400} dir="auto"
-            onChange={e=>setQuery(e.currentTarget.value)}/>
+          <input type="search" value={query} dir="auto" aria-describedby={searchHint}
+            aria-invalid={searchTooLong||undefined} onChange={e=>setQuery(e.currentTarget.value)}
+            onKeyDown={event=>{
+              if(event.key!=="Enter"||event.nativeEvent.isComposing)return;
+              event.preventDefault();
+              search();
+            }}/>
         </label>
-        <button type="button" disabled={busy} onClick={()=>{
-          setSearched(query);load(query,"replace");
-        }}>{t("topicMoveFind")}</button>
+        <AdminSearchLimit id={searchHint} tooLong={searchTooLong}/>
+        <button type="button" disabled={busy||searchTooLong} onClick={search}>{t("topicMoveFind")}</button>
         <label>{t("topicMoveDestination")}
           <select name="targetSectionId" required dir="auto" value={selected}
             disabled={!pageFresh||busy||Boolean(pageError)}

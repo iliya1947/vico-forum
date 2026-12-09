@@ -1,10 +1,11 @@
-import {useCallback,useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {useFetcher,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import type {DestinationPage,StructureDestination} from "../../db/forum-structure-reader";
 import type {StructureChangeResult,StructureIntent} from "./structure-actions.server";
 import type {StructureInlineError} from "./structure-inline.server";
+import {AdminSearchLimit,adminSearchTooLong} from "./search-controls";
 
 type Intent=Exclude<StructureIntent,"createCategory">;
 interface FormProps {
@@ -18,6 +19,8 @@ function CategoryPicker({locale,actorId,selected,onChange}:{
   const routing=useAdministrativeRouting();
   const fetcher=useFetcher<(DestinationPage&{readId:string})|StructureInlineError>();
   const [query,setQuery]=useState("");
+  const hint=useId();
+  const tooLong=adminSearchTooLong(query);
   const [activeQuery,setActiveQuery]=useState("");
   const [items,setItems]=useState<StructureDestination[]>([]);
   const [next,setNext]=useState<string|null>(null);
@@ -55,15 +58,22 @@ function CategoryPicker({locale,actorId,selected,onChange}:{
   },[fetcher.state,fetcher.data,actorId,readId]);
   const error=fetcher.state==="idle"&&fetcher.data?.readId===readId&&"error" in fetcher.data?fetcher.data.error:null;
   const valid=items.find(item=>item.id===selected)??(currentItem?.id===selected?currentItem:null);
+  const search=()=>{
+    if(fetcher.state!=="idle"||tooLong)return;
+    setActiveQuery(query);mode.current="replace";load(query);
+  };
   return <fieldset className="admin-forum-picker">
     <legend>{t("structureDestinationCategory")}</legend>
     <label>{t("structureCategorySearch")}
-      <input type="search" maxLength={400} value={query}
-        onChange={event=>setQuery(Array.from(event.currentTarget.value).slice(0,200).join(""))} dir="auto"/>
+      <input type="search" value={query} aria-describedby={hint} aria-invalid={tooLong||undefined}
+        onChange={event=>setQuery(event.currentTarget.value)} onKeyDown={event=>{
+          if(event.key!=="Enter"||event.nativeEvent.isComposing)return;
+          event.preventDefault();
+          search();
+        }} dir="auto"/>
     </label>
-    <button type="button" disabled={fetcher.state!=="idle"} onClick={()=>{
-      setActiveQuery(query);mode.current="replace";load(query);
-    }}>{t("structureCategorySearchSubmit")}</button>
+    <AdminSearchLimit id={hint} tooLong={tooLong}/>
+    <button type="button" disabled={fetcher.state!=="idle"||tooLong} onClick={search}>{t("structureCategorySearchSubmit")}</button>
     <label>{t("structureDestinationCategory")}
       <select name="targetCategoryId" value={selected} dir="auto" required onChange={event=>{
         const id=event.currentTarget.value;
