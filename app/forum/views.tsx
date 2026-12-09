@@ -1688,7 +1688,8 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           ) : mode !== "signals" ? (
             <EmptyState>{t("attentionPlaceholderEmpty")}</EmptyState>
           ) : cases.length === 0 ? (
-            <EmptyState>{t("helpSolutionsNeedsAttentionEmpty")}</EmptyState>
+            <EmptyState>{t(queue && (queue.page > 0 || queue.hasMore)
+              ? "helpSolutionsNeedsAttentionPageEmpty" : "helpSolutionsNeedsAttentionEmpty")}</EmptyState>
           ) : (
             <ul className="attention-case-list">
               {cases.map(item => <li key={item.type + ":" + item.id}>

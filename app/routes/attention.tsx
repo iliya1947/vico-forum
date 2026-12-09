@@ -17,6 +17,7 @@ import { ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-foru
 import { editorIdentityGuard, forumMutationGuard, mutationFailure, requireForumPermission, requiredFormText, runForumMutation, type ForumMutationError } from "../forum/mutations.server";
 import { AttentionCenterView, type AttentionGroup, type AttentionMode } from "../forum/views";
 import { ForumRouteError } from "../forum/ui";
+import { forumAttentionPath } from "../forum/paths";
 import { complaintQueueContext } from "../complaints/queue-context";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ComplaintStorageUnavailableError } from "../../db/hyperdrive-complaints";
@@ -206,8 +207,22 @@ export async function loader({ request, params, context, url }: {
     canViewHelpAttention, canReadSecurityAttachments, canReviewComplaints, canReviewAppeals,canManageComplaintPriorities, referenceTime: new Date().toISOString() };
 }
 
-export async function action({ request, context }: {
+function helpQueueReturn(locale: string, requestUrl: string, fallbackGroup: "needs-details" | "appeals") {
+  const requested = new URL(requestUrl).searchParams;
+  const group = requested.get("group") as AttentionGroup | null;
+  const page = requested.get("page");
+  const params = new URLSearchParams({
+    mode: "signals",
+    group: requested.getAll("group").length === 1 && group && SIGNAL_GROUPS.has(group) ? group : fallbackGroup,
+  });
+  if (requested.getAll("page").length === 1 && page && /^(?:0|[1-9][0-9]{0,4})$/.test(page)
+    && Number(page) <= 10000) params.set("page", page);
+  return forumAttentionPath(locale) + "?" + params.toString();
+}
+
+export async function action({ request, context, params }: {
   request: Request;
+  params: { locale?: string };
   context: RouterContextProvider;
 }) {
   const denied = forumMutationGuard(request, context);
@@ -259,8 +274,7 @@ export async function action({ request, context }: {
         signalId: caseId, actorId,
         resolution: intent === "acceptHelpSignal" ? "accepted" : "rejected",
       });
-      const url = new URL(request.url);
-      return redirect(url.pathname + url.search);
+      return redirect(helpQueueReturn(params.locale ?? "en", request.url, "needs-details"));
     });
   }
 
@@ -280,8 +294,7 @@ export async function action({ request, context }: {
         topicId, actorId, expectedAppealId: caseId,
         resolution: intent === "acceptHelpDuplicateAppeal" ? "accepted" : "rejected",
       });
-      const url = new URL(request.url);
-      return redirect(url.pathname + url.search);
+      return redirect(helpQueueReturn(params.locale ?? "en", request.url, "appeals"));
     });
   }
   return mutationFailure("invalid", 400);

@@ -1484,6 +1484,7 @@ export const reviewedCommonFingerprints = {
   helpSolutionsNeedsAttentionMode: "585fc6fd28244708bb87dfc5450e3a4fee25edf5819973780dbf1e01d5539981",
   helpSolutionsNeedsAttentionHeading: "2ca0c6e0c484b696ed89ef3f6799664b011dc6084ee94b7f9c1a3b00ed6d62fa",
   helpSolutionsNeedsAttentionEmpty: "410c7b628d2389455fe8c3380114a664d72799f7dc7eae3179a6138e021e14ed",
+  helpSolutionsNeedsAttentionPageEmpty: "2805ef7eee199bd711179eb10310fce92139cb3b56ce66adbafd32b9fa927861",
   helpAttentionAppeals: "7358880c56ab8ac6eaf1486c425f58c1f1e80505cf48a87d7a658922c8b0c055",
   helpAttentionMixed: "ed465930f71d933ede90744055e2e7177e77e65d78a2a3327b637a8ee215e206",
   helpAttentionPendingSignals: "23213f79ee041429bac4c4c4f9f88da8fe66de4f012fb8f70433ed3eb80d5a37",
