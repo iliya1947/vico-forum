@@ -9,7 +9,7 @@ import { isBoundOwner } from "../authorization/owner";
 import { requireSameOrigin } from "../forum/mutations.server";
 import { registrationSettingsContext } from "../settings/request-context";
 import { RegistrationSettingsConflictError, RegistrationSettingsForbiddenError,
-  RegistrationSettingsValidationError } from "../../db/registration-settings";
+  RegistrationSettingsValidationError, RegistrationSettingsVersionExhaustedError } from "../../db/registration-settings";
 import { RegistrationSettingsUnavailableError } from "../../db/hyperdrive-registration-settings";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import {
@@ -22,11 +22,12 @@ import { loader as readCanonicalAuthorization } from "./authorization-admin";
 import { settingsPrivateHeaders } from "./settings";
 
 const authorizationFetcherKey = "settings-forum-authorization";
-type RegistrationError = "invalid" | "forbidden" | "conflict" | "unavailable";
+type RegistrationError = "invalid" | "forbidden" | "conflict" | "unavailable" | "exhausted";
 const registrationErrorMessages = {
   invalid: "settingsRegistrationInvalid",
   forbidden: "settingsRegistrationForbidden",
   conflict: "settingsRegistrationConflict",
+  exhausted: "settingsRegistrationExhausted",
   unavailable: "settingsRegistrationUnavailable",
 } as const;
 
@@ -76,19 +77,23 @@ export async function action({ request, context }: { request: Request; context: 
     return values.length === 1;
   }
   try {
-    await context.get(registrationSettingsContext).update(actorId, {
-      expectedVersion: Number(version[0]),
+    const expectedVersion=Number(version[0]);
+    const saved=await context.get(registrationSettingsContext).update(actorId, {
+      expectedVersion,
       googleRegistrationEnabled: flag("googleRegistrationEnabled"),
       emailRegistrationEnabled: flag("emailRegistrationEnabled"),
     });
-    return data({ ok: true as const }, { headers: settingsPrivateHeaders });
+    return data({ ok: true as const, changed: saved.version!==expectedVersion }, { headers: settingsPrivateHeaders });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) {
       throw new Response("Unauthenticated", { status: 401, headers: settingsPrivateHeaders });
     }
     if (error instanceof RegistrationSettingsValidationError) return failure("invalid", 400);
     if (error instanceof RegistrationSettingsForbiddenError) return failure("forbidden", 403);
-    if (error instanceof RegistrationSettingsConflictError) return failure("conflict", 409);
+    if (error instanceof RegistrationSettingsVersionExhaustedError) return failure("exhausted",409);
+    if (error instanceof RegistrationSettingsConflictError) return data({
+      ok:false as const,error:"conflict" as const,rejectedVersion:Number(version[0]),
+    }, { status:409,headers:settingsPrivateHeaders });
     if (error instanceof RegistrationSettingsUnavailableError) return failure("unavailable", 503);
     throw error;
   }
@@ -97,7 +102,7 @@ export async function action({ request, context }: { request: Request; context: 
 function RegistrationControls({ registration }: {
   registration: { googleRegistrationEnabled: boolean; emailRegistrationEnabled: boolean; version: number };
 }) {
-  const result = useActionData<{ok: boolean; error?: RegistrationError}>();
+  const result = useActionData<{ok: boolean; error?: RegistrationError; rejectedVersion?:number; changed?:boolean}>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const handledConflict = useRef<unknown>(null);
@@ -111,28 +116,36 @@ function RegistrationControls({ registration }: {
     }
   }, [navigation.state, result, revalidator]);
   const { t } = useTranslation("common");
-  const pending = navigation.state !== "idle";
+  const pending=navigation.state!=="idle"||revalidator.state!=="idle";
+  const conflictBlocked=result?.error==="conflict"
+    &&(result.rejectedVersion===undefined||registration.version<=result.rejectedVersion);
+  const blocked=pending||conflictBlocked;
   return <section className="settings-registration" aria-labelledby="settings-registration-heading">
     <h2 id="settings-registration-heading">{t("settingsRegistrationHeading")}</h2>
     <p>{t("settingsRegistrationIntro")}</p>
     {/* Match the sibling Settings forms: terminal 401 belongs to the route boundary. */}
     <Form key={registration.version} method="post" className="settings-registration-form"
-      aria-busy={pending || undefined}>
+      aria-busy={pending || undefined} onSubmit={event=>{if(blocked)event.preventDefault();}}>
       <input type="hidden" name="expectedVersion" value={registration.version} />
       <label className="settings-registration-option">
         <input type="checkbox" name="googleRegistrationEnabled" defaultChecked={registration.googleRegistrationEnabled}
-          disabled={pending} />
+          disabled={blocked} />
         <span>{t("settingsRegistrationGoogle")}</span>
       </label>
       <label className="settings-registration-option">
         <input type="checkbox" name="emailRegistrationEnabled" defaultChecked={registration.emailRegistrationEnabled}
-          disabled={pending} />
+          disabled={blocked} />
         <span>{t("settingsRegistrationEmail")}</span>
       </label>
-      <button type="submit" disabled={pending}>{pending ? t("authPending") : t("settingsRegistrationSave")}</button>
+      <button type="submit" disabled={blocked}>{pending ? t("authPending") : t("settingsRegistrationSave")}</button>
     </Form>
-    {result?.ok ? <p role="status">{t("settingsRegistrationSaved")}</p> : null}
-    {result?.error ? <p role="alert">{t(registrationErrorMessages[result.error])}</p> : null}
+    {result?.ok&&!pending ? <p role="status">{t(result.changed===false
+      ?"settingsRegistrationNoChange":"settingsRegistrationSaved")}</p> : null}
+    {result?.error&&(result.error==="conflict"||!pending)
+      ? <p role="alert">{t(registrationErrorMessages[result.error])}</p> : null}
+    {conflictBlocked?<button type="button" disabled={pending} onClick={()=>void revalidator.revalidate()}>
+      {t("measuresRefresh")}
+    </button>:null}
   </section>;
 }
 
