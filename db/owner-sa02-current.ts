@@ -89,7 +89,25 @@ type AttemptRow={attributed:string;rate_limited:string;patterns:string;unknown:s
   overflow:string;gaps:string;first:Date|null;last:Date|null;
   authenticated_used:string;anonymous_used:string};
 
-export async function readSa02Snapshot(client:Pick<PoolClient,"query">,now:Date,area?:"accounts"|"security"):Promise<Sa02Measured[]> {
+export class OwnerRegistrationSourceInvariantError extends Error {}
+
+export async function readSa02Registration(client:Pick<PoolClient,"query">):Promise<Sa02Measured> {
+  const regs=(await client.query<RegRow>(
+    "select id,google_registration_enabled,email_registration_enabled,version,updated_at "+
+    "from forum_registration_settings")).rows;
+  if(regs.length!==1 || regs[0].id!==1 ||
+     typeof regs[0].google_registration_enabled!=="boolean" ||
+     typeof regs[0].email_registration_enabled!=="boolean" ||
+     !Number.isSafeInteger(regs[0].version) || regs[0].version<1 ||
+     !(regs[0].updated_at instanceof Date) || !Number.isFinite(regs[0].updated_at.getTime()))
+    throw new OwnerRegistrationSourceInvariantError("SA02 registration settings invariant failed");
+  const r=regs[0];
+  return {key:"accounts.registration",values:{googleEnabled:r.google_registration_enabled,
+    emailEnabled:r.email_registration_enabled,version:r.version,
+    updatedAt:r.updated_at.toISOString()},first:r.updated_at};
+}
+
+export async function readSa02Snapshot(client:Pick<PoolClient,"query">,now:Date,area?:"accounts"|"accounts-core"|"security"):Promise<Sa02Measured[]> {
   const items:Sa02Measured[]=[];
   if(area!=="security"){
   const u=(await client.query<UserRow>(
@@ -129,28 +147,16 @@ export async function readSa02Snapshot(client:Pick<PoolClient,"query">,now:Date,
     "select count(*) filter(where expires_at > ($1::timestamptz at time zone 'UTC'))::text active, "+
     "count(*) filter(where expires_at <= ($1::timestamptz at time zone 'UTC'))::text expired, "+
     "min(created_at at time zone 'UTC') first from session",[now])).rows[0];
-  const regs=(await client.query<RegRow>(
-    "select id,google_registration_enabled,email_registration_enabled,version,updated_at "+
-    "from forum_registration_settings")).rows;
-  if(regs.length!==1 || regs[0].id!==1 ||
-     typeof regs[0].google_registration_enabled!=="boolean" ||
-     typeof regs[0].email_registration_enabled!=="boolean" ||
-     !Number.isSafeInteger(regs[0].version) || regs[0].version<1 ||
-     !(regs[0].updated_at instanceof Date))
-    throw new Error("SA02 registration settings invariant failed");
-  const r=regs[0];
   items.push(
     {key:"accounts.users",values:{total:u.total,created24h:u.recent,activeUsers:u.active,
       deactivatedUsers:u.deactivated,retentionPendingUsers:u.pending},first:u.first},
     {key:"accounts.methods",values:{passwordUsers:m.password_users,googleUsers:m.google_users,
       bothUsers:m.both_users},first:m.first},
     {key:"accounts.sessions",values:{active:ss.active,expiredRetained:ss.expired},first:ss.first},
-    {key:"accounts.registration",values:{googleEnabled:r.google_registration_enabled,
-      emailEnabled:r.email_registration_enabled,version:r.version,
-      updatedAt:r.updated_at.toISOString()},first:r.updated_at},
   );
+  if(area!=="accounts-core")items.push(await readSa02Registration(client));
   }
-  if(area!=="accounts"){
+  if(area!=="accounts"&&area!=="accounts-core"){
   const e=(await client.query<EvidenceRow>(
     "select count(*)::text total, count(*) filter(where created_at between "+
     "$1::timestamptz-interval '24 hours' and $1::timestamptz)::text recent,"+

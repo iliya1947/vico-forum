@@ -104,6 +104,20 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       env as Env & AuthMailEnvironment, context, import.meta.env.DEV ? "local" : "production",
     ));
     const { localizationConnectionString, webConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
+    const ownerUserId = validOwnerUserId((env as Env & { VICO_OWNER_USER_ID?: string }).VICO_OWNER_USER_ID);
+    const ownerMonitoring = createHyperdriveOwnerSystem(webConnectionString, import.meta.env.MODE, ownerUserId);
+    const recordResponse = (response: Response): Response => {
+      // Record actual 5xx responses only; no URL, body, or credentials.
+      if (response.status >= 500 && response.status <= 599 && executionContext?.waitUntil) {
+        const latency = performance.now() - requestStarted;
+        try {
+          executionContext.waitUntil(ownerMonitoring.recordRequestFailure(response.status, latency).catch(() => undefined));
+        } catch {
+          // Best-effort telemetry must not replace the actual response.
+        }
+      }
+      return response;
+    };
     const operational=createHyperdriveOperationalRecording(webConnectionString);
     const ingress = captureAttemptIngressSource(request);
     const collector = new RequestAttemptCollector(ingress,
@@ -131,12 +145,11 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       facts.setResolvedActor(authSessionForRequest(context)?.user.id);
     } catch (error) {
       if (!(error instanceof AuthSessionUnavailableError)) throw error;
-      return new Response("Service unavailable. Please try again.", {
+      return recordResponse(new Response("Service unavailable. Please try again.", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-      });
+      }));
     }
-    const ownerUserId = validOwnerUserId((env as Env & { VICO_OWNER_USER_ID?: string }).VICO_OWNER_USER_ID);
     const measureAdmission = withOwnerUserMeasureAdmission(ownerUserId);
     context.set(forumReaderContext, createHyperdriveForumReader(webConnectionString));
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
@@ -162,7 +175,6 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(registrationSettingsContext, createHyperdriveRegistrationSettings(webConnectionString, ownerUserId));
     context.set(userLocaleWriterContext, createHyperdriveUserLocale(webConnectionString));
     context.set(userPrivacyContext, createHyperdriveUserPrivacy(webConnectionString));
-    const ownerMonitoring = createHyperdriveOwnerSystem(webConnectionString, import.meta.env.MODE, ownerUserId);
     context.set(ownerSystemMonitoringContext, ownerMonitoring);
     context.set(ownerSa02MonitoringContext, ownerMonitoring);
     context.set(ownerNativeMonitoringContext, ownerMonitoring);
@@ -196,13 +208,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(ownerOverviewMonitoringContext,createHyperdriveOwnerOverview(webConnectionString,localizationConnectionString,ownerUserId,import.meta.env.MODE,integrationRuntimeFacts,requiredLocalization.current));
     const response = await requestHandler(request, context);
     const finalResponse = protectFrameworkFailure(request, response);
-    // Record actual 5xx response outcomes only; never request URLs, bodies or credentials.
-    // Passive telemetry is best-effort, not a veto for the regular response.
-    if (response.status >= 500 && response.status <= 599 && executionContext?.waitUntil) {
-      executionContext.waitUntil(ownerMonitoring.recordRequestFailure(response.status, performance.now() - requestStarted)
-        .catch(() => undefined));
-    }
-    return withAuthSessionCookies(finalResponse, authHeaders);
+    return recordResponse(withAuthSessionCookies(finalResponse, authHeaders));
     } finally {
       // A failure or early 503 still finalizes the bounded collector. Never
       // replace the original HTTP response/exception with telemetry failure.

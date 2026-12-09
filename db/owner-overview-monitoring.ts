@@ -1,8 +1,8 @@
 import type {Pool,PoolClient,ClientBase} from "pg";
 import {readSystemSnapshot} from "./owner-system-monitoring";
 import {PostgresOwnerSystemHistory} from "./owner-system-history";
-import {readSa02Snapshot} from "./owner-sa02-current";
-import {readNativeMonitor} from "./owner-native-current";
+import {OwnerRegistrationSourceInvariantError,readSa02Registration,readSa02Snapshot} from "./owner-sa02-current";
+import {nativeMonitorObservationValues,readNativeMonitor} from "./owner-native-current";
 import {readTaskSource} from "./owner-task-monitoring";
 import {readFileSource,readRetainedStorageSamples} from "./owner-file-monitoring";
 import {readLocalizationSource,readLocalizationBudget,OwnerLocalizationUnavailableError} from "./owner-localization-monitoring";
@@ -22,7 +22,7 @@ type ValueMap=Partial<Record<OwnerMonitorKey,OverviewValues>>;
 type SourceCode=OverviewSource["code"];
 function unavailable(error:unknown):SourceCode|null{
   if(error instanceof OverviewBudgetError||error instanceof OwnerLocalizationUnavailableError)return "deadline";
-  if(error instanceof RegistryIntegrityError)return "source-incompatible";
+  if(error instanceof RegistryIntegrityError||error instanceof OwnerRegistrationSourceInvariantError)return "source-incompatible";
   const seen=new Set<unknown>();let current=error;
   while(current&&typeof current==="object"&&!seen.has(current)){
     seen.add(current);const code=String((current as {code?:unknown}).code);
@@ -52,10 +52,10 @@ const fields:Partial<Record<OwnerMonitorKey,readonly string[]>>={
   "integrations.translation":["generationEnabled","providerWired","consumerWired","actualPending","actualFailed"],
 };
 const areaSources:Record<OwnerMonitorArea,readonly string[]>={
-  system:["system"],accounts:["accounts"],security:["security"],forum:["forum"],
-  administration:["administration","accounts"],moderation:["moderation"],notifications:["notifications"],
+  system:["system"],accounts:["accounts","registration"],security:["security"],forum:["forum"],
+  administration:["administration","registration"],moderation:["moderation"],notifications:["notifications"],
   background:["tasks","files"],files:["files"],localization:["localization","budget"],
-  data:["data","accounts","terminal-coverage"],integrations:["configuration","system","accounts","storage","localization","tasks"],
+  data:["data","accounts","terminal-coverage"],integrations:["configuration","system","accounts","registration","storage","localization","tasks"],
 };
 /** Shared read snapshots, pure existing source functions, no public endpoint fan-out. */
 export class PostgresOwnerOverview {
@@ -102,22 +102,25 @@ export class PostgresOwnerOverview {
       system=await group("system",()=>readSystemSnapshot(read,this.mode,now));
       if(system)for(const m of system.monitors)values[m.key]=m.values;
       for(const area of ["accounts","security"] as const){
-        const snapshot=await group(area,()=>readSa02Snapshot(read,now,area));
+        const snapshot=await group(area,()=>readSa02Snapshot(read,now,area==="accounts"?"accounts-core":area));
         if(snapshot)for(const m of snapshot)add(m.key,m.values,"database",m.key==="accounts.users"?2:1);
+      }
+      const registration=await group("registration",()=>readSa02Registration(read));
+      if(registration){
+        add(registration.key,registration.values);
+        add("administration.registration",{...registration.values,updatedAt:String(registration.values.updatedAt).replace(/Z$/,"000Z")});
       }
       for(const area of ["forum","administration","moderation","notifications"] as const){
         const snapshot=await group(area,async()=>{
-          const result:Array<{key:OwnerMonitorKey;value:OverviewValues}>=[];
+          const result:Array<{key:Parameters<typeof nativeMonitorObservationValues>[0];value:OverviewValues}>=[];
           for(const key of NATIVE_MONITORS[area]){
-            if(key==="administration.registration")continue; // The same registration row is already read.
+            if(key==="administration.registration")continue; // This dependency has its own savepoint.
             result.push({key,value:await readNativeMonitor(read,key,now,this.owner)});
           }
           return result;
         });
-        if(snapshot)for(const m of snapshot)add(m.key,m.value);
+        if(snapshot)for(const m of snapshot)add(m.key,nativeMonitorObservationValues(m.key,m.value));
       }
-      const registration=values["accounts.registration"];
-      if(registration)add("administration.registration",{...registration,updatedAt:String(registration.updatedAt).replace(/Z$/,"000Z")});
       const tasks=await group("tasks",()=>readTaskSource(read,at));if(tasks)add("background.translation",tasks);
       const files=await group("files",()=>readFileSource(read,at));if(files)for(const key of ["files.assets","files.operations","background.attachments"] as const)add(key,files[key]);
       const budgetSource=await group("budget",()=>readLocalizationBudget(read,until));
@@ -130,7 +133,7 @@ export class PostgresOwnerOverview {
       if(terminal)terminalCoverage={status:Object.values(terminal).some(n=>BigInt(n)>0n)?"limited":"measured",observedAt:at,values:terminal};
       const slots=await group("storage",()=>readRetainedStorageSamples(read,at));
       const pendingRetainedSlots=slots?String(slots.filter(s=>s.sample!==null).length):undefined;
-      const history=await group("recent",()=>new PostgresOwnerSa02History(read).readTimeline({limit:5}));if(history)recent=history;
+      const history=await group("recent",()=>new PostgresOwnerSa02History(read).readTimeline({limit:5},"events"));if(history)recent=history;
       const sampleRows=await group("sample-coverage",async()=>(await read.query<{key:OwnerMonitorKey;first:Date|null;last:Date|null}>("select monitor_key key,min(observed_at) first,max(observed_at) last from owner_monitor_observations where resource_scope='global' group by monitor_key")).rows);
       if(sampleRows)samples=sampleRows.filter(r=>Object.values(OWNER_MONITORS).some(keys=>(keys as readonly string[]).includes(r.key))).map(r=>({key:r.key,first:r.first?instant(r.first):null,last:r.last?instant(r.last):null}));else coverageUnavailable=true;
       await c.query("commit");begun=false;webReadable=true;
@@ -173,7 +176,12 @@ export class PostgresOwnerOverview {
       }catch{recording="unavailable";}
       if(system)for(const m of system.monitors)try{
         const recorded=await new PostgresOwnerSystemHistory(this.web).recordObservation({monitorKey:m.key,resourceScope:"global",source:m.source,schemaVersion:1,quality:"measured",value:m.values});
-        void recorded;
+        const at=recorded.observedAt;
+        const sample=samples.find(s=>s.key===m.key);
+        if(sample){
+          if(sample.first===null||at<sample.first)sample.first=at;
+          if(sample.last===null||at>sample.last)sample.last=at;
+        }else samples.push({key:m.key,first:at,last:at});
       }catch{recording="unavailable";}
     }else recording="unavailable";
     const areas:OverviewArea[]=Object.keys(OWNER_MONITORS).map(name=>{

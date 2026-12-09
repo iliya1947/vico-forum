@@ -615,6 +615,7 @@ export const canonicalEnglishCatalog = {
     sa06Priority3: message("sa06Priority3", "Open cases at priority 3", "SA06 fixed Owner native monitoring, retained source facts and coverage."),
     sa06Unread: message("sa06Unread", "Unread notifications", "SA06 fixed Owner native monitoring, retained source facts and coverage."),
     sa06Read: message("sa06Read", "Notifications with a first-read time", "SA06 fixed Owner native monitoring, retained source facts and coverage."),
+    sa06MarkedRead: message("sa06MarkedRead", "Notifications marked as read", "Forum functional feedback: sa06MarkedRead."),
     sa06OldestUnreadAt: message("sa06OldestUnreadAt", "Oldest retained unread notification", "SA06 fixed Owner native monitoring, retained source facts and coverage."),
     sa06OldestUnreadAgeSeconds: message("sa06OldestUnreadAgeSeconds", "Age of oldest unread notification in seconds", "SA06 fixed Owner native monitoring, retained source facts and coverage."),
     sa06ValidTargets: message("sa06ValidTargets", "Notifications with valid target references", "SA06 fixed Owner native monitoring, retained source facts and coverage."),

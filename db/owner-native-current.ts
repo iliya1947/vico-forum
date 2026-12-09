@@ -106,7 +106,11 @@ const FIELDS: Record<NativeMonitorKey, Record<string, string>> = {
     signals: count("forum_help_signals"),
     ...Object.fromEntries(SIGNAL_STATES.map(status => [status, count("forum_help_signals", `status='${status}'`)])),
     ...Object.fromEntries(SIGNAL_KINDS.map((kind,i) => [`signalKind${i}`, count("forum_help_signals", `kind='${kind}'`)])),
-    actionableSignals: count("forum_help_signals s join forum_topics t on t.id=s.topic_id", `s.status='pending' and t.section_id='${HELP_SOLUTIONS_SERVICE_SECTION_ID}'`),
+    actionableSignals: count("forum_help_signals s join forum_topics t on t.id=s.topic_id",
+      `s.status='pending' and t.section_id='${HELP_SOLUTIONS_SERVICE_SECTION_ID}' and not t.is_hidden
+        and (s.target_post_id is null or exists(
+          select 1 from forum_posts p where p.id=s.target_post_id and p.topic_id=t.id and not p.is_hidden
+        ))`),
     pendingDuplicateAppeals: count("forum_help_duplicate_appeals a join forum_help_duplicate_relationships r on r.id=a.relationship_id", "a.status='pending' and r.removed_at is null"),
     retainedDuplicateAppeals: count("forum_help_duplicate_appeals"), activeDuplicates: count("forum_help_duplicate_relationships", "removed_at is null"),
   },
@@ -120,6 +124,7 @@ const FIELDS: Record<NativeMonitorKey, Record<string, string>> = {
   },
   "notifications.inbox": {
     total: count("forum_reply_notifications"), unread: count("forum_reply_notifications", "read_at is null"), read: count("forum_reply_notifications", "read_at is not null"),
+    firstReadTimeProven: count("forum_reply_notifications", "read_at is not null and isfinite(read_at) and read_at>=created_at"),
     ...Object.fromEntries(NOTIFICATION_KINDS.map((kind,i) => [`notificationKind${i}`, count("forum_reply_notifications", `kind='${kind}'`)])),
     oldestUnreadAt: `(select to_char(min(created_at) at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') from forum_reply_notifications where read_at is null)`,
     oldestUnreadAgeSeconds: `(select case when min(created_at) is not null then greatest(0,floor(extract(epoch from (${at}-min(created_at)))))::text end from forum_reply_notifications where read_at is null)`,
@@ -130,7 +135,7 @@ const FIELDS: Record<NativeMonitorKey, Record<string, string>> = {
 export function nativeMonitorFields(key:NativeMonitorKey):readonly string[]{return Object.keys(FIELDS[key]);}
 const NON_COUNTS = new Set(["googleEnabled","emailEnabled","version","updatedAt","oldestUnreadAt","settingsVersion",...REASONS.map((_,i)=>"weight"+i)]);
 function checkedValues(key: NativeMonitorKey, value: Record<string, NativeMonitorScalar>) {
-  const fields = [...nativeMonitorFields(key),...(key==="administration.authorization"?["catalogPermissions"]:[]),...(key==="notifications.inbox"?["missingTargets"]:[])];
+  const fields = [...nativeMonitorFields(key),...(key==="administration.authorization"?["catalogPermissions"]:[]),...(key==="notifications.inbox"?["missingTargets","notificationReadTime"]:[])];
   if(Object.keys(value).length!==fields.length || Object.keys(value).some(name=>!fields.includes(name)))throw new Error("Unexpected Owner monitor fields");
   for(const [name,v] of Object.entries(value)){
     if(NON_COUNTS.has(name)){
@@ -140,6 +145,15 @@ function checkedValues(key: NativeMonitorKey, value: Record<string, NativeMonito
     }else if(!(name==="oldestUnreadAgeSeconds"&&v===null)&&(typeof v!=="string"||!/^\d+$/.test(v)))throw new Error("Invalid exact Owner monitor count");
   }
   if(new TextEncoder().encode(JSON.stringify(value)).length>8192)throw new Error("Oversized Owner snapshot");
+}
+
+/** Keep the existing schema-v1 observation fields; the read-time split is Current-only. */
+export function nativeMonitorObservationValues(key:NativeMonitorKey,values:Record<string,NativeMonitorScalar>) {
+  if(key!=="notifications.inbox")return values;
+  const observation={...values};
+  delete observation.firstReadTimeProven;
+  delete observation.notificationReadTime;
+  return observation;
 }
 
 /** One area's fixed sources, one DB clock/snapshot; observation writes follow COMMIT. */
@@ -163,7 +177,7 @@ export class PostgresOwnerNativeCurrent {
     let recording:NativeCurrentState["recording"]="available";const monitors:NativeCurrentMonitor[]=[];
     for(const item of measured){
       let itemRecording:NativeCurrentMonitor["recording"]="available",first:string|null=null,last:string|null=null;
-      try{await recordOwnerMonitorSnapshot(this.pool,item.key,item.values);}catch{itemRecording="unavailable";}
+      try{await recordOwnerMonitorSnapshot(this.pool,item.key,nativeMonitorObservationValues(item.key,item.values));}catch{itemRecording="unavailable";}
       try{
         const row=(await this.pool.query<{first:Date|null;last:Date|null}>(nativeHistoryCoverageSql(item.key),[item.key])).rows[0];
         first=row.first?.toISOString()??null;last=row.last?.toISOString()??null;
@@ -179,7 +193,10 @@ export async function readNativeMonitor(c:Pick<PoolClient,"query">,key:NativeMon
     const values=(await c.query<Record<string,NativeMonitorScalar>>(`with clock as(select $1::timestamptz at,$2::text owner_id) select ${select(FIELDS[key])}`,[now,ownerUserId])).rows[0];
     if(!values)throw new Error("Missing aggregate snapshot");
     if(key==="administration.authorization")values.catalogPermissions=String(PERMISSION_CATALOG.length);
-    if(key==="notifications.inbox")values.missingTargets=(BigInt(values.total as string)-BigInt(values.validTargets as string)).toString();
+    if(key==="notifications.inbox"){
+      values.missingTargets=(BigInt(values.total as string)-BigInt(values.validTargets as string)).toString();
+      values.notificationReadTime=(BigInt(values.read as string)-BigInt(values.firstReadTimeProven as string)).toString();
+    }
     checkedValues(key,values);
     return values;
   }
