@@ -48,6 +48,8 @@ export function createHyperdriveUiTranslationStore(
   reportDegraded: UiTranslationStoreDegradedReporter = defaultDegradedReporter,
 ): UiTranslationStore & TranslationBundleReader {
   let circuitOpen = false;
+  let compiledCircuitOpen = false;
+  let rawRescueSpent = false;
   let reportedDegraded = false;
   const reads = new Map<string, Promise<readonly PersistentUiTranslationRow[]>>();
   const bundleReads = new Map<string, Promise<CompiledNamespaceBundle | undefined>>();
@@ -81,6 +83,12 @@ export function createHyperdriveUiTranslationStore(
   ): Promise<readonly PersistentUiTranslationRow[]> => {
     if (locale === "en" || namespaces.length === 0) return [];
     if (circuitOpen) return [];
+    // A compiled-only failure admits one new raw read per request. Existing
+    // successful or in-flight raw reads still share their exact cached promise.
+    if (compiledCircuitOpen) {
+      if (rawRescueSpent) return [];
+      rawRescueSpent = true;
+    }
     try {
       return await withStore((store) => store.raw.readApproved(locale, namespaces));
     } catch (error) {
@@ -109,7 +117,7 @@ export function createHyperdriveUiTranslationStore(
       let pending = bundleReads.get(key);
       if (!pending) {
         pending = (async () => {
-          if (circuitOpen) return undefined;
+          if (circuitOpen || compiledCircuitOpen) return undefined;
           try {
             return await withStore((store) => store.bundles.read(locale, namespace, generationPolicyVersion));
           } catch (error) {
@@ -119,7 +127,11 @@ export function createHyperdriveUiTranslationStore(
             }
             const reason = classifyReadFailure(error);
             if (!reason) throw error;
-            circuitOpen = true;
+            if (reason === "schema-mismatch" || reason === "timeout") {
+              compiledCircuitOpen = true;
+            } else {
+              circuitOpen = true;
+            }
             reportOnce(reason);
             return undefined;
           }
