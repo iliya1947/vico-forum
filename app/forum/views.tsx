@@ -2311,14 +2311,15 @@ export function TopicView({
   const [editRecovery, setEditRecovery] = useState<{
     topicId: string; loaderRevisionId: string; post: PostEditConflictData["post"]; completedOperationId?: string;
   } | null>(null);
-  const recoveredActionRef = useRef<PostEditConflictData | null>(null);
-  useEffect(() => {
-    if (!actionData || !("operation" in actionData) || actionData.operation !== "postEdit" || !("error" in actionData)
-      || recoveredActionRef.current === actionData) return;
-    recoveredActionRef.current = actionData;
+  const [recoveredAction, setRecoveredAction] = useState<PostEditConflictData | null>(null);
+  // Reconcile a new conflict before committing a render with an older body
+  // presentation. A repeat loader render must not reapply an old action.
+  if (actionData && "operation" in actionData && actionData.operation === "postEdit" && "error" in actionData
+    && recoveredAction !== actionData) {
+    setRecoveredAction(actionData);
     const baseline = loadedTopic.posts.find((post): post is ForumVisibleThreadPost => post.kind !== "hidden" && post.id === actionData.post.id);
     if (baseline) setEditRecovery({ topicId: loadedTopic.id, loaderRevisionId: baseline.body.id, post: actionData.post, completedOperationId: actionData.completedOperationId });
-  }, [actionData, loadedTopic]);
+  }
   // A new loader snapshot supersedes recovery data; later failed submissions do not.
   const recoveryBaseline = editRecovery?.topicId === loadedTopic.id
     ? loadedTopic.posts.find((post): post is ForumVisibleThreadPost => post.kind !== "hidden" && post.id === editRecovery.post.id && post.body.id === editRecovery.loaderRevisionId)
@@ -2331,7 +2332,11 @@ export function TopicView({
   const topic = recoveredPost ? {
     ...loadedTopic, posts: loadedTopic.posts.map((post) => post.id === recoveredPost.id ? recoveredPost : post),
   } : loadedTopic;
-  const generationByContentId = new Map(generationUnits.map((unit) => [unit.contentId, unit]));
+  const currentGenerationUnits = recoveredPost
+    ? generationUnits.filter((unit) => unit.contentType !== "post-body"
+      || unit.contentId !== recoveredPost.id || unit.revisionId === recoveredPost.body.id)
+    : generationUnits;
+  const generationByContentId = new Map(currentGenerationUnits.map((unit) => [unit.contentId, unit]));
   const titleGenerationUnit = generationByContentId.get(topic.id);
   const presentedPosts = new Map(postPresentations.map((presentation) => [presentation.contentId, presentation]));
   const correctionError = actionData
@@ -2807,7 +2812,7 @@ export function TopicView({
   return (
     <ContentGenerationNavigationBoundary
       pageIdentity={JSON.stringify([locale, topic.id])}
-      units={generationUnits}
+      units={currentGenerationUnits}
     >
       <ForumShell locale={locale} variant="topic">
         <div className="topic-breadcrumb-row">
@@ -3009,6 +3014,14 @@ export function TopicView({
               const isRevealed = !blockSnapshotIsStale && revealedBlockedPosts.scope === blockScope
                 && revealedBlockedPosts.ids.includes(post.id);
               const postCollapsed = blockSnapshotIsStale || (isBlockedAuthor && !isRevealed);
+              // Recovery only replaces a presentation for a different revision.
+              // A conflict can also concern attachments, without changing the body.
+              const recoveryNeedsOriginal = recoveredPost?.id === post.id && postPresentation.revisionId !== post.body.id;
+              const showsTranslation = !recoveryNeedsOriginal && postPresentation.selected === "translation";
+              const inlineAttachments = postCollapsed ? [] : (post.attachments ?? []).map((attachment) => ({
+                ...attachment,
+                url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+              }));
               const outdatedReason = post.solutionModerationStatus === "outdated"
                 ? post.solutionOutdatedReasonKind === "best-answer-replaced"
                   ? t("helpSolutionOutdatedReasonBestAnswerReplaced")
@@ -3183,15 +3196,12 @@ export function TopicView({
                     ) : (
                     <div
                       data-message-body
-                      className={postPresentation.selected === "translation"
+                      className={showsTranslation
                         ? "topic-message-body has-translation"
                         : "topic-message-body"}
                     >
-                      <ForumInlineAttachmentProvider attachments={(post.attachments ?? []).map((attachment) => ({
-                        ...attachment,
-                        url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
-                      }))}>
-                        <PostBodyContent presentation={recoveredPost?.id === post.id ? {
+                      <ForumInlineAttachmentProvider attachments={inlineAttachments}>
+                        <PostBodyContent presentation={recoveryNeedsOriginal ? {
                           ...postPresentation, selected: "original", content: post.body.originalContent,
                           originalContent: post.body.originalContent,
                           contentLocale: post.body.sourceLocale === "und" ? undefined : post.body.sourceLocale,
@@ -3313,7 +3323,11 @@ export function TopicView({
                         )}
                       </div>
 
-                      {!postCollapsed && <PostBodyTranslationControls presentation={postPresentation} />}
+                      {!postCollapsed && showsTranslation && (
+                        <ForumInlineAttachmentProvider attachments={inlineAttachments}>
+                          <PostBodyTranslationControls presentation={postPresentation} />
+                        </ForumInlineAttachmentProvider>
+                      )}
                       <MessageQuickActions locale={locale} topicId={topic.id} postId={post.id}
                         revisionId={post.body.id} sourceLocale={post.body.sourceLocale}
                         actorId={watchActorId} canHideVisibility={canManageVisibility}
