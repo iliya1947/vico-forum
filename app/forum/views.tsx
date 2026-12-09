@@ -2862,7 +2862,9 @@ export function TopicView({
           ) : null}
         </div>
 
-        {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} revisionId={topic.title.id} />}
+        {canSubmitComplaint && canShowTopicPrivateSnapshot && watchActorId && (
+          <ComplaintSubmissionForm key={JSON.stringify([watchActorId, topic.id])} accountId={watchActorId} locale={locale} topicId={topic.id} revisionId={topic.title.id} />
+        )}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
         {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (
           ("operation" in actionData && actionData.operation === "postEdit")
@@ -3407,7 +3409,9 @@ export function TopicView({
                       </details>
                     ) : null}
 
-                    {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} postId={post.id} revisionId={post.body.id} />}
+                    {canSubmitComplaint && canShowTopicPrivateSnapshot && watchActorId && (
+                      <ComplaintSubmissionForm key={JSON.stringify([watchActorId, topic.id, post.id])} accountId={watchActorId} locale={locale} topicId={topic.id} postId={post.id} revisionId={post.body.id} />
+                    )}
                     {outdatedReason ? (
                       <div className="solution-outdated-reason">
                         <strong>{t("helpSolutionOutdatedReasonLabel")}</strong>

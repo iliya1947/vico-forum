@@ -1,9 +1,10 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {useFetcher,useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
 import {authSessionForRequest} from "../auth/request-context";
+import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import {complaintAppealContext} from "../complaints/appeal-context";
 import {readAppealForm} from "../complaints/appeal.server";
-import {complaintHttpError,complaintCommandFailure,complaintPrivateHeaders} from "../complaints/queue.server";
+import {complaintHttpError,complaintCommandFailure,complaintPrivateHeaders,requireComplaintViewAccount} from "../complaints/queue.server";
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
 import {ForumShell,ForumRouteError} from "../forum/ui";
 import {appealFeedbackKey,type AppealCommandError} from "../complaints/appeal-feedback";
@@ -18,7 +19,7 @@ export async function loader({params,context}:{params:{caseId?:string;locale?:st
   const session=authSessionForRequest(context);
   if(!session)throw new Response("Unauthorized",{status:401,headers:complaintPrivateHeaders});
   const result=await context.get(complaintAppealContext).ownResult(session.user.id,complaintId(params.caseId));
-  return {locale:params.locale??"en",result:{...result,decidedAt:new Date(result.decidedAt).toISOString(),
+  return {accountId:session.user.id,locale:params.locale??"en",result:{...result,decidedAt:new Date(result.decidedAt).toISOString(),
     appeals:result.appeals.map(a=>({...a,resolvedAt:a.resolvedAt?new Date(a.resolvedAt).toISOString():null}))}};
  }catch(error){return complaintHttpError(error);}
 }
@@ -26,8 +27,9 @@ export async function action({request,params,context}:{request:Request;params:{c
  try{
   const session=authSessionForRequest(context);
   if(!session)throw new Response("Unauthorized",{status:401,headers:complaintPrivateHeaders});
-  const form=await readAppealForm(request,32768,["intent","decisionId","operationId","argument"]);
+  const form=await readAppealForm(request,32768,["intent","decisionId","operationId","argument","expectedUserId"]);
   if(form.get("intent")!=="appeal")throw new ComplaintInputError("invalid intent");
+  requireComplaintViewAccount(form,session.user.id);
   const result=await context.get(complaintAppealContext).submit(session.user.id,{
     caseId:complaintId(params.caseId),decisionId:complaintId(form.get("decisionId")),
     operationId:complaintId(form.get("operationId")),argument:form.get("argument")!});
@@ -35,7 +37,13 @@ export async function action({request,params,context}:{request:Request;params:{c
  }catch(error){return complaintCommandFailure(error);}
 }
 export default function ComplaintResultRoute(){
- const {locale,result}=useLoaderData<typeof loader>();const {t}=useTranslation("common");
+ const data=useLoaderData<typeof loader>();
+ if(!useOwnerSnapshot(data,data.accountId))return null;
+ // Draft, operation nonce and fetcher receipt belong to one participant/case.
+ return <ComplaintResultView key={JSON.stringify([data.accountId,data.result.caseId])} {...data}/>;
+}
+function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoaderData<typeof loader>>){
+ const {t}=useTranslation("common");
  const appeal=useFetcher<{ok?:true;appealId?:string;operationId?:string;error?:AppealCommandError}>();
  const [argument,setArgument]=useState("");const nonce=useRef("");const ack=useRef("");
  useEffect(()=>{if(appeal.data?.ok&&appeal.data.operationId===nonce.current&&ack.current!==nonce.current){
@@ -67,6 +75,7 @@ export default function ComplaintResultRoute(){
   </li>)}</ul>
   {result.canAppeal?<appeal.Form method="post" onSubmit={onSubmit}>
     <input type="hidden" name="intent" value="appeal"/>
+    <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="decisionId" value={result.decisionId}/>
     <input type="hidden" name="operationId" defaultValue=""/>
     <label>{t("complaintAppealArgument")}<textarea name="argument" required value={argument}
