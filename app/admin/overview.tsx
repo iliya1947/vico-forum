@@ -33,7 +33,7 @@ export function AdminOverview({locale,access,counts,recent}: {locale: string; ac
           <p>{t("adminStatsUnavailable")}</p><Link reloadDocument to={routing.admin.overview(locale)}>{t("adminRetry")}</Link>
         </div>}
       </section> : null}
-      {access.canReadHistory ? <RecentHistory locale={locale} recent={recent ?? null}/> : null}
+      {access.canReadHistory ? <RecentHistory locale={locale} recent={recent ?? null} canReadForum={access.canReadForum}/> : null}
     </section>
   </AdminShell>;
 }
