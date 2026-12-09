@@ -326,9 +326,9 @@ export function OwnMeasureDetail({locale,measure,appealId,feedback}:{
   </ForumShell>;
 }
 
-export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget,createId,
+export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsPage=0,requestedTarget,createId,
   access,maySelectAdministrativeRestrictions=false,feedback}:{
-  locale:string;target:UserMeasureTargetView|null;pendingAppeals?:UserMeasurePendingAppealPage|null;
+  locale:string;target:UserMeasureTargetView|null;pendingAppeals?:UserMeasurePendingAppealPage|null;pendingAppealsPage?:number;
   requestedTarget:string;createId:string;
   access:AdminAccess;maySelectAdministrativeRestrictions?:boolean;feedback:Feedback;
 }) {
@@ -355,7 +355,10 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget
               {t("measuresPendingOpen")} #{appeal.ordinal}
             </Link></p>
           </li>)}
-        </ol>:<p>{t("measuresPendingNone")}</p>}
+        </ol>:<>
+          <p>{t(pendingAppealsPage>0||pendingAppeals.nextPage!==null ? "measuresPendingPageEmpty" : "measuresPendingNone")}</p>
+          {pendingAppealsPage>0&&<Link to={adminMeasuresPath(locale,routing)}>{t("measuresPendingFirst")}</Link>}
+        </>}
         {pendingAppeals.nextPage!==null&&<Link
           to={adminMeasuresPath(locale,routing)+"?page="+(pendingAppeals.nextPage+1)}>
           {t("measuresPendingMore")}</Link>}

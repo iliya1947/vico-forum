@@ -940,6 +940,8 @@ export const canonicalEnglishCatalog = {
     measuresAdmin: message("measuresAdmin", "User measures", "AP-10 measures: measuresAdmin."),
     measuresPendingHeading: message("measuresPendingHeading", "Pending measure appeals", "AP-10 measures: measuresPendingHeading."),
     measuresPendingNone: message("measuresPendingNone", "No pending measure appeals available.", "AP-10 measures: measuresPendingNone."),
+    measuresPendingPageEmpty: message("measuresPendingPageEmpty", "There are no appeals to display on this page.", "Empty page in the current viewer\u2019s pending measure appeals queue."),
+    measuresPendingFirst: message("measuresPendingFirst", "Go to the first page of appeals", "Return to the first page after visiting an empty pending appeals page."),
     measuresPendingOpen: message("measuresPendingOpen", "Review appeal", "AP-10 measures: measuresPendingOpen."),
     measuresPendingMore: message("measuresPendingMore", "Next pending appeals", "AP-10 measures: measuresPendingMore."),
     measuresDurationMode: message("measuresDurationMode", "Duration", "AP-10 measures: measuresDurationMode."),
