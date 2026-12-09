@@ -233,7 +233,7 @@ export interface ForumNotificationSummary {
   actorIdentityKind?: "deleted";
   /** Retained reply/mention with a currently hidden or absent source. */
   unavailable?: true;
-  topicId:string|null;topicTitle:string|null;postId:string|null;caseId?:string|null;appealId?:string|null;
+  topicId:string|null;topicTitle:string|null;topicSourceLocale?:string|null;postId:string|null;caseId?:string|null;appealId?:string|null;
   createdAt:Date;readAt:Date|null;
 }
 export interface ForumNotificationPage {
@@ -2007,7 +2007,7 @@ export class DrizzleForumRepository {
           actor.deactivated_at as "actorDeactivatedAt",
           actor.deactivated_by_user_id as "actorDeactivatedByUserId",
           actor.retain_at_least_until as "actorRetainAtLeastUntil",
-          topic.id as "topicId",title.original_content as "topicTitle",
+          topic.id as "topicId",title.original_content as "topicTitle",title.source_locale as "topicSourceLocale",
           source_post.id as "postId",coalesce(d.case_id,a.case_id) as "caseId",a.id as "appealId"
         from forum_reply_notifications n
         left join forum_topics topic on topic.id=n.topic_id and topic.is_hidden=false
@@ -2034,6 +2034,7 @@ export class DrizzleForumRepository {
               : ordinary ? projectNotificationActor(row) : { actorName: null }),
             topicId: unavailable ? null : row.topicId,
             topicTitle: unavailable ? null : row.topicTitle,
+            topicSourceLocale: ordinary&&!unavailable ? row.topicSourceLocale : null,
             postId: unavailable ? null : row.postId,
             caseId: row.caseId, appealId: row.appealId,
             createdAt: row.createdAt, readAt: row.readAt,
