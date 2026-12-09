@@ -66,6 +66,7 @@
     "app/forum/visibility-actions.server.ts",
     "app/forum/topic-move.server.ts",
     "app/forum/attachment-request-context.ts",
+    "app/forum/attachment-settings.ts",
     "app/forum/attachment-r2.ts",
     "app/forum/attachment-storage-protocol.ts",
     "app/forum/attachment-validation.ts",

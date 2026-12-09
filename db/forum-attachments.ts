@@ -157,6 +157,7 @@ export class DrizzleForumAttachments {
   /** Exact committed upload replay is checked before restricting new uploads. */
   async admitUpload(
     ownerId: string, contextKey: string, draftId: string, attachmentId: string,
+    options?: { replayOnly?: boolean },
   ): Promise<ForumAttachmentMetadata | null> {
     if (!ownerId || !isEditorDraftContextKey(contextKey)
       || !isForumAttachmentUuid(draftId) || !isForumAttachmentUuid(attachmentId)) {
@@ -176,6 +177,7 @@ export class DrizzleForumAttachments {
           eq(forumAttachments.ownerId, ownerId),
         )).limit(1);
       if (committed) return toMetadata(committed.attachment);
+      if (options?.replayOnly) return null;
       await this.measureAdmission(tx, ownerId, "attachments.upload");
       // This actor row is already locked by active-account admission. Budget
       // every new/uncommitted attempt before the request can stream bytes or

@@ -186,7 +186,11 @@ export function inspectAttachment(candidate: AttachmentCandidate): AttachmentIns
   if (binaryExpected ? detected !== binaryExpected : detected !== "text") {
     return reject(detected === "unknown" && !binaryExpected ? "binary-content" : "signature-mismatch");
   }
-  const mimeExpected = declaredMimeExpectation(mime);
+  // Some clients send text CSV with the legacy Excel MIME. Allow that alias
+  // only for .csv, after independently requiring text. .xls retains its OLE checks.
+  const mimeExpected = declaredMimeExpectation(
+    name.toLowerCase().endsWith(".csv") && mime === "application/vnd.ms-excel" ? "text/csv" : mime,
+  );
   if (mimeExpected !== "generic") {
     if (mimeExpected === "unknown") {
       // Unknown application/* is tolerated only for broad text/source names where

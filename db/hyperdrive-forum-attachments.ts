@@ -19,7 +19,8 @@ import {
 } from "./forum-attachments";
 
 export interface ForumAttachmentStore {
-  admitUpload(ownerId: string, contextKey: string, draftId: string, attachmentId: string): Promise<ForumAttachmentMetadata | null>;
+  admitUpload(ownerId: string, contextKey: string, draftId: string, attachmentId: string,
+    options?: { replayOnly?: boolean }): Promise<ForumAttachmentMetadata | null>;
   recordUploadObject(actorId: string, objectKey: string): Promise<void>;
   activateUploadObject(actorId: string, objectKey: string, reservationEtag: string): Promise<void>;
   cancelOperation(ownerId: string, contextKey: string, operationId: string): Promise<void>;
@@ -82,8 +83,8 @@ export function createHyperdriveForumAttachmentStore(
   }
 
   return {
-    admitUpload: (ownerId, contextKey, draftId, attachmentId) =>
-      apply((store) => store.admitUpload(ownerId, contextKey, draftId, attachmentId)),
+    admitUpload: (ownerId, contextKey, draftId, attachmentId, options) =>
+      apply((store) => store.admitUpload(ownerId, contextKey, draftId, attachmentId, options)),
     recordUploadObject: (actorId, key) => apply((store) => store.recordUploadObject(actorId, key)),
     activateUploadObject: (actorId, key, etag) => apply((store) => store.activateUploadObject(actorId, key, etag)),
     cancelOperation: (ownerId, contextKey, operationId) => apply((store) => store.cancelOperation(ownerId, contextKey, operationId)),
