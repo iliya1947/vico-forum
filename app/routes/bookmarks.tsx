@@ -7,7 +7,6 @@ import { DELETED_USER_NAME } from "../../db/public-identity";
 import type { ForumTopicBookmarkCursor } from "../../db/forum-repository";
 import { ForumRouteError } from "../forum/ui";
 import { BookmarksView } from "../forum/bookmarks-view";
-import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 
 const PRIVATE_CACHE = "private, no-store";
 const UTC_MILLIS = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
@@ -82,8 +81,7 @@ export async function loader({ params, context, url }: {
 
 export default function BookmarksRoute() {
   const page = useLoaderData<typeof loader>();
-  if (!useOwnerSnapshot(page, page.actorId)) return null;
-  return <BookmarksView key={page.actorId} {...page} />;
+  return <BookmarksView page={page} />;
 }
 
 export const ErrorBoundary = ForumRouteError;
