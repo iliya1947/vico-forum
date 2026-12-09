@@ -145,7 +145,10 @@ export default function SettingsAdministratorRoute() {
         <select id="settings-attention-group" disabled={!accountId} value={selectedGroup}
           onChange={event => {
             const group = event.currentTarget.value as AttentionEntryGroup;
-            if (groups.includes(group)) save({ attentionDefaultGroup: group });
+            // The displayed mode can be a read-only fallback after permissions change.
+            if (selectedMode && groups.includes(group)) {
+              save({ attentionDefaultMode: selectedMode, attentionDefaultGroup: group });
+            }
           }}>
           {groups.map(group => <option key={group} value={group}>{t(groupLabels[group])}</option>)}
         </select>
