@@ -4,6 +4,7 @@ import {appealReviewUrl} from "../complaints/appeal-review-view";
 import type { ComplaintResolvedHistoryPage } from "../../db/complaint-history-read";
 import { ComplaintResolvedHistoryList } from "../complaints/history-view";
 import type { ForumNotificationSummary } from "../../db/forum-repository";
+import type { NotificationOpenActionError } from "../routes/notifications";
 import {TopicQuickActions} from "../admin/quick-actions";
 import { TopicTitleEditor } from "./topic-title-editor";
 import { TopicWatchControl, type TopicWatchState } from "./topic-watch-control";
@@ -393,12 +394,14 @@ export function NotificationsView({
   notifications,
   page=0,
   hasMore=false,
+  openError,
 }: {
   locale: string;
   notifications: readonly NotificationPresentation[];
   page?:number;
   hasMore?:boolean;
   total?:number;
+  openError?: NotificationOpenActionError;
 }) {
   const { t } = useTranslation("common");
   const formatter = new Intl.DateTimeFormat(locale, {
@@ -423,47 +426,8 @@ export function NotificationsView({
       ) : (
         <section className="notifications-list-wrap" aria-label={t("notifications")}>
           <ul className="notifications-list">
-            {notifications.map((notification) => {
-              const unread = notification.readAt === null;
-              const unavailable = notification.unavailable === true;
-              const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
-              const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
-              return (
-                <li key={notification.id}>
-                  <Form method="post" className="notification-form">
-                    <input type="hidden" name="intent" value="open" />
-                    <input type="hidden" name="notificationId" value={notification.id} />
-                    <button
-                      className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
-                      type="submit"
-                      aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
-                    >
-                      {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">
-                        {deletedActor ? "" : actorLabel.trim().slice(0, 1).toUpperCase()}
-                      </span>:null}
-                      <span className="notification-copy">
-                        <span className="notification-summary">
-                          {unavailable ? <strong>{t("notificationUnavailable")}</strong> :
-                            notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result"?
-                            <strong>{t(notification.kind==="complaint-decision"?"notificationDecisionResult":"complaintAppealNotification")}</strong>:
-                            <><span>{t(notification.kind==="mention"?"notificationMentionBy":"notificationReplyBy",{actor:actorLabel})}</span>
-                            <strong dir="auto">{notification.topicTitle}</strong></>}
-                        </span>
-                        <time dateTime={notification.createdAt}>
-                          {formatter.format(new Date(notification.createdAt))}
-                        </time>
-                      </span>
-                      <span className={unread ? "notification-state is-unread" : "notification-state"}>
-                        {t(unread ? "notificationUnread" : "notificationRead")}
-                      </span>
-                      <span className="notification-enter" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
-                      </span>
-                    </button>
-                  </Form>
-                </li>
-              );
-            })}
+            {notifications.map(notification => <NotificationRow key={notification.id}
+              notification={notification} formatter={formatter} openError={openError} />)}
           </ul>
           {(page>0||hasMore)?<nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
             {page>0?<Link to={page===1?"?page=0":`?page=${page-1}`}>{t("attentionCasePrevious")}</Link>:null}
@@ -491,6 +455,64 @@ function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:strin
     </div>
     {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
   </Form>;
+}
+
+function NotificationRow({ notification, formatter, openError }: {
+  notification: NotificationPresentation;
+  formatter: Intl.DateTimeFormat;
+  openError?: NotificationOpenActionError;
+}) {
+  const { t } = useTranslation("common");
+  const navigation = useNavigation();
+  const pending = navigation.state !== "idle"
+    && navigation.formData?.get("notificationId") === notification.id;
+  const failed = navigation.state === "idle"
+    && openError?.notificationId === notification.id;
+  const unread = notification.readAt === null;
+  const unavailable = notification.unavailable === true;
+  const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
+  const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
+  return (
+    <li>
+      <Form method="post" className="notification-form" aria-busy={pending} onSubmit={event => {
+        // One navigation channel makes a later selection supersede the earlier
+        // action/redirect, instead of racing independent row fetchers.
+        if (pending) event.preventDefault();
+      }}>
+        <input type="hidden" name="intent" value="open" />
+        <input type="hidden" name="notificationId" value={notification.id} />
+        <button
+          className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
+          type="submit" disabled={pending}
+          aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
+        >
+          {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">
+            {deletedActor ? "" : actorLabel.trim().slice(0, 1).toUpperCase()}
+          </span>:null}
+          <span className="notification-copy">
+            <span className="notification-summary">
+              {unavailable ? <strong>{t("notificationUnavailable")}</strong> :
+                notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result"?
+                <strong>{t(notification.kind==="complaint-decision"?"notificationDecisionResult":"complaintAppealNotification")}</strong>:
+                <><span>{t(notification.kind==="mention"?"notificationMentionBy":"notificationReplyBy",{actor:actorLabel})}</span>
+                <strong dir="auto">{notification.topicTitle}</strong></>}
+            </span>
+            <time dateTime={notification.createdAt}>
+              {formatter.format(new Date(notification.createdAt))}
+            </time>
+          </span>
+          <span className={unread ? "notification-state is-unread" : "notification-state"}>
+            {t(unread ? "notificationUnread" : "notificationRead")}
+          </span>
+          <span className="notification-enter" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+          </span>
+        </button>
+      </Form>
+      {pending ? <p role="status">{t("notificationOpening")}</p>
+        : failed ? <p className="forum-write-alert" role="alert">{t("notificationOpenFailed")}</p> : null}
+    </li>
+  );
 }
 
 export function SearchView({
