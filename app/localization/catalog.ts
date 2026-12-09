@@ -1846,6 +1846,7 @@ export const canonicalEnglishCatalog = {
     postHistoryHeading: message("postHistoryHeading", "Published revisions", "Accessible heading for the protected revision list."),
     postHistoryLoading: message("postHistoryLoading", "Loading edit history…", "Status while protected published message revisions are loading."),
     postHistoryUnavailable: message("postHistoryUnavailable", "Edit history is unavailable.", "Error when privileged revision history cannot be read."),
+    postHistoryRefresh: message("postHistoryRefresh", "Refresh edit history", "Explicit retry of the protected published message history read."),
     postRevisionBy: message("postRevisionBy", "{{author}} · {{date}}", "Author and timestamp of a published revision.", ["author", "date"]),
     postNumber: message("postNumber", "Message #{{number}}", "Sequential message number.", ["number"]),
     copyMessageLink: message("copyMessageLink", "Copy link", "Action that copies a permanent link to a forum message."),

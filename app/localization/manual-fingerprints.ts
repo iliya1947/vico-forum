@@ -1780,6 +1780,7 @@ export const reviewedCommonFingerprints = {
   postHistoryHeading: "097f7bde1befcdf0814457130ae214e827f1b7b17bb07baa0231b3f836f2c16d",
   postHistoryLoading: "45f26d22cf537dbc34b316a306b1e151e2f312f42f4f81b33023f1dca9155105",
   postHistoryUnavailable: "5b83db504c80847d0ee54e8eeec8f4427a77412e226bcf9190c942efd6820647",
+  postHistoryRefresh: "71f248704659105a072d05213744acea99e44df639db27f48a90ef048ab10701",
   postRevisionBy: "f3cb374a7d1e41ce311357736dab9f43286e153d674299ded7cd5b8e13c9de1b",
   postNumber: "a772a2ce36c44b7a28670ff16b63e55c05e12e92dc54f4779c705b69a8f706ae",
   copyMessageLink: "6c2317cccf8489d7ae5ed7822c5f268ca6dd5e8681fc29f5228ffbec3c6a9850",
