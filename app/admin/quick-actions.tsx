@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
-import {Form,useFetcher,useMatches,useRevalidator} from "react-router";
+import {Form,Link,useFetcher,useLocation,useMatches,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {ForumTopicPage,ForumVisibleThreadPost,ForumHiddenThreadPost} from "../../db/forum-repository";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
@@ -90,30 +90,16 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
  const titleSubmitLatch=useRef(false);
  const [titleSubmitted,setTitleSubmitted]=useState(false);
- const revalidator=useRevalidator();
- const latestMatch=useMatches().at(-1);
- const loaderData=latestMatch?.loaderData;
- const readScope=JSON.stringify([latestMatch?.id,actorId,topic.id]);
- const refreshTitleRead=useRef<{data:unknown;scope:string}|null>(null);
- const [titleRefreshing,setTitleRefreshing]=useState(false);
+ const {pathname,search,hash}=useLocation();
  const titled=action.intent==="correctTitleSourceLocale";
  const pending=inline&&fetcher.state!=="idle";
  const result=inline&&!pending?fetcher.data:undefined;
  const titleConflict=titled&&titleSubmitted&&result?.error==="conflict";
  const titleDefiniteFailure=result?.error==="invalid"||result?.error==="forbidden"
-   ||result?.error==="unauthenticated"||result?.error==="notFound";
+   ||result?.error==="unauthenticated"||result?.error==="notFound"||result?.error==="origin";
  const titleUnconfirmed=titled&&titleSubmitted&&!pending&&!titleConflict
    &&result?.ok!==true&&!titleDefiniteFailure;
- const titleBlocked=titleConflict||titleUnconfirmed||(titled&&titleRefreshing);
- useEffect(()=>{
-   const refresh=refreshTitleRead.current;
-   if(!refresh||titleRefreshing||revalidator.state!=="idle"||fetcher.state!=="idle")return;
-   refreshTitleRead.current=null;
-   if(refresh.scope!==readScope||!loaderData||loaderData===refresh.data)return;
-   fetcher.reset();
-   titleSubmitLatch.current=false;
-   setTitleSubmitted(false);
- },[loaderData,readScope,titleRefreshing,revalidator.state,fetcher.state,fetcher.reset]);
+ const titleBlocked=titleConflict||titleUnconfirmed;
  useEffect(()=>{
    if(titled&&titleSubmitted&&!pending&&(result?.ok===true||titleDefiniteFailure))
      titleSubmitLatch.current=false;
@@ -144,14 +130,11 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
   </FormComponent>
   {result?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
   {titleConflict||titleUnconfirmed?<div>
-    <p role="alert">{t(titleConflict?"sourceLocaleCorrectionError_conflict":"structureActionUnconfirmed")}</p>
-    <button type="button" disabled={titleRefreshing||revalidator.state!=="idle"} onClick={()=>{
-      if(refreshTitleRead.current||revalidator.state!=="idle")return;
-      refreshTitleRead.current={data:loaderData,scope:readScope};
-      setTitleRefreshing(true);
-      void revalidator.revalidate().catch(()=>{refreshTitleRead.current=null;})
-        .finally(()=>setTitleRefreshing(false));
-    }}>{t("measuresRefresh")}</button>
+    <p role="alert">{t(titleConflict?"titleSourceReadConflict":"titleSourceReadUnconfirmed")}</p>
+    {/* A separate GET leaves every draft and the blocked command in this tab untouched. */}
+    <Link to={{pathname,search,hash}} target="_blank" rel="noopener noreferrer">
+      {t("titleSourceReadNewTab")}
+    </Link>
   </div>:result?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
  </div>;
 }
