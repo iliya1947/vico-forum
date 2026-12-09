@@ -6,9 +6,11 @@ import { requireAdminAccess } from "../admin/access.server";
 import type { RouterContextProvider } from "react-router";
 import { redirect, useLoaderData } from "react-router";
 import { UnderDevelopmentView } from "../forum/under-development-view";
+import { settingsPath } from "../settings/paths";
 
 export function loader({ request, params, context }: { request: Request; params: { locale?: string }; context?: RouterContextProvider }) {
   const feature = new URL(request.url).searchParams.get("feature");
+  if (feature === "admin-settings") return redirect(settingsPath(params.locale ?? "en"));
   if (feature === "admin-forum") return redirect(adminForumPath(params.locale ?? "en",
     context ? administrativeRoutingForRequest(context) : undefined));
   if (feature === "admin-users") {
