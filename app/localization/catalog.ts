@@ -1972,6 +1972,7 @@ export const canonicalEnglishCatalog = {
     solved: message("solved", "Solved", "Solved topic status."),
     markSolved: message("markSolved", "Mark as solved", "Action for the topic author to mark a topic solved."),
     bestAnswer: message("bestAnswer", "Best answer", "Label on the selected best answer."),
+    bestAnswerReplacementUnavailable: message("bestAnswerReplacementUnavailable", "The hidden best answer must be restored before another one can be selected.", "Best-answer replacement is unavailable while the selected answer is hidden."),
     selectBestAnswer: message("selectBestAnswer", "Select as best answer", "Action for the topic author to select a post."),
     problemSolvedPrompt: message("problemSolvedPrompt", "Problem solved?", "Confirmation shown to a topic author after selecting a best answer on an unsolved topic."),
     problemSolvedYes: message("problemSolvedYes", "Yes, mark as solved", "Confirmation action that marks the topic solved after selecting a best answer."),

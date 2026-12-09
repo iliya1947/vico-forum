@@ -121,7 +121,7 @@ export async function readComplaintReviewInTx(tx:Tx,id:string,actor:string,pages
    createdAt:iso(x.createdAt),excerpt:x.excerpt,truncated:x.truncated,sourceLocale:x.sourceLocale,
    ...(permissions.solution&&!b.topicHidden&&!b.bestHidden&&x.visible&&Number(x.number)>1?{eligibleForBestAnswer:true}:{})})),n.context,pages.context,COMPLAINT_CONTEXT_PAGE_SIZE),
   topic:{id:b.topicId,title:source(b.titleId,b.titleText,b.titleLocale,b.titleAt),sectionId:b.sectionId,authorId:b.topicAuthorId,
-   isPinned:b.isPinned,isSolved:b.isSolved,bestAnswerPostId:b.bestAnswerPostId,
+   isPinned:b.isPinned,isSolved:b.isSolved,bestAnswerPostId:b.bestAnswerPostId,bestAnswerHidden:b.bestHidden===true,
    duplicateRelationshipId:b.duplicateRelationshipId,duplicateOf:b.duplicateOriginalId?{id:b.duplicateOriginalId}:null,
    bestAnswer:b.bestAnswerPostId?{id:b.bestAnswerPostId,solutionModerationStatus:b.bestStatus,solutionOutdatedReason:b.bestReason}:null,
    pendingHelpDuplicateAppeal:b.pendingHelpAppealId?{id:b.pendingHelpAppealId}:null},

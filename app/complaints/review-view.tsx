@@ -45,6 +45,7 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
  if(q.bestAnswer&&!posts.some(x=>x.id===q.bestAnswer!.id))posts.push(q.bestAnswer);
  return <TopicQuickActions locale={locale} actorId={accountId} inline
   topic={{id:q.id,isPinned:q.isPinned,isSolved:q.isSolved,bestAnswerPostId:q.bestAnswerPostId,
+   bestAnswerHidden:q.bestAnswerHidden,
    duplicateOf:q.duplicateOf,duplicateRelationshipId:q.duplicateRelationshipId,
    title:{id:q.title.revisionId,originalContent:q.title.originalContent,sourceLocale:q.title.sourceLocale},
    section:{id:q.sectionId},posts}}

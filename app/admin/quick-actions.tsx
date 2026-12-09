@@ -12,6 +12,7 @@ type QuickTopic=Pick<ForumTopicPage,"id"|"isPinned"|"isSolved"|"duplicateRelatio
   duplicateOf:{id:string;title?:string}|null;
   section:Pick<ForumTopicPage["section"],"id">;
   posts:QuickPost[];
+  bestAnswerHidden?:boolean;
 };
 import type {UiKey} from "../localization/catalog";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
@@ -41,6 +42,11 @@ export interface TopicQuickActionDescriptor {
   fields:Readonly<Record<string,string>>;
   postNumber?:number;
 }
+function bestAnswerReplacementUnavailable(topic: QuickTopic) {
+  return topic.bestAnswerHidden === true
+    || topic.posts.some(post => post.id === topic.bestAnswerPostId && post.kind === "hidden");
+}
+
 /** Presentation only: consumes server-resolved capabilities and current object state. */
 export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQuickActionDescriptor[]{
   const {topic,pendingDuplicateAppeal}=input;
@@ -54,7 +60,7 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
     });
   }
   if(input.canManageAnySolution&&!topic.isSolved&&!topic.duplicateOf)add("markSolved","markSolved");
-  if(input.canManageAnySolution&&!topic.duplicateOf)(input.postCandidates??topic.posts.slice(1).flatMap((post,index)=>post.kind==="hidden"?[]:[{id:post.id,number:index+2}])).forEach(post=>{
+  if(input.canManageAnySolution&&!topic.duplicateOf&&!bestAnswerReplacementUnavailable(topic))(input.postCandidates??topic.posts.slice(1).flatMap((post,index)=>post.kind==="hidden"?[]:[{id:post.id,number:index+2}])).forEach(post=>{
     if(post.id!==topic.bestAnswerPostId&&post.number>1)actions.push({key:`selectBestAnswer:${post.id}`,intent:"selectBestAnswer",label:"postNumber",fields:{postId:post.id,operationScope:"any"},postNumber:post.number});
   });
   if(input.canManageHelpDuplicate&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID){
@@ -68,7 +74,8 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
   }
   if(input.canCorrectAnySourceLocale)add("correctTitleSourceLocale","sourceLocaleCorrectionSubmit",{expectedRevisionId:topic.title.id});
   const best=topic.posts.find((p):p is Extract<QuickPost,{kind?:"visible"}> =>p.kind!=="hidden"&&p.id===topic.bestAnswerPostId);
-  if(input.canModerateHelpSolution&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID&&topic.isSolved&&best){
+  if(input.canModerateHelpSolution&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID&&topic.isSolved&&best
+    &&!bestAnswerReplacementUnavailable(topic)){
     const fields={expectedBestAnswerPostId:topic.bestAnswerPostId??""};
     if(best?.solutionModerationStatus!=="needs-review")add("markSolutionNeedsReview","helpSolutionMarkNeedsReview",fields);
     add("markSolutionOutdated","helpSolutionMarkOutdated",fields);
@@ -143,6 +150,7 @@ function TopicClosureQuickActionForm({locale,topic,action}:{
 
 /** All forms retain the existing canonical topic action; closure uses an isolated inline fetcher. */
 export function TopicQuickActions({locale,inline=false,actorId,...input}:TopicQuickActionInput&{locale:string;inline?:boolean;actorId:string|null}){
+ const {t}=useTranslation("common");
  const loaderData=useMatches().at(-1)?.loaderData;
  const snapshot=loaderData&&typeof loaderData==="object"?loaderData:input.topic;
  // Wait for the header to catch up with a fresh load, but never re-trust a
@@ -156,8 +164,11 @@ export function TopicQuickActions({locale,inline=false,actorId,...input}:TopicQu
   && Number.isInteger(topic.visibilityVersion) && topic.visibilityVersion>=0
   && topic.visibilityVersion<=2_147_483_647;
  const canMove=Boolean(input.canMoveTopic&&actorId&&topic.section.id!==HELP_SOLUTIONS_SERVICE_SECTION_ID);
- if(!actions.length&&!canHide&&!canMove)return null;
- return <QuickActions>{canMove?<TopicMoveControl
+ const replacementUnavailable=input.canManageAnySolution&&!topic.duplicateOf&&bestAnswerReplacementUnavailable(topic);
+ if(!actions.length&&!canHide&&!canMove&&!replacementUnavailable)return null;
+ return <QuickActions>
+  {replacementUnavailable?<p>{t("bestAnswerReplacementUnavailable")}</p>:null}
+  {canMove?<TopicMoveControl
    key={JSON.stringify([locale,topic.id,actorId])} locale={locale} topicId={topic.id} actorId={actorId!}/>:null}
   {canHide?<VisibilityHideForm
    key={JSON.stringify([locale,topic.id,actorId,topic.visibilityVersion,topic.title.id])}
