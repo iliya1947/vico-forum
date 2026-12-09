@@ -1461,6 +1461,7 @@ export const canonicalEnglishCatalog = {
     attentionCaseTargetAnswer: message("attentionCaseTargetAnswer", "View reported answer", "Permanent link to a reported best-answer message."),
     attentionCaseExplanation: message("attentionCaseExplanation", "User's explanation", "Explanation on a pending moderation case."),
     attentionCaseTopicUnavailable: message("attentionCaseTopicUnavailable", "Topic unavailable", "Neutral label for a hidden current topic in a retained protected Help appeal; do not reveal title or create a public topic link."),
+    attentionDuplicateSignalPendingUnavailable: message("attentionDuplicateSignalPendingUnavailable", "This duplicate signal is still pending. Review is available when the original topic returns.", "Help Signals duplicate pending with its proposed original unavailable; neither decision is currently available."),
     attentionCaseOriginal: message("attentionCaseOriginal", "Original question", "Proposed or confirmed canonical original in moderation cases."),
     attentionCaseReviewStatus: message("attentionCaseReviewStatus", "Solution needs review", "Current moderator-assigned status on the best answer."),
     attentionCaseReviewGuidance: message("attentionCaseReviewGuidance", "Review the answer in the topic and update its moderation status there.", "Guidance for a moderator-assigned Needs review state, which is not a user report."),
