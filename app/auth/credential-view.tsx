@@ -11,7 +11,7 @@ export function CredentialView({
   locale: string;
   mode: CredentialMode;
   returnTo: string;
-  registrationFlags?: { googleRegistrationEnabled: boolean; emailRegistrationEnabled: boolean };
+  registrationFlags?: { googleRegistrationEnabled: boolean; emailRegistrationEnabled: boolean } | null;
   callbackError?: "email-closed" | "google-closed" | "authentication" | null;
   emailActions?: EmailAuthActions;
   googleActions?: AuthClientActions;
@@ -23,6 +23,7 @@ export function CredentialView({
   const [error, setError] = useState<"email" | "google" | "email-closed" | "rate-limited" | "unavailable" | null>(null);
   const [awaitingVerification, setAwaitingVerification] = useState(false);
   const registration = mode === "sign-up";
+  const registrationUnavailable = registration && registrationFlags === null;
   const emailAllowed = !registration || registrationFlags?.emailRegistrationEnabled === true;
   const googleAllowed = !registration || registrationFlags?.googleRegistrationEnabled === true;
 
@@ -92,7 +93,8 @@ export function CredentialView({
     <ForumShell locale={locale}>
       <section className="credential-page" aria-labelledby="credential-heading">
         <h1 id="credential-heading">{t(registration ? "authRegisterHeading" : "authEmailHeading")}</h1>
-        {registration && !emailAllowed ? <p className="credential-hint" role="status">{t("authEmailRegistrationClosed")}</p> : null}
+        {registrationUnavailable ? <p className="credential-hint" role="status">{t("authRegistrationUnavailable")}</p> : null}
+        {registration && !registrationUnavailable && !emailAllowed ? <p className="credential-hint" role="status">{t("authEmailRegistrationClosed")}</p> : null}
         {emailAllowed ? <form method="post" className="credential-form" onSubmit={submit}>
           {registration ? (
             <label>{t("authEmailName")}
@@ -111,13 +113,13 @@ export function CredentialView({
             {pending ? t("authPending") : t(registration ? "authRegisterSubmit" : "authEmailSubmit")}
           </button>
         </form> : null}
-        {registration && !googleAllowed ? <p className="credential-hint">{t("authGoogleRegistrationClosed")}</p> : null}
-        {callbackError ? <p role="alert" className="auth-feedback credential-error">
+        {registration && !registrationUnavailable && !googleAllowed ? <p className="credential-hint">{t("authGoogleRegistrationClosed")}</p> : null}
+        {callbackError && (!registrationUnavailable || callbackError === "authentication") ? <p role="alert" className="auth-feedback credential-error">
           {t(callbackError === "google-closed" ? "authGoogleRegistrationClosed"
             : callbackError === "email-closed" ? "authEmailRegistrationClosed" : "authError")}
         </p> : null}
         {error ? <p role="alert" className="auth-feedback credential-error">
-          {t(error === "email-closed" ? "authEmailRegistrationClosed" : error === "google" ? "authError" : error === "rate-limited" ? "authVerificationRateLimited" : error === "unavailable" ? "authVerificationUnavailable" : registration ? "authRegisterFailure" : "authEmailFailure")}
+          {t(error === "email-closed" ? "authEmailRegistrationClosed" : error === "google" ? "authError" : error === "rate-limited" ? "authVerificationRateLimited" : error === "unavailable" ? (registration ? "authRegistrationUnavailable" : "authEmailSignInUnavailable") : registration ? "authRegisterFailure" : "authEmailFailure")}
         </p> : null}
         <div className="credential-alternatives">
           {googleAllowed ? <button type="button" className="auth-action credential-google" onClick={googleSignIn} disabled={pending}>

@@ -17,15 +17,15 @@ export async function loader({ request, params, context }: {
   const callbackError = error === "vico_google_registration_closed" ? "google-closed" as const
     : error === "vico_email_registration_closed" ? "email-closed" as const
       : error ? "authentication" as const : null;
-  let flags: { googleRegistrationEnabled: boolean; emailRegistrationEnabled: boolean };
+  let flags: { googleRegistrationEnabled: boolean; emailRegistrationEnabled: boolean } | null;
   try {
     const settings = await context.get(registrationSettingsContext).read();
     flags = { googleRegistrationEnabled: settings.googleRegistrationEnabled,
       emailRegistrationEnabled: settings.emailRegistrationEnabled };
   } catch (cause) {
     if (!(cause instanceof RegistrationSettingsUnavailableError)) throw cause;
-    // Presentation may degrade to both disabled; no open-by-default fallback.
-    flags = { googleRegistrationEnabled: false, emailRegistrationEnabled: false };
+    // Unknown policy keeps both methods unavailable without claiming they were closed.
+    flags = null;
   }
   return data({ locale, returnTo, registrationFlags: flags, callbackError }, { headers: { "Cache-Control": "no-store" } });
 }
