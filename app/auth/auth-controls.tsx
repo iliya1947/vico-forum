@@ -1,5 +1,5 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumAvatar } from "../forum/avatar";
@@ -25,9 +25,27 @@ export interface HeaderAuthUser {
 }
 export type HeaderAuthPresentationState = "idle" | "pending" | "error";
 
+type HeaderAuthSnapshot = HeaderAuthUser & { readonly sessionStamp: string };
+
+// Per document, not persistent storage. Keep retirements across provider
+// remounts so a pre-sign-out loader result cannot restore the old session.
+const noRetiredSessions: ReadonlySet<string> = new Set();
+let retiredSessions = noRetiredSessions;
+const retiredSessionListeners = new Set<() => void>();
+
+function subscribeToRetiredSessions(listener: () => void) {
+  retiredSessionListeners.add(listener);
+  return () => { retiredSessionListeners.delete(listener); };
+}
+
+function retireSession(stamp: string) {
+  if (retiredSessions.has(stamp)) return;
+  retiredSessions = new Set(retiredSessions).add(stamp);
+  for (const listener of retiredSessionListeners) listener();
+}
+
 const HeaderAuthContext = createContext<{
-  user: HeaderAuthUser | null;
-  setUser(user: HeaderAuthUser | null): void;
+  user: HeaderAuthSnapshot | null;
   initialPresentationState: HeaderAuthPresentationState;
 } | null>(null);
 
@@ -35,17 +53,21 @@ export function useHeaderAuthUser(): HeaderAuthUser | null {
   return useContext(HeaderAuthContext)?.user ?? null;
 }
 
+export function useHeaderAuthSessionStamp(): string | null {
+  return useContext(HeaderAuthContext)?.user?.sessionStamp ?? null;
+}
+
 export function HeaderAuthProvider({ initialUser, initialPresentationState = "idle", children }: {
-  initialUser: HeaderAuthUser | null;
+  initialUser: HeaderAuthSnapshot | null;
   initialPresentationState?: HeaderAuthPresentationState;
   children: ReactNode;
 }) {
-  const [user, setUser] = useState(initialUser);
-  useEffect(() => {
-    setUser(initialUser);
-  }, [initialUser]);
+  const retired = useSyncExternalStore(
+    subscribeToRetiredSessions, () => retiredSessions, () => noRetiredSessions,
+  );
+  const user = initialUser && !retired.has(initialUser.sessionStamp) ? initialUser : null;
   return (
-    <HeaderAuthContext value={{ user, setUser, initialPresentationState }}>
+    <HeaderAuthContext value={{ user, initialPresentationState }}>
       {children}
     </HeaderAuthContext>
   );
@@ -88,13 +110,14 @@ export function AuthControls({ locale, actions = authClientActions }: {
   const signOut = async () => {
     let succeeded = false;
     await run((handlers) => actions.signOut({
-      onSuccess: () => { succeeded = true; handlers.onSuccess(); },
+      onSuccess: () => {
+        if (user) retireSession(user.sessionStamp);
+        succeeded = true;
+        handlers.onSuccess();
+      },
       onError: handlers.onError,
     }));
-    if (succeeded) {
-      auth?.setUser(null);
-      await revalidator.revalidate();
-    }
+    if (succeeded) await revalidator.revalidate();
   };
 
   const presentationState = pending ? "pending" : error ? "error" : user ? "signed-in" : "guest";

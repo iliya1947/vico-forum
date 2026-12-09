@@ -10,6 +10,7 @@ import {
 import { resolveExplicitLocale } from "../localization/resolver";
 import { createTranslationRuntime } from "../localization/runtime";
 import { authSessionForRequest } from "../auth/request-context";
+import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { HeaderAuthProvider } from "../auth/auth-controls";
 import { AdministrativeRoutingProvider } from "../administrative-routing/provider";
 import { OnlinePresenceHeartbeat } from "../forum/online-presence-heartbeat";
@@ -176,6 +177,7 @@ export async function loader(args: LocaleBoundaryArgs) {
     authUser: session
       ? {
           id: session.user.id,
+          sessionStamp: await authSessionPresentationStamp(session.session.id),
           image: session.user.image ?? null,
           name: session.user.name,
           canManageAuthorization,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
+import { useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import type { ForumMutationError, TopicBookmarkActionResult } from "./mutations.server";
 import { forumBookmarksPath, forumTopicPath } from "./paths";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
@@ -104,13 +105,16 @@ function BookmarkListRow({ item, actorId, locale, formatDate }: {
 interface BookmarkPagePresentation {
   locale: string;
   actorId: string;
+  sessionStamp: string;
   items: readonly BookmarkItemPresentation[];
   next: BookmarkListNext | null;
 }
 
 export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
   const { t } = useTranslation("common");
-  const showPage = useOwnerSnapshot(page, page.actorId);
+  const matchesOwner = useOwnerSnapshot(page, page.actorId);
+  const headerSessionStamp = useHeaderAuthSessionStamp();
+  const showPage = matchesOwner && headerSessionStamp === page.sessionStamp;
 
   return <ForumShell locale={page.locale} variant="bookmarks">
     <Breadcrumbs locale={page.locale} items={[{ label: t("bookmarksNav") }]} />
@@ -118,7 +122,7 @@ export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
       <h1>{t("bookmarksHeading")}</h1>
       <p>{t("bookmarksIntro")}</p>
     </header>
-    {showPage && <BookmarkList key={page.actorId} {...page} />}
+    {showPage && <BookmarkList key={page.sessionStamp} {...page} />}
   </ForumShell>;
 }
 
