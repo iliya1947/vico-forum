@@ -1293,6 +1293,8 @@ export const reviewedCommonFingerprints = {
   settingsForumRoles: "4ead658b3ae788b24f485faef3967436b1a3ae677cebf6d45fb9306f38bd63cb",
   settingsAdministrator: "a2dd251da14e5f6ca2d4efcdf8652b9ea7c53f1cbb725c64997190cd6269549a",
   settingsAdminLocalHint: "516afae62513693d0e0d90f1c7f8bbfbc9d4f3232f852420affc94a3540c89b2",
+  settingsAdminTemporary: "5d63dee0cf6789e3ef78868f15e20ca867d603716f039b818aedae6040720c51",
+  settingsAdminRetrySave: "7c28ea9c1a8e3ed16d0e8a46d17b9c5d2dc45d539913dd1bf2ffc36ba3f38d6e",
   settingsAdminNavigation: "d212626fa63a3b4e7c6ec45a417312ae9e57a462d86ec40ff84b92d5679b83a8",
   settingsAdminOpenBehavior: "affa83601eea4858baa4266b494bba9d2dce3dd9774dbd4701800b207a37e7b9",
   settingsAdminUseDefault: "49de15cb6b1e61cb4b6de4fc031b7cc45fe5f5c8822dbae5f0c3f049676c35de",

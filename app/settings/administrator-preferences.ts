@@ -101,6 +101,16 @@ export function updateAdministratorPreferences(
   const oldValue = readAdministratorPreferences(accountId);
   const next = parseAdministratorPreferences(JSON.stringify({ ...oldValue, ...changes }));
   if (JSON.stringify(oldValue) === JSON.stringify(next)) return;
+  persistAdministratorPreferences(accountId, next);
+}
+
+export function retryAdministratorPreferences(accountId: string | null): void {
+  if (!accountId || typeof window === "undefined") return;
+  const temporary = transient.get(administratorPreferenceKey(accountId));
+  if (temporary) persistAdministratorPreferences(accountId, temporary);
+}
+
+function persistAdministratorPreferences(accountId: string, next: AdministratorPreferences): void {
   const key = administratorPreferenceKey(accountId);
   try {
     window.localStorage.setItem(key, JSON.stringify(next));
@@ -131,17 +141,26 @@ export function subscribeAdministratorPreferences(accountId: string | null, list
   };
 }
 
-export function useAdministratorPreferences(accountId: string | null): AdministratorPreferences {
-  const [snapshot, setSnapshot] = useState<{ id: string | null; values: AdministratorPreferences }>({
-    id: null, values: DEFAULT_ADMINISTRATOR_PREFERENCES,
-  });
+export function useAdministratorPreferenceSnapshot(accountId: string | null) {
+  const [snapshot, setSnapshot] = useState<{
+    id: string | null; values: AdministratorPreferences; temporary: boolean;
+  }>({ id: null, values: DEFAULT_ADMINISTRATOR_PREFERENCES, temporary: false });
   useEffect(() => {
-    const update = () => setSnapshot({ id: accountId, values: readAdministratorPreferences(accountId) });
+    const update = () => setSnapshot({
+      id: accountId,
+      values: readAdministratorPreferences(accountId),
+      temporary: accountId !== null && transient.has(administratorPreferenceKey(accountId)),
+    });
     const unsubscribe = subscribeAdministratorPreferences(accountId, update);
     update();
     return unsubscribe;
   }, [accountId]);
-  return snapshot.id === accountId ? snapshot.values : DEFAULT_ADMINISTRATOR_PREFERENCES;
+  return snapshot.id === accountId ? snapshot
+    : { id: accountId, values: DEFAULT_ADMINISTRATOR_PREFERENCES, temporary: false };
+}
+
+export function useAdministratorPreferences(accountId: string | null): AdministratorPreferences {
+  return useAdministratorPreferenceSnapshot(accountId).values;
 }
 
 export function selectAdminEntry(locale: string, allowed: readonly AdminEntryId[], prefs: AdministratorPreferences,

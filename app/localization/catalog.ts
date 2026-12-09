@@ -1229,6 +1229,8 @@ export const canonicalEnglishCatalog = {
     settingsForumRoles: message("settingsForumRoles", "Forum & roles", "SET-02 Owner-only Forum and roles section."),
     settingsAdministrator: message("settingsAdministrator", "Administrator preferences", "SET-04 device-local administrator workspace preferences."),
     settingsAdminLocalHint: message("settingsAdminLocalHint", "These workspace choices stay on this device for the current account. They never change permissions or queue priority.", "SET-04 administrator workspace preferences."),
+    settingsAdminTemporary: message("settingsAdminTemporary", "Your workspace settings are active only in this tab and may be lost when you reload.", "Administrator workspace preferences are temporarily stored in memory for this tab, not saved on the device."),
+    settingsAdminRetrySave: message("settingsAdminRetrySave", "Try saving workspace settings again", "Manually retry persisting temporary Administrator workspace preferences on this device."),
     settingsAdminNavigation: message("settingsAdminNavigation", "Admin entry", "SET-04 administrator workspace preferences."),
     settingsAdminOpenBehavior: message("settingsAdminOpenBehavior", "On entry, open", "SET-04 administrator workspace preferences."),
     settingsAdminUseDefault: message("settingsAdminUseDefault", "My selected default", "SET-04 administrator workspace preferences."),
