@@ -1,13 +1,14 @@
 import { useEffect } from "react";
-import { useLocation, useParams, useRevalidator } from "react-router";
+import { useLocation, useMatches, useParams, useRevalidator } from "react-router";
 import { useHeaderAuthUser } from "../auth/auth-controls";
-import { forumIndexPath, forumPresencePath } from "./paths";
+import { forumPresencePath } from "./paths";
 
 /** Mount only in the routed forum; isolated presentation must not send heartbeats. */
 export function OnlinePresenceHeartbeat() {
   const user = useHeaderAuthUser();
   const { locale = "en" } = useParams();
   const location = useLocation();
+  const isHomepage = useMatches().some(match => match.id === "routes/home");
   const revalidator = useRevalidator();
   useEffect(() => {
     if (!user) return;
@@ -31,7 +32,7 @@ export function OnlinePresenceHeartbeat() {
           return;
         }
         // The first heartbeat may land after the homepage SSR snapshot.
-        if (response.ok && location.pathname === forumIndexPath(locale)) void revalidator.revalidate();
+        if (response.ok && isHomepage) void revalidator.revalidate();
       }).catch(() => { /* Presence is supplemental; never block browsing. */ });
     };
     ping();
@@ -42,6 +43,6 @@ export function OnlinePresenceHeartbeat() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", ping);
     };
-  }, [locale, location.pathname, revalidator.revalidate, user?.id]);
+  }, [locale, location.pathname, isHomepage, revalidator.revalidate, user?.id]);
   return null;
 }
