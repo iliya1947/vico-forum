@@ -177,7 +177,7 @@ export async function loader(args: LocaleBoundaryArgs) {
     authUser: session
       ? {
           id: session.user.id,
-          sessionStamp: await authSessionPresentationStamp(session.session.id),
+          sessionStamp: await authSessionPresentationStamp(session.session.token),
           image: session.user.image ?? null,
           name: session.user.name,
           canManageAuthorization,

@@ -1,4 +1,5 @@
 import { createAuthClient } from "better-auth/react";
+import { readRetiredSessionStamp } from "./sign-out-receipt";
 
 const client = createAuthClient();
 
@@ -71,12 +72,16 @@ export const emailAuthClientActions: EmailAuthActions = {
 
 export interface AuthClientActions {
   signInWithGoogle(callbackURL: string, handlers: AuthResultHandlers, errorCallbackURL?: string): Promise<unknown>;
-  signOut(handlers: AuthResultHandlers): Promise<unknown>;
+  signOut(handlers: SignOutResultHandlers): Promise<unknown>;
 }
 
 interface AuthResultHandlers {
   onSuccess(): void;
   onError(): void;
+}
+
+interface SignOutResultHandlers extends AuthResultHandlers {
+  onSuccess(retiredSessionStamp?: string): void;
 }
 
 export const authClientActions: AuthClientActions = {
@@ -87,6 +92,11 @@ export const authClientActions: AuthClientActions = {
     );
   },
   signOut(handlers) {
-    return client.signOut({ fetchOptions: { onSuccess: handlers.onSuccess, onError: handlers.onError } });
+    return client.signOut({
+      fetchOptions: {
+        onSuccess: ({ response }) => handlers.onSuccess(readRetiredSessionStamp(response)),
+        onError: handlers.onError,
+      },
+    });
   },
 };

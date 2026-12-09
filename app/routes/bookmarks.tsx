@@ -59,7 +59,7 @@ export async function loader({ params, context, url }: {
     return {
       locale: params.locale ?? "en",
       actorId: session.user.id,
-      sessionStamp: await authSessionPresentationStamp(session.session.id),
+      sessionStamp: await authSessionPresentationStamp(session.session.token),
       items: page.items.map(item => item.unavailable
         ? { id: item.id, savedAt: new Date(item.savedAt).toISOString(), unavailable: true as const }
         : {

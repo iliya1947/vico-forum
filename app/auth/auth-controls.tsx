@@ -38,9 +38,13 @@ function subscribeToRetiredSessions(listener: () => void) {
   return () => { retiredSessionListeners.delete(listener); };
 }
 
-function retireSession(stamp: string) {
-  if (retiredSessions.has(stamp)) return;
-  retiredSessions = new Set(retiredSessions).add(stamp);
+function retireSessions(...stamps: (string | undefined)[]) {
+  const next = new Set(retiredSessions);
+  for (const stamp of stamps) {
+    if (stamp) next.add(stamp);
+  }
+  if (next.size === retiredSessions.size) return;
+  retiredSessions = next;
   for (const listener of retiredSessionListeners) listener();
 }
 
@@ -110,8 +114,9 @@ export function AuthControls({ locale, actions = authClientActions }: {
   const signOut = async () => {
     let succeeded = false;
     await run((handlers) => actions.signOut({
-      onSuccess: () => {
-        if (user) retireSession(user.sessionStamp);
+      onSuccess: (retiredSessionStamp) => {
+        // The cookie sent to sign-out can be newer than the displayed header.
+        retireSessions(retiredSessionStamp, user?.sessionStamp);
         succeeded = true;
         handlers.onSuccess();
       },
