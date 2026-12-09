@@ -1,7 +1,7 @@
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Form, useActionData, useFetcher, useLoaderData, useNavigation, useRevalidator, type RouterContextProvider } from "react-router";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationOwnerContext } from "../authorization/request-context";
@@ -140,10 +140,22 @@ export default function SettingsForumRoute() {
   const state = useLoaderData<typeof loader>();
   const routing = useAdministrativeRouting();
   const fetcher = useFetcher<{ ok?: boolean; error?: AuthorizationFailure }>({ key: authorizationFetcherKey });
+  const pending = fetcher.state !== "idle";
+  const submitted = useRef(false);
+  useLayoutEffect(() => {
+    if (fetcher.state === "idle") submitted.current = false;
+  }, [fetcher.state, fetcher.data]);
   return <SettingsShell locale={state.locale} canViewForum current="forum">
     <RegistrationControls registration={state.registration}/>
-    <AuthorizationManagementContent {...state} result={fetcher.data}
-      inline={{ action: canonicalAuthorizationPath(state.locale,routing), fetcherKey: authorizationFetcherKey }} />
+    <div onSubmitCapture={event => {
+      if (event.defaultPrevented) return;
+      // The shared fetcher may not have rendered its pending state before another click.
+      if (pending || submitted.current) { event.preventDefault(); return; }
+      submitted.current = true;
+    }}>
+      <AuthorizationManagementContent {...state} result={fetcher.data} pending={pending}
+        inline={{ action: canonicalAuthorizationPath(state.locale,routing), fetcherKey: authorizationFetcherKey }} />
+    </div>
   </SettingsShell>;
 }
 

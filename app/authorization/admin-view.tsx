@@ -1,3 +1,4 @@
+import type { FormEvent } from "react";
 import { Form } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -30,6 +31,7 @@ export interface AuthorizationManagementProps {
   canMutateAuthorization: boolean;
   result?: { readonly ok?: boolean; readonly error?: AuthorizationFailure };
   inline?: InlineAuthorizationSubmission;
+  pending?: boolean;
 }
 
 /** Legacy Admin URL remains independently readable and uses the canonical writer. */
@@ -41,12 +43,15 @@ export function AuthorizationAdminView(props: AuthorizationManagementProps) {
 
 /** Reused by Settings; never installs a second role/permission writer. */
 export function AuthorizationManagementContent({
-  access, permissions, roles, users, canManageElevated = false, canMutateAuthorization, result, inline,
+  access, permissions, roles, users, canManageElevated = false, canMutateAuthorization, result, inline, pending = false,
 }: AuthorizationManagementProps) {
   const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;
-  const submit = inline ? { action: inline.action, navigate: false as const, fetcherKey: inline.fetcherKey } : {};
+  const submit = inline ? {
+    action: inline.action, navigate: false as const, fetcherKey: inline.fetcherKey,
+    onSubmit: (event: FormEvent<HTMLFormElement>) => { if (pending) event.preventDefault(); },
+  } : {};
 
   return (
     <>
@@ -55,19 +60,20 @@ export function AuthorizationManagementContent({
           <p className="eyebrow">{t("authorizationNav")}</p>
           <h2>{t("authorizationHeading")}</h2>
         </div>
-        {result?.ok ? (
+        {pending ? <p role="status">{t("authPending")}</p> : null}
+        {!pending && result?.ok ? (
           <p className="admin-result admin-result-success" role="status">
             {t("authorizationSaved")}
           </p>
         ) : null}
-        {result?.error ? (
+        {!pending && result?.error ? (
           <p className="admin-result admin-result-error" role="alert">
             {t(`authorizationError_${result.error}`)}
           </p>
         ) : null}
       </section>
 
-      <div className="admin-workspace">
+      <div className="admin-workspace" aria-busy={pending}>
         <section className="admin-section" aria-labelledby="authorization-roles-heading">
           <div className="admin-section-heading">
             <div>
@@ -83,13 +89,13 @@ export function AuthorizationManagementContent({
             <input type="hidden" name="intent" value="createRole" />
             <label>
               <span>{t("roleSlug")}</span>
-              <input name="slug" required pattern="[a-z][a-z0-9-]{0,62}" />
+              <input name="slug" required readOnly={pending} pattern="[a-z][a-z0-9-]{0,62}" />
             </label>
             <label>
               <span>{t("displayName")}</span>
-              <input name="displayName" required />
+              <input name="displayName" required readOnly={pending} />
             </label>
-            <button className="admin-primary-action" type="submit">
+            <button className="admin-primary-action" type="submit" disabled={pending}>
               {t("createRole")}
             </button>
           </Form> : null}
@@ -122,16 +128,16 @@ export function AuthorizationManagementContent({
                     <input type="hidden" name="roleId" value={role.id} />
                     <label>
                       <span>{t("displayName")}</span>
-                      <input name="displayName" defaultValue={role.displayName} required />
+                      <input name="displayName" defaultValue={role.displayName} required readOnly={pending} />
                     </label>
-                    <button className="admin-secondary-action" type="submit">{t("save")}</button>
+                    <button className="admin-secondary-action" type="submit" disabled={pending}>{t("save")}</button>
                   </Form>
                 ) : null}
 
                 {canMutateAuthorization ? <Form method="post" className="admin-permissions-form" {...submit}>
                   <input type="hidden" name="intent" value="roleGrants" />
                   <input type="hidden" name="roleId" value={role.id} />
-                  <fieldset>
+                  <fieldset disabled={pending}>
                     <legend>{t("permissionsHeading")}</legend>
                     <div className="admin-permission-grid">
                       {permissions.filter(permission=>canManageElevated ||
@@ -152,7 +158,7 @@ export function AuthorizationManagementContent({
                       : null}
                   </fieldset>
                   <div className="admin-form-actions">
-                    <button className="admin-primary-action" type="submit">{t("save")}</button>
+                    <button className="admin-primary-action" type="submit" disabled={pending}>{t("save")}</button>
                   </div>
                 </Form> : <ul className="admin-effective-permissions" aria-label={t("permissionsHeading")}>
                   {role.grants.map(permission => <li key={permission}><code>{permission}</code></li>)}
@@ -164,7 +170,7 @@ export function AuthorizationManagementContent({
                     <Form method="post" {...submit}>
                       <input type="hidden" name="intent" value="deleteRole" />
                       <input type="hidden" name="roleId" value={role.id} />
-                      <button className="admin-danger-action" type="submit">{t("deleteRole")}</button>
+                      <button className="admin-danger-action" type="submit" disabled={pending}>{t("deleteRole")}</button>
                     </Form>
                   </div>
                 ) : null}
@@ -203,7 +209,7 @@ export function AuthorizationManagementContent({
 
                 <AuthorizationUserControls userId={user.id} authorization={user.authorization}
                   roles={roles} permissions={permissions} canManageElevated={canManageElevated}
-                  canMutateAuthorization={canMutateAuthorization} inline={inline} elevatedRoleIds={roles.filter(role=>role.grants.includes(
+                  canMutateAuthorization={canMutateAuthorization} inline={inline} pending={pending} elevatedRoleIds={roles.filter(role=>role.grants.includes(
                     BLOCK_MANAGE_PRIVILEGED_PERMISSION)).map(role=>role.id)}/>
               </article>
             ))}
