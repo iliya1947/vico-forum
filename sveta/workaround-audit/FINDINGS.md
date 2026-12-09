@@ -10,6 +10,8 @@
 - Обработчик формы не передаёт реальный результат, а интерфейс показывает «сохранено» на любом `ok`. [app/routes/admin-measure.tsx:46-62](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/routes/admin-measure.tsx#L46-L62) · [app/measures/views.tsx:54-62](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/measures/views.tsx#L54-L62)
 - Критерий: неизменная операция явно отличается от изменения; подтверждение нового срока/ограничения оставляет правильную историю, а чистый no-op не создаёт её. Смежные операции и обратная проверка восьмью моделями открыты.
 
+Соседний путь: при точной отправке собственной апелляции сервер возвращает `{ok:true, ordinal}`, но тот же `FeedbackMessage` сообщает «Изменение сохранено», хотя отправлена апелляция, а сама мера не изменена. `app/routes/account-measure.tsx:33–47` → `app/measures/views.tsx:312–333,54–62`. Общая причина двух проявлений: одна безусловная фраза для результата разной операции; это один класс, а не два независимых счётчика. Подтверждено независимо 6 Sol и сверено координатором.
+
 ## WA-002 — Восстановление пароля: недоступность отображается как сбой входа
 
 - Клиент отдельно классифицирует недоступность. Маршрут теряет это различие и показывает общее сообщение о неудачном входе, хотя пользователь запрашивал восстановление. [app/auth/credential-recovery-client.ts:15-20](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/auth/credential-recovery-client.ts#L15-L20) · [app/routes/forgot-password.tsx:38-46](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/routes/forgot-password.tsx#L38-L46)
