@@ -52,6 +52,7 @@ export interface MarkdownEditorHandle {
   hasUncommittedChanges: () => boolean;
   focus: () => void;
   cancelOperation: () => void;
+  resetAfterPublication: () => void;
   rebasePublishedAttachments: (completedOperationId?: string) => boolean;
   insertText: (text: string) => void;
 }
@@ -69,6 +70,7 @@ export interface MarkdownEditorProps {
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
   clipboardTargetKey?: string | null;
+  onAttachmentCancellationUnconfirmed?: () => void;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
   publicationIntent?: string;
@@ -107,6 +109,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultAuthoringMode = "simple",
       editorContextKey,
       clipboardTargetKey,
+      onAttachmentCancellationUnconfirmed,
       editorLocale,
       initialPublishedRevisionId,
       publicationIntent,
@@ -279,7 +282,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       contextKey: accountId ? editorContextKey : undefined,
       disabled: disabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
-      publishedEdit: publicationIntent === "editPost",
       publishedAttachments: existingInlineAttachments,
       insertImage,
       removeImage,
@@ -287,11 +289,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     });
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
-    function cancelEditing() {
+    function cancelEditing(afterPublication = false) {
       clipboardGeneration.current++;
       asyncGeneration.current++;
       publicationPreparingRef.current = false;
-      attachments.cancel();
+      if (afterPublication) attachments.reset();
+      else void attachments.cancel().then(outcome => {
+        if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
+      });
       historyRef.current = createEditorHistory(defaultValue);
       setValue(defaultValue);
       visualSelectionRef.current = null;
@@ -320,6 +325,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         if (!publicationIntent) return;
         if (publicationReplayRef.current) {
           publicationReplayRef.current = false;
+          if (!attachments.canReplayPublication()) event.preventDefault();
+          else attachments.markPublicationStarted();
           return;
         }
 
@@ -354,7 +361,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         // is ignored by the browser's firing-submission-events guard.
         const submittedGeneration = asyncGeneration.current;
         window.setTimeout(() => {
-          if (asyncGeneration.current !== submittedGeneration || previousScopeRef.current !== editorScope || !form.isConnected) {
+          if (asyncGeneration.current !== submittedGeneration || previousScopeRef.current !== editorScope || !form.isConnected || !attachments.canReplayPublication()) {
             if (asyncGeneration.current === submittedGeneration) publicationPreparingRef.current = false;
             return;
           }
@@ -921,6 +928,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         commitSource(nextValue, selection, after);
       },
       cancelOperation() { cancelEditing(); },
+      resetAfterPublication() { cancelEditing(true); },
     }), [mode, value, authoringMode, attachments]);
 
     const basicTools = (<>

@@ -1928,6 +1928,8 @@ export const canonicalEnglishCatalog = {
     editorAttachmentErrorUnauthenticated: message("editorAttachmentErrorUnauthenticated", "Sign in again to upload attachments.", "Attachment upload failure because the session is no longer authenticated."),
     editorAttachmentErrorForbidden: message("editorAttachmentErrorForbidden", "You no longer have permission to attach files here.", "Attachment upload failure because authoring permission changed."),
     editorAttachmentErrorContext: message("editorAttachmentErrorContext", "This draft context no longer exists.", "Attachment upload failure because the draft's forum context disappeared."),
+    editorAttachmentPublicationOutcomeUnknown: message("editorAttachmentPublicationOutcomeUnknown", "The previous publication could not be confirmed. Check the current topic or list before starting a new draft.", "Forum functional feedback: editorAttachmentPublicationOutcomeUnknown."),
+    editorAttachmentCancellationUnconfirmed: message("editorAttachmentCancellationUnconfirmed", "Attachment cancellation was not confirmed. Do not assume the uploads were discarded.", "Visible notice when explicit editor attachment cancellation was not confirmed."),
     editorAttachmentErrorUnavailable: message("editorAttachmentErrorUnavailable", "Attachment storage is temporarily unavailable. Try again.", "Attachment upload failure because storage or its durable metadata store is unavailable."),
     editorAttachmentErrorGeneric: message("editorAttachmentErrorGeneric", "The attachment could not be uploaded. Try again.", "Fallback attachment upload failure message."),
     editorSimple: message("editorSimple", "Simple", "Switch editor to visual Simple mode."),

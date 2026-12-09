@@ -114,6 +114,12 @@ async function requestScope(
     return { response: json({ error: "origin" }, 403) };
   }
 
+  if (mutation) {
+    const expectedUserId = decodedHeader(request, "X-Vico-Expected-User-Id", 1024);
+    if (!expectedUserId) return { response: json({ error: "invalid" }, 400) };
+    if (expectedUserId !== session.user.id) return { response: json({ error: "conflict" }, 409) };
+  }
+
   const contextKey = decodedHeader(request, "X-Vico-Editor-Context", 4096);
   const draftId = request.headers.get("X-Vico-Operation-Id")?.trim() ?? "";
   if (contextKey === null || contextKey.includes("\0") || !isForumAttachmentUuid(draftId)) {

@@ -29,7 +29,6 @@ interface Props {
     contextKey?: string;
     disabled: boolean;
     allowNewUploads?: boolean;
-    publishedEdit?: boolean;
     publishedAttachments?: readonly {
         id: string;
         url: string;
@@ -132,7 +131,7 @@ function likelySecretFile(name: string): boolean {
     const lower = name.trim().toLowerCase();
     return lower === ".env" || lower.startsWith(".env.");
 }
-export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUploads = true, publishedEdit = false, publishedAttachments = [], insertImage, removeImage, replaceImage }: Props) {
+export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUploads = true, publishedAttachments = [], insertImage, removeImage, replaceImage }: Props) {
     const { t, i18n } = useTranslation("common");
     const [draftId, setOperationId] = useState("");
     const [entries, setEntries] = useState<UploadEntry[]>([]);
@@ -145,12 +144,19 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     const identityRef = useRef(identity);
     identityRef.current = identity;
     const requestsRef = useRef(new Map<string, XMLHttpRequest>());
+    const retiredOperationRef = useRef<string | null>(null);
+    const publicationAttemptedRef = useRef(false);
+    const publicationOutcomeUnknownRef = useRef(false);
     // Removed in-flight requests may still finish on the server, but their callbacks
     // must not affect the mounted selection or published-edit operation.
     const ignoredRequestsRef = useRef(new WeakSet<XMLHttpRequest>());
     const previousScope = useRef(JSON.stringify([ownerId, contextKey]));
     const removedPublishedIds = useRef(new Set<string>());
-    const headers = { "X-Vico-Editor-Context": encoded(contextKey ?? ""), "X-Vico-Operation-Id": draftId };
+    const headers = {
+        "X-Vico-Editor-Context": encoded(contextKey ?? ""),
+        "X-Vico-Operation-Id": draftId,
+        "X-Vico-Expected-User-Id": encoded(ownerId ?? ""),
+    };
     function initialEntries(): UploadEntry[] {
         return publishedAttachments.map((file) => restoredEntry({ ...file, responseMime: "application/octet-stream", verificationStatus: "type-checked" }, draftId, file.url));
     }
@@ -160,6 +166,9 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         if (!initialized || previousScope.current !== scope) {
             previousScope.current = scope;
             removedPublishedIds.current.clear();
+            retiredOperationRef.current = null;
+            publicationAttemptedRef.current = false;
+            publicationOutcomeUnknownRef.current = false;
             setEntries(initialEntries());
             setInitialized(true);
             setOperationId(crypto.randomUUID());
@@ -168,25 +177,41 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     useEffect(() => {
         identityRef.current = identity;
         const requests = requestsRef.current;
-        return () => { identityRef.current = ""; for (const request of requests.values())
-            request.abort(); requests.clear(); };
+        return () => {
+            if (identityRef.current === identity) identityRef.current = "";
+            for (const request of requests.values()) request.abort();
+            requests.clear();
+        };
     }, [identity]);
     const attachmentUrl = (entry: UploadEntry) => entry.publishedUrl
         ?? `/api/attachments/file/${encoded(entry.id)}?operation=${encoded(entry.draftId)}&context=${encoded(contextKey ?? "")}`;
     const canAdd = !!ownerId && !!contextKey && initialized && !disabled && allowNewUploads;
     const hasUnsettled = entries.some((entry) => entry.status !== "stored");
-    const blocking = !!contextKey && (!initialized || hasUnsettled);
+    const publicationOutcomeUnknown = publicationOutcomeUnknownRef.current;
+    const blocking = !!contextKey && (!initialized || hasUnsettled
+        || publicationOutcomeUnknown || retiredOperationRef.current === draftId);
     const selectedIds = entries.filter((entry) => entry.status === "stored" && entry.publishedUrl === null).map((entry) => entry.id).sort();
     const retainedAttachmentIds = entries.filter((entry) => entry.status === "stored" && entry.publishedUrl !== null).map((entry) => entry.id).sort();
     function setEntry(id: string, update: (entry: UploadEntry) => UploadEntry) {
         setEntries((current) => current.map((entry) => entry.id === id ? update(entry) : entry));
     }
-    function reset() { removedPublishedIds.current.clear(); setOperationId(crypto.randomUUID()); setEntries(initialEntries()); setPublicationWarning(false); }
+    function reset() {
+        removedPublishedIds.current.clear();
+        publicationAttemptedRef.current = false;
+        publicationOutcomeUnknownRef.current = false;
+        freshOperation();
+        setEntries(initialEntries());
+        setPublicationWarning(false);
+    }
     function freshOperation() {
         const next = crypto.randomUUID();
+        retiredOperationRef.current = null;
         identityRef.current = JSON.stringify([ownerId, contextKey, next]);
-        for (const request of requestsRef.current.values()) request.abort();
-        requestsRef.current.clear();
+        const retiredRequests = requestsRef.current;
+        // The old effect cleanup must not abort a Retry started before the new render.
+        requestsRef.current = new Map();
+        for (const request of retiredRequests.values()) request.abort();
+        retiredRequests.clear();
         setOperationId(next);
         return next;
     }
@@ -194,7 +219,10 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         if (!initialized) return false;
         const publishedIds = new Set(publishedAttachments.map(file => file.id));
         const baseline = initialEntries().filter(entry => !removedPublishedIds.current.has(entry.id));
-        const restart = !!completedOperationId && completedOperationId === draftId;
+        const restart = (!!completedOperationId && completedOperationId === draftId)
+            || retiredOperationRef.current === draftId;
+        publicationAttemptedRef.current = false;
+        publicationOutcomeUnknownRef.current = false;
         const operation = restart ? freshOperation() : draftId;
         // An ACK-lost upload can already be published. It is retained exactly once.
         // Other uploads from a completed operation keep their File for explicit Retry.
@@ -202,33 +230,61 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
             .map(entry => entry.draftId !== operation ? { ...entry, status: "error" as const, progress: null, error: "unavailable" } : entry)]);
         return true;
     }
-    function cancel() {
+    async function cancel(): Promise<"not-needed" | "confirmed" | "unconfirmed"> {
+        // The editor may close immediately. Only a typed acknowledgement confirms
+        // closing the previous operation; it says nothing about physical cleanup.
         const operationHeaders = headers;
-        for (const request of requestsRef.current.values())
-            request.abort();
-        requestsRef.current.clear();
-        if (ownerId && contextKey)
-            void fetch("/api/attachments", { method: "DELETE", credentials: "same-origin", headers: operationHeaders }).catch(() => { });
         reset();
+        if (!ownerId || !contextKey || !draftId) return "not-needed";
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 15_000);
+        try {
+            const response = await fetch("/api/attachments", {
+                method: "DELETE", credentials: "same-origin", headers: operationHeaders, signal: controller.signal,
+            });
+            if (!response.ok) return "unconfirmed";
+            const result = parseJson(await response.text());
+            return result?.outcome === "cancelled" ? "confirmed" : "unconfirmed";
+        } catch { return "unconfirmed"; }
+        finally { window.clearTimeout(timeout); }
     }
-    function startUpload(file: File, stableId: string = crypto.randomUUID(), replacing = false) {
+    function retireOperation(operationId: string) {
+        retiredOperationRef.current = operationId;
+        // A retired operation alone does not prove whether a previous Publish committed.
+        if (publicationAttemptedRef.current) publicationOutcomeUnknownRef.current = true;
+        // Every staged reference from this operation is unusable, even when its own upload succeeded.
+        for (const request of requestsRef.current.values()) {
+            ignoredRequestsRef.current.add(request);
+            request.abort();
+        }
+        requestsRef.current.clear();
+        setEntries(current => current.map(entry => entry.publishedUrl === null && entry.draftId === operationId
+            ? { ...entry, status: "error", progress: null, error: "gone" } : entry));
+    }
+    function startUpload(file: File, stableId: string = crypto.randomUUID(), replaceId?: string, operationId = draftId) {
         if (!canAdd)
             return;
         const namedFile = file.name.trim() ? file : new File([file], fallbackClipboardName(file), { type: file.type });
-        if (!replacing && likelySecretFile(namedFile.name) && !window.confirm(t("editorAttachmentSecretWarning")))
+        if (!replaceId && likelySecretFile(namedFile.name) && !window.confirm(t("editorAttachmentSecretWarning")))
             return;
-        const identityAtStart = identity;
-        const entry: UploadEntry = { id: stableId, draftId, fileName: namedFile.name, byteSize: namedFile.size,
+        const identityAtStart = JSON.stringify([ownerId, contextKey, operationId]);
+        const entry: UploadEntry = { id: stableId, draftId: operationId, fileName: namedFile.name, byteSize: namedFile.size,
             status: "uploading", progress: 0, file: namedFile, attachment: null, error: null, removeError: false, publishedUrl: null };
-        if (replacing)
-            setEntry(stableId, () => entry);
-        else
+        if (replaceId) {
+            setEntry(replaceId, () => entry);
+            if (replaceId !== stableId) callbacksRef.current.replaceImage?.(replaceId, stableId);
+        } else {
             setEntries((current) => [...current, entry]);
+        }
         setPublicationWarning(false);
-        if (!replacing && namedFile.type.startsWith("image/"))
+        if (!replaceId && namedFile.type.startsWith("image/"))
             callbacksRef.current.insertImage(stableId, namedFile.name);
         const request = new XMLHttpRequest();
-        requestsRef.current.set(stableId, request);
+        const requests = requestsRef.current;
+        requests.set(stableId, request);
+        const forgetRequest = () => {
+            if (requests.get(stableId) === request) requests.delete(stableId);
+        };
         const active = () => identityRef.current === identityAtStart
             && !ignoredRequestsRef.current.has(request);
         request.upload.onprogress = (event) => {
@@ -236,25 +292,19 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
                 setEntry(stableId, (current) => ({ ...current, progress: Math.round(event.loaded / event.total * 100) }));
         };
         request.onload = () => {
-            requestsRef.current.delete(stableId);
+            forgetRequest();
             if (!active())
                 return;
             const payload = parseJson(request.responseText), attachment = storedAttachment(payload?.attachment);
             if (request.status === 201 && payload?.outcome === "stored" && attachment) {
-                setEntry(stableId, () => ({ ...restoredEntry(attachment, draftId), file: namedFile }));
+                setEntry(stableId, () => ({ ...restoredEntry(attachment, operationId), file: namedFile }));
                 return;
             }
             setEntry(stableId, (current) => ({ ...current, status: "error", progress: null,
                 error: typeof payload?.reason === "string" ? payload.reason : typeof payload?.error === "string" ? payload.error : "unavailable" }));
-            if (publishedEdit && request.status === 410 && payload?.error === "gone") {
-                // A lost Save ACK can retire the operation before this new upload.
-                // Retry must be usable even while the failed file blocks Save.
-                freshOperation();
-                setEntries(current => current.map(entry => entry.status === "uploading"
-                    ? { ...entry, status: "error", progress: null, error: "gone" } : entry));
-            }
+            if (request.status === 410 && payload?.error === "gone") retireOperation(operationId);
         };
-        const failure = () => { requestsRef.current.delete(stableId); if (active())
+        const failure = () => { forgetRequest(); if (active())
             setEntry(stableId, (current) => ({ ...current, status: "error", progress: null, error: "unavailable" })); };
         request.onerror = failure;
         request.onabort = failure;
@@ -264,20 +314,22 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         request.setRequestHeader("X-Vico-Attachment-Id", stableId);
         request.setRequestHeader("X-Vico-Attachment-Name", encoded(namedFile.name));
         request.setRequestHeader("X-Vico-Attachment-Size", String(namedFile.size));
-        for (const [key, value] of Object.entries(headers))
-            request.setRequestHeader(key, value);
+        request.setRequestHeader("X-Vico-Editor-Context", encoded(contextKey ?? ""));
+        request.setRequestHeader("X-Vico-Operation-Id", operationId);
+        request.setRequestHeader("X-Vico-Expected-User-Id", encoded(ownerId ?? ""));
         request.send(namedFile);
     }
-    function addFiles(files: FileList | readonly File[]) { for (const file of Array.from(files))
-        startUpload(file); }
+    function addFiles(files: FileList | readonly File[]) {
+        if (!canAdd) return;
+        const operationId = retiredOperationRef.current === draftId && files.length ? freshOperation() : draftId;
+        for (const file of Array.from(files)) startUpload(file, undefined, undefined, operationId);
+    }
     function retry(entry: UploadEntry) {
-        if (!entry.file) return;
-        if (entry.draftId === draftId) { startUpload(entry.file, entry.id, true); return; }
+        if (!entry.file || !canAdd) return;
+        const operationId = retiredOperationRef.current === draftId ? freshOperation() : draftId;
         // A different operation cannot claim the previous operation's asset ID.
-        const nextId = crypto.randomUUID();
-        setEntries(current => current.map(item => item.id === entry.id ? { ...item, id: nextId } : item));
-        callbacksRef.current.replaceImage?.(entry.id, nextId);
-        startUpload(entry.file, nextId, true);
+        const nextId = entry.draftId === operationId ? entry.id : crypto.randomUUID();
+        startUpload(entry.file, nextId, entry.id, operationId);
     }
     function remove(entry: UploadEntry) {
         if (disabled) return;
@@ -287,6 +339,8 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         // The private server pool is retained until operation completion/cleanup.
         // Late upload ACKs only update existing entries, so cannot reselect this ID.
         callbacksRef.current.removeImage(entry.id);
+        if (retiredOperationRef.current === draftId
+            && !entriesRef.current.some(item => item.id !== entry.id && item.publishedUrl === null)) freshOperation();
         setEntries(current => current.filter(item => item.id !== entry.id));
     }
     function handleDrop(event: DragEvent<HTMLElement>) { if (event.dataTransfer.files.length) {
@@ -313,7 +367,9 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         }
         return t("editorAttachmentMegabytes", { size: number.format(bytes / (1024 * 1024)) });
     }
-    const lifecycleMessage = null;
+    const lifecycleMessage = publicationOutcomeUnknown
+        ? <p className="markdown-editor-attachment-error" role="alert">{t("editorAttachmentPublicationOutcomeUnknown")}</p>
+        : null;
     const controls = contextKey ? (<div className="markdown-editor-attachment-controls">
         <label className={"markdown-editor-attach-button" + (!canAdd ? " is-disabled" : "")}>
           <input type="file" multiple aria-label={t("editorAttach")} disabled={!canAdd} onChange={(event) => {
@@ -327,7 +383,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         <span className="markdown-editor-attachment-hint">{t("editorAttachmentDropHint")}</span>
       </div>) : null;
     const details = contextKey && (lifecycleMessage || entries.length > 0 || publicationWarning) ? (<section className="markdown-editor-attachments" aria-label={t("editorAttachments")}>
-
+      {lifecycleMessage}
       {entries.length > 0 ? (<ul className="markdown-editor-attachment-list">
           {entries.map((entry) => (<li key={entry.id} className={"markdown-editor-attachment is-" + entry.status}>
               <div className="markdown-editor-attachment-copy">
@@ -362,6 +418,11 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     return {
         blocking,
         operationId: draftId,
+        canReplayPublication() {
+            return identityRef.current === identity && retiredOperationRef.current !== draftId
+                && !publicationOutcomeUnknownRef.current;
+        },
+        markPublicationStarted() { publicationAttemptedRef.current = true; },
         selectedAttachmentIds: selectedIds,
         retainedAttachmentIds,
         cancel,
