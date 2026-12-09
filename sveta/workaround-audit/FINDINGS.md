@@ -15,6 +15,16 @@
 - Клиент отдельно классифицирует недоступность. Маршрут теряет это различие и показывает общее сообщение о неудачном входе, хотя пользователь запрашивал восстановление. [app/auth/credential-recovery-client.ts:15-20](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/auth/credential-recovery-client.ts#L15-L20) · [app/routes/forgot-password.tsx:38-46](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/routes/forgot-password.tsx#L38-L46)
 - Критерий: временный отказ подсистемы получает сообщение о недоступности восстановления; обычный запрос и ограничение частоты сохраняют текущий контракт. Runtime и полный независимый зачёт открыты.
 
+## WA-003 — Создание временной меры: форма зависит от JS для сохранения срока
+
+- Поле срока визуально доступно, но значение для сервера записывает только JS в скрытое `expiresAt`; сервер трактует пустое значение как бессрочность. [app/measures/views.tsx:155-216](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/measures/views.tsx#L155-L216) · [app/measures/routes.server.ts:69-74](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/measures/routes.server.ts#L69-L74) · [db/user-measures.ts:184-201](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/db/user-measures.ts#L184-L201)
+- Критерий: выбранный срок либо сохраняется, либо до инициализации формы отправка исключена с ясным объяснением; бессрочный вариант остаётся явным выбором. Источник 6.2 Sol, сверено координатором по коду. Условие до гидратации и итоговое сохранение ещё не проверены в браузере.
+
+## WA-004 — Жалоба: подтверждение старой заметки стирает новый черновик
+
+- При ожидании завершения textarea остаётся доступной. При получении подтверждения предыдущей операции сбрасывается текущее значение, независимо от того, менялось ли оно после отправки. [app/complaints/review-view.tsx:63-72](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/complaints/review-view.tsx#L63-L72) · [app/complaints/review-view.tsx:120-129](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/complaints/review-view.tsx#L120-L129) · [app/routes/complaint-review.tsx:58-70](https://github.com/iliya1947/vico-forum/blob/00519eb6b26eee4fe212185142b5db96ca57b0f4/app/routes/complaint-review.tsx#L58-L70)
+- Критерий: результат очищает отправленный снимок, а текст, введённый позже, сохраняется. Источник 6.2 Sol, сверено координатором по коду; публичного сценария или CI не запускали.
+
 ## Уже в работе отдельно
 
 - Расхождение между историей миграций в `PROJECT_STATE.md` и деревом коммита подтверждено; не выдавать внешнюю приёмку схемы за проведённую. Документационное исправление уже есть в открытом [#459](https://github.com/iliya1947/vico-forum/pull/459).
