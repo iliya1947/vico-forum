@@ -1319,6 +1319,7 @@ export const reviewedCommonFingerprints = {
   settingsLocaleUnavailable: "e906610f2cbdb1c8dd1df7943fc65da193316faa1b1aeda3542a3a0faeb2f945",
   settingsEditorHeading: "baaf85eac3461fd5b4591c6c14a8593d40ae07c4bccd5292e3e90ee7cd47d01f",
   settingsEditorLocalHint: "837344c1c1920b3df9b98b296657f3c6276e18bf016579615cc7353aee5335ca",
+  settingsPreferenceTemporary: "14493a373c5e925e81492be65a50fbf24d33db2f84fbed754f2b415e30969ed4",
   settingsEditorMode: "c7f1b2cab02ac5f51d1591479bc3ae1c22c0656bd53e269ffd284e708a5e9b01",
   settingsEditorDefault: "80f3efbc3f784eddd05bf09ce65e7c48dba844207a850e4502a6ca9aea0e7da3",
   settingsEditorSpellcheckAuto: "ffe742a125801ebfe0490d0b375d2bef7e0a7d17b00f07281493adfee011b9f9",

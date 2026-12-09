@@ -100,16 +100,28 @@ export function subscribeEditorPreferences(accountId: string | null, listener: (
 }
 
 /** A live view of the same local keys consumed by MarkdownEditor and ForumCodeBlock. */
-export function useEditorPreferences(accountId: string | null): EditorPreferences {
+export function useEditorPreferenceSnapshot(accountId: string | null) {
   const [state, setState] = useState<{
     accountId: string | null;
     values: EditorPreferences;
-  }>({ accountId: null, values: DEFAULT_EDITOR_PREFERENCES });
+    temporary: boolean;
+  }>({ accountId: null, values: DEFAULT_EDITOR_PREFERENCES, temporary: false });
   useEffect(() => {
-    const update = () => setState({ accountId, values: readEditorPreferences(accountId) });
+    const update = () => setState({
+      accountId,
+      values: readEditorPreferences(accountId),
+      temporary: accountId !== null && (Object.keys(storageSuffix) as (keyof EditorPreferences)[])
+        .some(key => transient.has(storageKey(accountId, key))),
+    });
     const unsubscribe = subscribeEditorPreferences(accountId, update);
     update();
     return unsubscribe;
   }, [accountId]);
-  return state.accountId === accountId ? state.values : DEFAULT_EDITOR_PREFERENCES;
+  return state.accountId === accountId
+    ? { values: state.values, temporary: state.temporary }
+    : { values: DEFAULT_EDITOR_PREFERENCES, temporary: false };
+}
+
+export function useEditorPreferences(accountId: string | null): EditorPreferences {
+  return useEditorPreferenceSnapshot(accountId).values;
 }
