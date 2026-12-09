@@ -1674,6 +1674,7 @@ export const canonicalEnglishCatalog = {
     authEmailAddress: message("authEmailAddress", "Email", "Label for email credential field."),
     authEmailPassword: message("authEmailPassword", "Password", "Label for password credential field."),
     authEmailPasswordHint: message("authEmailPasswordHint", "Use 8–128 characters.", "Password length guidance for registration."),
+    authCredentialsNeedJavaScript: message("authCredentialsNeedJavaScript", "To sign in or register on this page, enable JavaScript.", "Credentials on the dedicated sign-in and sign-up pages require the application to start in the browser.", [], ["JavaScript"]),
     authEmailSubmit: message("authEmailSubmit", "Sign in with email", "Email/password sign-in submit button."),
     authRegisterSubmit: message("authRegisterSubmit", "Create account", "Email/password registration submit button."),
     authGoogleOption: message("authGoogleOption", "Continue with Google", "Google OAuth alternative available on credential pages."),

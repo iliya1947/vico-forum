@@ -1689,6 +1689,7 @@ export const reviewedCommonFingerprints = {
   authEmailAddress: "b9e2642fd4545d6df77a25ac4154c2a7290b41ce0304d6221b6a8eff59c55f54",
   authEmailPassword: "c795aee1668f88bf440cffeecc85937efd3d06fae33cb6a3e53afe96cd192aa0",
   authEmailPasswordHint: "321e1cff74ddab7abfe7128db342b1f98b16afc50770877f94bedab59b28e5c6",
+  authCredentialsNeedJavaScript: "2d57270424cdd88ec26a31741598fb727cf940bafd931eb470b6c4ac352aebe9",
   authEmailSubmit: "247b4505d3a871373e06dbb6873b8f464e4835ba95e1de6a0565df8027570417",
   authRegisterSubmit: "52d96925d01cb95074967e2e51bfa78036715e303ea56d75f9ce28a8028812ce",
   authGoogleOption: "b30599ecc8733da2efcde599ab0f16c8a9bf3b032034de8c71bebeee2c1ba192",
