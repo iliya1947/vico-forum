@@ -37,7 +37,6 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
   const lastRefreshedConflict = useRef<unknown>(null);
   const lastRefreshedDenial = useRef<unknown>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyRevision, setHistoryRevision] = useState<string | null>(null);
   const path = forumTopicPath(locale, topicId);
   const correctionScope = canCorrectAnySourceLocale ? "any" : canCorrectOwnSourceLocale ? "own" : null;
   const [submittedRevision, setSubmittedRevision] = useState<string | null>(null);
@@ -70,23 +69,31 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
     void revalidator.revalidate();
   }, [correctionError, correction.data, history.state, history.data, revalidator]);
 
-  function toggleHistory() {
+  function requestHistory() {
     if (history.state !== "idle") return;
-    if (historyOpen && historyRevision === revisionId) {
-      setHistoryOpen(false);
-      history.reset();
-      return;
-    }
-    setHistoryOpen(true);
-    setHistoryRevision(revisionId);
     void history.submit(
       { intent: "readPostHistory", postId, editorActorId: actorId },
       { action: path, method: "post" },
     );
   }
 
-  const currentHistory = historyOpen && historyRevision === revisionId;
-  const historyResult = currentHistory && history.state === "idle" ? history.data : undefined;
+  function toggleHistory() {
+    if (history.state !== "idle") return;
+    if (historyOpen) {
+      setHistoryOpen(false);
+      history.reset();
+      return;
+    }
+    setHistoryOpen(true);
+    requestHistory();
+  }
+
+  // The fetcher is bound to this actor, topic and post, not the revision visible when clicked.
+  const historyResult = historyOpen && history.state === "idle" ? history.data : undefined;
+  const historyRows = historyResult && "operation" in historyResult
+    && historyResult.operation === "postHistory" && historyResult.postId === postId
+    && historyResult.revisions.some(revision => revision.id === revisionId)
+    ? historyResult.revisions : undefined;
   return <details className="message-admin-tools">
     <summary>{t("quickActions")}</summary>
     <div className="message-admin-panel">
@@ -133,18 +140,18 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
         <button type="button" onClick={toggleHistory} disabled={history.state !== "idle"}>
           {t("postHistory")}
         </button>
-        {currentHistory ? <section className="topic-post-history" aria-label={t("postHistoryHeading")}>
+        {historyOpen ? <section className="topic-post-history" aria-label={t("postHistoryHeading")}>
           <h4>{t("postHistoryHeading")}</h4>
           {history.state !== "idle" ? <p role="status">{t("postHistoryLoading")}</p>
-            : historyResult && "operation" in historyResult && historyResult.operation === "postHistory"
-              && historyResult.postId === postId
-              ? <ol>{historyResult.revisions.map((rev) => <li key={rev.id}>
+            : historyRows
+              ? <ol>{historyRows.map((rev) => <li key={rev.id}>
                   <strong>{t("postRevisionBy", { author: rev.authorIdentityKind === "deleted" ? t("deletedUser") : rev.authorName,
                     date: new Date(rev.createdAt).toLocaleString(locale, { timeZone: "UTC", timeZoneName: "short" }) })}</strong>
                   <pre className="message-history-source" lang={rev.sourceLocale === "und" ? undefined : rev.sourceLocale}
                     dir="auto">{rev.originalContent}</pre>
                 </li>)}</ol>
-              : <p role="alert">{t("postHistoryUnavailable")}</p>}
+              : <><p role="alert">{t("postHistoryUnavailable")}</p>
+                <button type="button" onClick={requestHistory}>{t("postHistoryRefresh")}</button></>}
         </section> : null}
       </div> : null}
     </div>
