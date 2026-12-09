@@ -151,7 +151,7 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
                     dir="auto">{rev.originalContent}</pre>
                 </li>)}</ol>
               : <><p role="alert">{t("postHistoryUnavailable")}</p>
-                <button type="button" onClick={requestHistory}>{t("adminRetry")}</button></>}
+                <button type="button" onClick={requestHistory}>{t("postHistoryRefresh")}</button></>}
         </section> : null}
       </div> : null}
     </div>
