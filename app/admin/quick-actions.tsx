@@ -1,5 +1,5 @@
-import {useEffect,useRef,type ReactNode} from "react";
-import {Form,useFetcher,useMatches,useRevalidator} from "react-router";
+import {useEffect,useRef,useState,type ReactNode} from "react";
+import {Form,Link,useFetcher,useLocation,useMatches,useRevalidator} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {ForumTopicPage,ForumVisibleThreadPost,ForumHiddenThreadPost} from "../../db/forum-repository";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
@@ -96,9 +96,30 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
  action:TopicQuickActionDescriptor;best:Extract<QuickPost,{kind?:"visible"}>|undefined;inline:boolean}){
  const {t}=useTranslation("common");
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
+ const titleSubmitLatch=useRef(false);
+ const [titleSubmitted,setTitleSubmitted]=useState(false);
+ const {pathname,search,hash}=useLocation();
+ const titled=action.intent==="correctTitleSourceLocale";
+ const pending=inline&&fetcher.state!=="idle";
+ const result=inline&&!pending?fetcher.data:undefined;
+ const titleConflict=titled&&titleSubmitted&&result?.error==="conflict";
+ const titleDefiniteFailure=result?.error==="invalid"||result?.error==="forbidden"
+   ||result?.error==="unauthenticated"||result?.error==="notFound"||result?.error==="origin";
+ const titleUnconfirmed=titled&&titleSubmitted&&!pending&&!titleConflict
+   &&result?.ok!==true&&!titleDefiniteFailure;
+ const titleBlocked=titleConflict||titleUnconfirmed;
+ useEffect(()=>{
+   if(titled&&titleSubmitted&&!pending&&(result?.ok===true||titleDefiniteFailure))
+     titleSubmitLatch.current=false;
+ },[titled,titleSubmitted,pending,result,titleDefiniteFailure]);
  const FormComponent=inline?fetcher.Form:Form;
  return <div>
   <FormComponent method="post" action={forumTopicPath(locale,topic.id)}
+    aria-busy={pending} onSubmit={event=>{
+      if(event.defaultPrevented)return;
+      if(pending||titleBlocked||(inline&&titled&&titleSubmitLatch.current)){event.preventDefault();return;}
+      if(inline&&titled){titleSubmitLatch.current=true;setTitleSubmitted(true);}
+    }}
     className={`topic-admin-form ${action.intent==="pinTopic"||action.intent==="unpinTopic"?"pin-topic-form":""} ${action.intent==="correctTitleSourceLocale"?"source-locale-form":""}`}>
    <input type="hidden" name="intent" value={action.intent}/>
    {inline?<input type="hidden" name="inlineQuickAction" value="1"/>:null}
@@ -108,13 +129,21 @@ function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:
    {action.intent==="confirmHelpDuplicate"?<label>{t("helpDuplicateOriginalIdLabel")}<input name="originalTopicId" required autoComplete="off"/></label>:null}
    {action.intent==="correctTitleSourceLocale"?<>
      <p>{t("sourceLocaleCurrent",{locale:topic.title.sourceLocale})}</p>
-     <label>{t("sourceLocaleCorrectionInput")}<input key={topic.title.id} name="sourceLocale" required defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
+     <label>{t("sourceLocaleCorrectionInput")}<input key={topic.title.id} name="sourceLocale" required readOnly={pending||titleBlocked} defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
    </>:null}
    {action.intent==="markSolutionOutdated"?<label>{t("helpSolutionOutdatedReasonInput")}<textarea name="outdatedReason" required maxLength={1000} rows={3} defaultValue={best?.solutionOutdatedReason??""}/></label>:null}
-   <button type="submit" disabled={inline&&fetcher.state!=="idle"}>{t(action.label,action.postNumber?{number:action.postNumber}:{})}</button>
+   <button type="submit" disabled={pending||titleBlocked}>
+     {t(action.label,action.postNumber?{number:action.postNumber}:{})}
+   </button>
   </FormComponent>
-  {inline&&fetcher.data?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
-  {inline&&fetcher.data?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
+  {result?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
+  {titleConflict||titleUnconfirmed?<div>
+    <p role="alert">{t(titleConflict?"titleSourceReadConflict":"titleSourceReadUnconfirmed")}</p>
+    {/* A separate GET leaves every draft and the blocked command in this tab untouched. */}
+    <Link to={{pathname,search,hash}} target="_blank" rel="noopener noreferrer">
+      {t("titleSourceReadNewTab")}
+    </Link>
+  </div>:result?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
  </div>;
 }
 type ClosureResponse={ok?:boolean;error?:string};
