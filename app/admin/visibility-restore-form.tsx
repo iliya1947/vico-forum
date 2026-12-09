@@ -19,6 +19,7 @@ export function VisibilityRestoreForm({ locale, topicId, actorId, revisionId, vi
   const [submitted, setSubmitted] = useState(false);
   const [verified, setVerified] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [reasonEdited, setReasonEdited] = useState(false);
   const isPost = postId !== undefined;
   const outcome = fetcher.state === "idle" ? fetcher.data : undefined;
   const visibilityOutcome = outcome !== null && typeof outcome === "object"
@@ -33,13 +34,18 @@ export function VisibilityRestoreForm({ locale, topicId, actorId, revisionId, vi
     && Number.isInteger(outcome.visibilityVersion) && outcome.visibilityVersion >= 0
     && outcome.visibilityVersion <= 2_147_483_647
     && (!isPost || ("postId" in outcome && outcome.postId === postId));
+  const invalid = visibilityOutcome && "error" in outcome && outcome.error === "invalid";
   const conflicted = visibilityOutcome && "error" in outcome && outcome.error === "conflict";
   const denied = visibilityOutcome && "error" in outcome
     && (outcome.error === "forbidden" || outcome.error === "unauthenticated" || outcome.error === "origin");
   // A 503, an unexpected clientAction failure or any unrecognized response does
   // not prove that the attempted mutation did not commit. Never replay it.
   const unconfirmed = fetcher.state === "idle" && submitted
-    && !confirmed && !conflicted && !denied && !verified;
+    && !confirmed && !conflicted && !denied && !invalid && !verified;
+  useEffect(() => {
+    // The tagged invalid response comes before any committed visibility change.
+    if (invalid) submittedInCurrentSnapshot.current = false;
+  }, [invalid]);
   // A denied action refreshes only authorization; it never resends the POST.
   useEffect(() => {
     if (!denied || refreshedDeniedResponse.current === fetcher.data) return;
@@ -72,6 +78,7 @@ export function VisibilityRestoreForm({ locale, topicId, actorId, revisionId, vi
       submittedInCurrentSnapshot.current = true;
       setSubmitted(true);
       setVerified(false);
+      setReasonEdited(false);
     }}>
     <input type="hidden" name="intent" value={postId === undefined ? "setTopicVisibility" : "setPostVisibility"}/>
     <input type="hidden" name="editorActorId" value={actorId}/>
@@ -80,12 +87,14 @@ export function VisibilityRestoreForm({ locale, topicId, actorId, revisionId, vi
     <input type="hidden" name="expectedRevisionId" value={revisionId}/>
     {postId !== undefined ? <input type="hidden" name="postId" value={postId}/> : null}
     <label>{t("visibilityRestoreReason")}
-      <textarea name="reason" rows={2} required maxLength={2000}/>
+      <textarea name="reason" rows={2} required maxLength={2000}
+        onChange={() => setReasonEdited(true)}/>
     </label>
     <button type="submit" disabled={fetcher.state !== "idle" || conflicted || denied || unconfirmed || verifying || confirmed}>
       {t(postId === undefined ? "visibilityRestoreTopic" : "visibilityRestorePost")}
     </button>
     {submitted && fetcher.state !== "idle" ? <p role="status" className="visibility-pending">{t("visibilityPending")}</p> : null}
+    {invalid && !reasonEdited ? <p role="alert">{t("visibilityInvalid")}</p> : null}
     {denied ? <p role="alert" className="visibility-denied">{t("visibilityDenied")}</p> : null}
     {conflicted ? <div className="visibility-conflict">
       <p role="alert">{t("visibilityConflict")}</p>
