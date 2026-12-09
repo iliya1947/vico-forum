@@ -62,8 +62,11 @@ function CreateCategoryForm({actorId,version,path}:{actorId:string;version:strin
     if(!response||acknowledged.current===response)return;
     acknowledged.current=response;
     if("ok" in response&&response.ok&&response.actorId===actorId){
-      setName("");setAttempted(false);
-      void revalidator.revalidate();
+      if(response.changed){
+        setName("");
+        void revalidator.revalidate();
+      }
+      setAttempted(false);
     }
   },[response,actorId,revalidator]);
   const blocked=unknown||response&&"error" in response&&["conflict","unavailable","unauthenticated","forbidden"].includes(response.error);
@@ -89,7 +92,7 @@ function CreateCategoryForm({actorId,version,path}:{actorId:string;version:strin
       <button type="submit" disabled={busy||!!blocked||!name.trim()}>{t(busy?"structureActionPending":"structureCreateCategory")}</button>
     </fetcher.Form>
     {response&&"ok" in response&&response.ok&&response.actorId===actorId
-      ?<p role="status">{t("structureActionSaved")}</p>:null}
+      ?<p role="status">{t(response.changed?"structureActionSaved":"structureActionNoChange")}</p>:null}
     {unknown||error?<p role="alert">{t(errorKey)}</p>:null}
     {blocked?<button type="button" disabled={busy} onClick={()=>{
       fetcher.reset();setAttempted(false);

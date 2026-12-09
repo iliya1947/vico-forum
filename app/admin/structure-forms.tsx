@@ -91,7 +91,12 @@ export function StructureChangeForm({locale,path,actorId,version,targetId,operat
   const {t}=useTranslation("common");
   const fetcher=useFetcher<StructureChangeResult>();
   const revalidator=useRevalidator();
-  const [name,setName]=useState(initialName);
+  const renaming=operation==="renameCategory"||operation==="renameSection";
+  const [newName,setNewName]=useState("");
+  const [renameDraft,setRenameDraft]=useState<{value:string;baseline:string}|null>(null);
+  const submittedDraft=useRef<typeof renameDraft>(null);
+  const name=renaming?renameDraft?.value??initialName:newName;
+  const staleDraft=Boolean(renaming&&renameDraft&&renameDraft.baseline!==initialName);
   const [destination,setDestination]=useState("");
   const [unknown,setUnknown]=useState(false);
   const [attempted,setAttempted]=useState(false);
@@ -107,11 +112,14 @@ export function StructureChangeForm({locale,path,actorId,version,targetId,operat
     acknowledged.current=result;
     if("ok" in result&&result.ok&&result.actorId===actorId&&result.targetId===targetId){
       setUnknown(false);
-      if(operation==="createSection")setName("");
-      if(operation==="moveSection")setDestination("");
+      if(operation==="renameCategory"||operation==="renameSection"){
+        setRenameDraft(draft=>draft===submittedDraft.current?null:draft);
+      }
+      if(result.changed&&operation==="createSection")setNewName("");
+      if(result.changed&&operation==="moveSection")setDestination("");
     }
   },[result,actorId,targetId,operation]);
-  const matchesSuccess=result&&"ok" in result&&result.ok&&result.actorId===actorId&&result.targetId===targetId;
+  const success=result&&"ok" in result&&result.ok&&result.actorId===actorId&&result.targetId===targetId?result:null;
   const error=result&&"error" in result?result.error:null;
   const blocked=unknown||error==="conflict"||error==="unavailable"||error==="unauthenticated"||error==="forbidden"||error==="notFound";
   const busy=fetcher.state!=="idle"||revalidator.state!=="idle";
@@ -129,24 +137,38 @@ export function StructureChangeForm({locale,path,actorId,version,targetId,operat
   return <div className="admin-forum-structure-form">
     <h3>{t(label)}</h3>
     <fetcher.Form method="post" action={path} aria-busy={busy} onSubmit={event=>{
-      if(busy||blocked||!canSubmit)event.preventDefault();
+      if(busy||blocked||staleDraft||!canSubmit){event.preventDefault();return;}
+      if(renaming)submittedDraft.current=renameDraft;
     }}>
       <input type="hidden" name="intent" value={operation}/>
       <input type="hidden" name="editorActorId" value={actorId}/>
       <input type="hidden" name="expectedStructureVersion" value={version}/>
       {named?<label>{t(operation==="renameCategory"?"structureCategoryName":"structureSectionName")}
         <input type="text" name="name" value={name} autoComplete="off" maxLength={400}
-          onChange={event=>setName(event.currentTarget.value)} dir="auto" required/>
+          readOnly={renaming&&fetcher.state!=="idle"}
+          onChange={event=>{
+            const value=event.currentTarget.value;
+            if(renaming)setRenameDraft(draft=>!staleDraft&&value===initialName
+              ?null:{value,baseline:draft?.baseline??initialName});
+            else setNewName(value);
+          }} dir="auto" required/>
       </label>:null}
+      {staleDraft?<div>
+        <p role="alert">{t("structureRenameDraftStale",{name:initialName})}</p>
+        <button type="button" disabled={busy||!!blocked}
+          onClick={()=>setRenameDraft(draft=>draft?{...draft,baseline:initialName}:null)}>{t("structureRenameKeepDraft")}</button>
+        <button type="button" disabled={busy||!!blocked}
+          onClick={()=>setRenameDraft(null)}>{t("structureRenameUseCurrent")}</button>
+      </div>:null}
       {moved?<><input type="hidden" name="expectedCategoryId" value={currentCategoryId??""}/>
         <CategoryPicker locale={locale} actorId={actorId} selected={destination} onChange={setDestination}/>
       </>:null}
       {ordered?<div className="admin-forum-order-actions">
         <button type="submit" name="direction" value="up" disabled={busy||!!blocked}>{t("structureUp")}</button>
         <button type="submit" name="direction" value="down" disabled={busy||!!blocked}>{t("structureDown")}</button>
-      </div>:<button type="submit" disabled={busy||!!blocked||!canSubmit}>{t(busy?"structureActionPending":label)}</button>}
+      </div>:<button type="submit" disabled={busy||!!blocked||staleDraft||!canSubmit}>{t(busy?"structureActionPending":label)}</button>}
     </fetcher.Form>
-    {matchesSuccess?<p role="status">{t("structureActionSaved")}</p>:null}
+    {success?<p role="status">{t(success.changed?"structureActionSaved":"structureActionNoChange")}</p>:null}
     {blocked||error?<p role="alert">{t(errorKey)}</p>:null}
     {blocked?<button type="button" disabled={busy} onClick={()=>{
       fetcher.reset();setUnknown(false);setAttempted(false);
