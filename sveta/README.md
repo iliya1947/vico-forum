@@ -4,3 +4,4 @@
 
 - [Аудит костылей Vico Forum](workaround-audit/COVERAGE.md): текущий статус, правила зачёта и покрытие.
 - [Реестр файлов](workaround-audit/FILES.tsv) · [Находки](workaround-audit/FINDINGS.md).
+- [Рабочая память](MEMORY.md): действующие решения и уроки для следующих задач.
