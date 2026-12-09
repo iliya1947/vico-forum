@@ -707,6 +707,7 @@ function HomepageCategoryCard({
   category: HomepageCategoryOverview;
 }) {
   const { t } = useTranslation("common");
+  const categoryLabel = category.id === HELP_SOLUTIONS_CATEGORY_ID ? t("helpSolutionsHeading") : category.name;
   const [expanded, setExpanded] = useState(false);
   const detailsId = `home-category-${category.id.replace(/[^a-zA-Z0-9_-]/g, "-")}-sections`;
   const hasMoreSections = category.sections.length > 3;
@@ -717,16 +718,16 @@ function HomepageCategoryCard({
     <article className="home-category-card">
       <header className="home-category-header">
         <div className="home-category-identity">
-          <HomepageCategoryIcon icon={category.icon} name={category.name} />
+          <HomepageCategoryIcon icon={category.icon} name={categoryLabel} />
           <div className="home-category-copy">
             <h2>
-              <Link to={forumCategoryPath(locale, category.id)}>{category.name}</Link>
+              <Link to={forumCategoryPath(locale, category.id)}>{categoryLabel}</Link>
             </h2>
             <p>{category.description ?? t("homepageSectionFallbackDescription")}</p>
           </div>
         </div>
 
-        <div className="home-category-summary" role="group" aria-label={category.name}>
+        <div className="home-category-summary" role="group" aria-label={categoryLabel}>
           <span>{t("sectionCount", { count: category.sectionCount })}</span>
           <span aria-hidden="true">·</span>
           <span>{t("topicCount", { count: category.topicCount })}</span>
@@ -838,6 +839,8 @@ function HomepageCategoryIcon({ icon, name }: { icon?: string; name: string }) {
 type CategoryTopicPresentation = {
   id: string;
   title: string;
+  sourceLocale?: string;
+  titleDirection?: "ltr" | "rtl" | "auto";
   authorName: string;
   authorIdentityKind?: "deleted";
   activityAt: string;
@@ -1035,7 +1038,8 @@ function CategorySectionTopicList({
           <span className="home-topic-copy">
             <span className="home-topic-title">
               {pinned ? <span className="home-pinned-marker" aria-hidden="true" /> : null}
-              <Link to={forumTopicPath(locale, topic.id)}>{topic.title}</Link>
+              <Link to={forumTopicPath(locale, topic.id)} lang={topic.sourceLocale === "und" ? undefined : topic.sourceLocale}
+                dir={topic.titleDirection ?? "auto"}>{topic.title}</Link>
             </span>
             {showActivity ? (
               <span className="home-topic-meta">
@@ -1995,6 +1999,7 @@ export function SectionView({
   locale,
   pagination,
   section,
+  referenceTime,
   canCreateTopic,
   canUploadAttachments = true,
   showCreateEditor = true,
@@ -2003,7 +2008,13 @@ export function SectionView({
 }: {
   locale: string;
   pagination?: ReactNode;
-  section: ForumSectionPage;
+  section: Omit<ForumSectionPage, "topics"> & {
+    topics: Array<Omit<ForumSectionPage["topics"][number], "activityAt"> & {
+      activityAt?: string;
+      titleDirection?: "ltr" | "rtl" | "auto";
+    }>;
+  };
+  referenceTime?: string;
   canCreateTopic: boolean;
   canUploadAttachments?: boolean;
   showCreateEditor?: boolean;
@@ -2090,10 +2101,22 @@ export function SectionView({
                     </span>
                     <span className="section-topic-copy">
                       <span className="section-topic-title-line">
-                        <strong>{topic.title.originalContent}</strong>
+                        <strong lang={topic.title.sourceLocale === "und" ? undefined : topic.title.sourceLocale}
+                          dir={topic.titleDirection ?? "auto"}>{topic.title.originalContent}</strong>
                         {topic.isPinned ? <span className="pinned-topic-badge">{t("pinnedHeading")}</span> : null}
                       </span>
                       <small>{t("startedBy", { author: topic.authorIdentityKind === "deleted" ? t("deletedUser") : topic.authorName })}</small>
+                      {topic.isSolved
+                        ? <small>{t("solved")}</small>
+                        : topic.replyCount === 0 ? <small>{t("unansweredNav")}</small> : null}
+                      {topic.replyCount !== undefined
+                        ? <small>{t("helpSolutionsReplyCount", { count: topic.replyCount })}</small>
+                        : null}
+                      {topic.activityAt && referenceTime ? (
+                        <small><time dateTime={topic.activityAt}>
+                          {t("helpSolutionsUpdated", { time: formatCategorySectionActivity(topic.activityAt, referenceTime, locale) })}
+                        </time></small>
+                      ) : null}
                       {topicReadStates?.[topic.id] ? (
                         <small className={`section-topic-read-state is-${topicReadStates[topic.id]}`}>
                           {topicReadStates[topic.id] === "new"
@@ -3268,7 +3291,7 @@ export function TopicView({
 
                     {!postCollapsed && post.editedAt ? (
                       <small className="topic-message-edited">
-                        {t("postEditedAt", { date: new Date(post.editedAt).toLocaleString(locale) })}
+                        {t("postEditedAt", { date: new Date(post.editedAt).toLocaleString(locale, { timeZone: "UTC" }) })}
                       </small>
                     ) : null}
 
