@@ -1,3 +1,4 @@
+import {complaintStaffFeedback} from "./staff-feedback";
 import { useEffect, useRef } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -96,8 +97,8 @@ export function ComplaintTriageView({accountId,locale,item}:{accountId:string;lo
         </select></label><button type="submit">{t("complaintPrioritySave")}</button>
       </fieldset>
     </fetcher.Form>
-    {fetcher.data?.ok&&<p role="status">{t("complaintPrioritySaved")}</p>}
-    {fetcher.data?.error&&<p role="alert">{t(fetcher.data.error==="conflict"?"complaintTriageConflict":fetcher.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":`complaintError_${fetcher.data.error}`)}</p>}
+    {fetcher.state==="idle"&&fetcher.data?.ok&&<p role="status">{t("complaintPrioritySaved")}</p>}
+    {fetcher.state==="idle"&&fetcher.data?.error&&<p role="alert">{t(complaintStaffFeedback("priority",fetcher.data.error,"complaintTriageConflict"))}</p>}
     <p>{t("complaintTriageBoundary")}</p>
   </section></ForumShell>;
 }
