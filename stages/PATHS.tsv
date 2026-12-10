@@ -1,0 +1,1262 @@
+Путь	Первичная группа	Статус	Доказательство / связь с требованием или сценарием
+.env.example	X	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
+.github/production-schema-manifest.json	X	STRUCTURE-CHECK	Механически разобраны все объекты; без утверждения о внешней БД.
+.github/runtime-migration-evidence.json	X	SOURCE-READ	Полный исходный проход 1–7; внешнее состояние и браузер отдельно; stages/REVIEW.md
+.github/scripts/bootstrap-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/bootstrap-production-web-credential.test.mjs	E	HOLD-TESTS	
+.github/scripts/diagnose-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/diagnose-production-web-credential.test.mjs	E	HOLD-TESTS	
+.github/scripts/migration-history.mjs	X	SOURCE-READ	Полностью 1–93, обычный путь; среда/защита отдельно.
+.github/scripts/migration-history.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-migration-contract.mjs	X	SOURCE-READ	Полностью 1–73, обычный путь; среда/защита отдельно.
+.github/scripts/production-migration-contract.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/production-privileges.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–330. Обычные цепочки; браузер и область Anora отдельно.
+.github/scripts/production-schema-manifest.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-web-credential-bootstrap-workflow.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-web-credential-diagnostic-workflows.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-web-credential-recovery-v2-workflows.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-web-credential-recovery-workflow.test.mjs	E	HOLD-TESTS	
+.github/scripts/production-worker-rollout.mjs	X	SOURCE-READ	Полный исходный проход 1–132; внешнее состояние и браузер отдельно; stages/REVIEW.md
+.github/scripts/production-worker-rollout.test.mjs	E	HOLD-TESTS	
+.github/scripts/provision-production-web-relations.mjs	X	STAGE6-SECURITY-PENDING	Внешнее восстановление credential/ролей prod. Не выполнялось, Stage 6 и защитный трек отдельно.
+.github/scripts/provision-production-web-relations.test.mjs	E	HOLD-TESTS	
+.github/scripts/recover-production-web-credential-v2.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/recover-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/recover-production-web-credential.test.mjs	E	HOLD-TESTS	
+.github/scripts/runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–42; внешнее состояние и браузер отдельно; stages/REVIEW.md
+.github/scripts/runtime-migration-evidence.test.mjs	E	HOLD-TESTS	
+.github/scripts/runtime-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/runtime-privileges.test.mjs	E	HOLD-TESTS	
+.github/scripts/validate-production-web-credential-input.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/validate-production-web-credential-input.test.mjs	E	HOLD-TESTS	
+.github/scripts/verify-migration-history.mjs	X	SOURCE-READ	Полностью 1–37, обычный путь; среда/защита отдельно.
+.github/scripts/verify-production-migration-identity.mjs	X	SOURCE-READ	Полностью 1–73, обычный путь; среда/защита отдельно.
+.github/scripts/verify-production-migration-identity.test.mjs	E	HOLD-TESTS	
+.github/scripts/verify-production-migration.mjs	X	SOURCE-READ	Полностью 1–250, обычный путь; среда/защита отдельно.
+.github/scripts/verify-production-runtime-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–34. Обычные цепочки; браузер и область Anora отдельно.
+.github/scripts/verify-recovery-v2-validation-run.mjs	X	STAGE6-SECURITY-PENDING	Внешнее восстановление credential/ролей prod. Не выполнялось, Stage 6 и защитный трек отдельно.
+.github/scripts/verify-recovery-v2-validation-run.test.mjs	E	HOLD-TESTS	
+.github/scripts/verify-runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–39; внешнее состояние и браузер отдельно; stages/REVIEW.md
+.github/scripts/verify-runtime-privilege-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-bootstrap-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-diagnostic-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-recovery-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-relation-provisioning-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/ap10-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/auth-02b-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/auth-05-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/ci.yml	E	HOLD-TESTS	Конфигурация штатного проектного набора, не использовалась и не менялась.
+.github/workflows/codex-service-channel-bridge.yml	D	SOURCE-READ	Полный исходный проход 1–77; обычные ветки, не проверка защиты и не внешний запуск.
+.github/workflows/forum-structure-f5-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/manual-pr-test-controls.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/personal-filters-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/production-db-identity.yml	D	SOURCE-READ	Полностью 1–35, обычный путь; среда/защита отдельно.
+.github/workflows/production-db-migrate.yml	D	SOURCE-READ	Полностью 1–61, обычный путь; среда/защита отдельно.
+.github/workflows/production-runtime-privileges.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-bootstrap.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-input-validation.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-preflight-diagnostic.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-recovery-v2.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-recovery.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-rollback-probe.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-relation-provision.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-worker-rollout.yml	D	SOURCE-READ	Полный исходный проход 1–322; внешнее состояние и браузер отдельно; stages/REVIEW.md
+.github/workflows/sa01-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa03-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-j12-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-k5-attachments-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-l3-authorization-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-m2-measures-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-n-complaints-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-s-completion-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa05-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa06-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa07-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa08-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-bookmarks-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-title-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-watch-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/ui-preview-pages.yml	E	EXCLUDE-STANDALONE-PREVIEW	Отменённая отдельная визуалка. Не использовать для релиза или PASS.
+.gitignore	X	SOURCE-READ	Прочитан полностью 1–19; конечный runtime и связи отражаются отдельно.
+.node-version	X	SOURCE-READ	Прочитан полностью 1–2; конечный runtime и связи отражаются отдельно.
+AGENTS.md	X	SOURCE-READ	Полное чтение 1–114. Обычные цепочки; браузер и область Anora отдельно.
+AGENT_LOGIC_ERRORS.md	H	REFERENCE-PENDING	История ошибок агентов, не продуктовая функциональность и не доказательство проверки.
+PROJECT.md	X	SOURCE-READ	Прочитан полностью (1–308); критерии и исполнения сопоставляются отдельно
+PROJECT_STATE.md	X	SOURCE-READ	Полный исходный проход 1–345; обычные ветки, не проверка защиты и не внешний запуск.
+README.md	X	SOURCE-READ	Прочитан полностью 1–51; конечный runtime и связи отражаются отдельно.
+ROADMAP.md	X	SOURCE-READ	Полное чтение 1–550. Обычные цепочки; браузер и область Anora отдельно.
+SCAFFOLD_PLAN.md	X	SOURCE-READ	Полный исходный проход 1–435; обычные ветки, не проверка защиты и не внешний запуск.
+SERVICE_PR_RULES.md	X	SOURCE-READ	Полный исходный проход 1–80; обычные ветки, не проверка защиты и не внешний запуск.
+SERVICE_PR_STRUCTURE.md	X	SOURCE-READ	Полный исходный проход 1–123; обычные ветки, не проверка защиты и не внешний запуск.
+TRANSLATION_ARCHITECTURE.md	X	SOURCE-READ	Полный исходный проход 1–250; обычные ветки, не проверка защиты и не внешний запуск.
+app/admin/access.server.ts	M	SOURCE-READ	Полный исходный проход 1–22; обычные ветки, не проверка защиты и не внешний запуск.
+app/admin/access.ts	M	SOURCE-READ	Полный исходный проход 1–36; обычные ветки, не проверка защиты и не внешний запуск.
+app/admin/category-create-uncertain.test.tsx	E	HOLD-TESTS	
+app/admin/forum-cursor-error.test.tsx	E	HOLD-TESTS	
+app/admin/forum-paths.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
+app/admin/forum.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
+app/admin/forum.test.tsx	E	HOLD-TESTS	
+app/admin/forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–190); стык/браузер отдельно; stages/REVIEW.md
+app/admin/history-labels.ts	M	SOURCE-READ	Прочитан полностью 1–28; конечный runtime и связи отражаются отдельно.
+app/admin/history-path.ts	M	SOURCE-READ	Прочитан полностью 1–6; конечный runtime и связи отражаются отдельно.
+app/admin/history.server.ts	M	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
+app/admin/history.test.tsx	E	HOLD-TESTS	
+app/admin/history.tsx	M	SOURCE-READ	Прочитан полностью 1–143; конечный runtime и связи отражаются отдельно.
+app/admin/message-quick-actions.test.tsx	E	HOLD-TESTS	
+app/admin/message-quick-actions.tsx	M	SOURCE-READ	Полное чтение 1–150; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/admin/overview.test.tsx	E	HOLD-TESTS	
+app/admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
+app/admin/quick-actions.test.tsx	E	HOLD-TESTS	
+app/admin/quick-actions.tsx	M	SOURCE-READ	Прочитан полностью 1–177; конечный runtime и связи отражаются отдельно.
+app/admin/shell-preferences.test.tsx	E	HOLD-TESTS	
+app/admin/shell.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
+app/admin/structure-access.test.ts	E	HOLD-TESTS	
+app/admin/structure-actions.server.ts	M	SOURCE-READ	Полное чтение 1–136. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/structure-forms.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–156); стык/браузер отдельно; stages/REVIEW.md
+app/admin/structure-history.test.tsx	E	HOLD-TESTS	
+app/admin/structure-history.tsx	M	SOURCE-READ	Прочитан полностью 1–38; конечный runtime и связи отражаются отдельно.
+app/admin/structure-inline.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
+app/admin/structure-recovery.test.tsx	E	HOLD-TESTS	
+app/admin/structure.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–46); стык/браузер отдельно; stages/REVIEW.md
+app/admin/topic-closure-ui.test.tsx	E	HOLD-TESTS	
+app/admin/topic-model.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–82); стык/браузер отдельно; stages/REVIEW.md
+app/admin/topic.test.tsx	E	HOLD-TESTS	
+app/admin/topic.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–167); стык/браузер отдельно; stages/REVIEW.md
+app/admin/user-measure-restrictions.test.ts	E	HOLD-TESTS	
+app/admin/user-measure-restrictions.ts	M	SOURCE-READ	Полностью 1–79, обычный путь; среда/защита отдельно.
+app/admin/users-authorization.test.tsx	E	HOLD-TESTS	
+app/admin/users-paths.ts	M	SOURCE-READ	Полное чтение 1–15. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/users.server.ts	M	SOURCE-READ	Полное чтение 1–24. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/users.test.tsx	E	HOLD-TESTS	
+app/admin/users.tsx	M	SOURCE-READ	Полное чтение 1–62. Обычные цепочки; браузер и область Anora отдельно. Хвост перепроверен на exact SHA.
+app/admin/visibility-conflict.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-denial.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-hide-form.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-hide-form.tsx	M	SOURCE-READ	Полный исходный проход 1–102; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/admin/visibility-inspector.tsx	M	SOURCE-READ	Полное чтение 1–101. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/visibility-late-response.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-pending.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-queue-path.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–116); стык/браузер отдельно; stages/REVIEW.md
+app/admin/visibility-queue.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–75); стык/браузер отдельно; stages/REVIEW.md
+app/admin/visibility-restore-form.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-restore-form.tsx	M	SOURCE-READ	Полный исходный проход 1–102; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/admin/visibility-restore-revalidation.test.tsx	E	HOLD-TESTS	
+app/admin/visibility-unconfirmed.test.tsx	E	HOLD-TESTS	
+app/administrative-routing/addresses.test.ts	E	HOLD-TESTS	
+app/administrative-routing/addresses.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–111); стык/браузер отдельно; stages/REVIEW.md
+app/administrative-routing/provider.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/administrative-routing/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
+app/assets/vico-forum-logo-dark.webp	P	STRUCTURE-CHECK	Проверены полный двоичный контейнер, формат и 200×103; см. REVIEW.
+app/assets/vico-forum-logo-light.webp	P	STRUCTURE-CHECK	Проверены полный двоичный контейнер, формат и 200×103; см. REVIEW.
+app/auth/account-security-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–89); стык/браузер отдельно; stages/REVIEW.md
+app/auth/account-security-lifecycle.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
+app/auth/account-security-view.test.tsx	E	HOLD-TESTS	
+app/auth/account-security-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–82); стык/браузер отдельно; stages/REVIEW.md
+app/auth/account-security-wire.server.ts	A	SOURCE-READ	Полный исходный проход 1–74; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/auth-client.test.ts	E	HOLD-TESTS	
+app/auth/auth-client.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–88); стык/браузер отдельно; stages/REVIEW.md
+app/auth/auth-controls.test.tsx	E	HOLD-TESTS	
+app/auth/auth-controls.tsx	A	SOURCE-READ	Пакет исходников 1–148; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/auth/auth-creation-evidence.ts	A	SOURCE-READ	Полный исходный проход 1–152; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/auth-mail-contract.server.ts	A	SOURCE-READ	Полный исходный проход 1–64; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail-templates.server.ts	A	SOURCE-READ	Полный исходный проход 1–41; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail-transports.server.ts	A	SOURCE-READ	Полный исходный проход 1–117; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail-transports.test.ts	E	HOLD-TESTS	
+app/auth/auth-mail-urls.server.ts	A	SOURCE-READ	Полный исходный проход 1–142; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–161); стык/браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail.test.ts	E	HOLD-TESTS	
+app/auth/auth.server.test.ts	E	HOLD-TESTS	
+app/auth/auth.server.ts	A	SOURCE-READ	Полное чтение 1–794: обычные вход/выход/подтверждение/настройки; защита отдельно у Anora.
+app/auth/credential-auth-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–114); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-creation-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–72); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-lifecycle-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–151); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-lifecycle-proof.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/credential-lifecycle-proof.test.ts	E	HOLD-TESTS	
+app/auth/credential-lifecycle.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–236); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-path.test.ts	E	HOLD-TESTS	
+app/auth/credential-path.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-recovery-client.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–35); стык/браузер отдельно; stages/REVIEW.md
+app/auth/credential-view.test.tsx	E	HOLD-TESTS	
+app/auth/credential-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–139); стык/браузер отдельно; stages/REVIEW.md
+app/auth/email-verification-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–175; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/email-verification-proof.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/email-verification.server.ts	A	SOURCE-READ	Полный исходный проход 1–167; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/google-account-link.test.tsx	E	HOLD-TESTS	
+app/auth/google-account-link.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
+app/auth/lifecycle-budget.server.ts	A	SOURCE-READ	Весь исходник 1–181; clean apply проверен для SQL, поведение и upgrade отдельно.
+app/auth/lifecycle-plugin.server.ts	A	SOURCE-READ	Полностью 1–87, обычный путь; среда/защита отдельно.
+app/auth/lifecycle-state.server.ts	A	SOURCE-READ	Полный исходный проход 1–303; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/lifecycle-transaction.server.ts	A	SOURCE-READ	Полный исходный проход 1–211; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/lifecycle-transaction.test.ts	E	HOLD-TESTS	
+app/auth/own-session.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+app/auth/registration-admission.ts	A	SOURCE-READ	Полный исходный проход 1–50; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/registration-challenge-admission.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/registration-challenge.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/registration-challenge.test.ts	E	HOLD-TESTS	
+app/auth/registration-oauth-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–77; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/request-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
+app/auth/session-context.test.ts	E	HOLD-TESTS	
+app/auth/session-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–64); стык/браузер отдельно; stages/REVIEW.md
+app/auth/session-deletion-evidence.ts	A	SOURCE-READ	Полный исходный проход 1–211; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/session-label.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
+app/auth/session-write-guard.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/signup-verification-evidence.server.ts	A	SOURCE-READ	Полный исходный проход 1–79; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/authorization/admin-view.test.tsx	E	HOLD-TESTS	
+app/authorization/admin-view.tsx	X	SOURCE-READ	Полностью 1–215, обычный путь; среда/защита отдельно.
+app/authorization/catalog.ts	X	SOURCE-READ	Полностью 1–82, обычный путь; среда/защита отдельно.
+app/authorization/management-policy.test.ts	E	HOLD-TESTS	
+app/authorization/owner.test.ts	E	HOLD-TESTS	
+app/authorization/owner.ts	X	SOURCE-READ	Полный исходный проход 1–28; обычные ветки, не проверка защиты и не внешний запуск.
+app/authorization/request-context.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–11); стык/браузер отдельно; stages/REVIEW.md
+app/authorization/user-controls.tsx	X	SOURCE-READ	Полностью 1–83, обычный путь; среда/защита отдельно.
+app/complaints/appeal-context.ts	M	SOURCE-READ	Полное чтение 1–24; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/appeal-feedback.test.tsx	E	HOLD-TESTS	
+app/complaints/appeal-feedback.ts	M	SOURCE-READ	Полностью 1–13, обычный путь; среда/защита отдельно.
+app/complaints/appeal-policy-view.test.ts	E	HOLD-TESTS	
+app/complaints/appeal-review-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–112); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/appeal.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/complaint-timezone-hydration.test.tsx	E	HOLD-TESTS	
+app/complaints/connected-lifecycle.dbtest.tsx	E	HOLD-TESTS	Распознано по имени, содержимое не использовалось.
+app/complaints/history-view.test.tsx	E	HOLD-TESTS	
+app/complaints/history-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–74); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/page-query.test.ts	E	HOLD-TESTS	
+app/complaints/page-query.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–11); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/priority-settings-view.test.tsx	E	HOLD-TESTS	
+app/complaints/priority-settings-view.tsx	M	SOURCE-READ	Полное чтение 1–32; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/priority-settings.test.ts	E	HOLD-TESTS	
+app/complaints/queue-context.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/queue-contract.ts	M	SOURCE-READ	Полное чтение 1–29; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/queue-http.test.ts	E	HOLD-TESTS	
+app/complaints/queue-presentation.server.ts	M	SOURCE-READ	Полностью 1–15, обычный путь; среда/защита отдельно.
+app/complaints/queue-presentation.test.ts	E	HOLD-TESTS	
+app/complaints/queue-view.test.tsx	E	HOLD-TESTS	
+app/complaints/queue-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/queue.server.ts	M	SOURCE-READ	Полное чтение 1–61; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/request-context.ts	M	SOURCE-READ	Полное чтение 1–8; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/response.ts	M	SOURCE-READ	Полное чтение 1–4; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/review-context.ts	M	SOURCE-READ	Полное чтение 1–11; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/review-contract.ts	M	SOURCE-READ	Полностью 1–46, обычный путь; среда/защита отдельно.
+app/complaints/review-http.test.ts	E	HOLD-TESTS	
+app/complaints/review-view.test.tsx	E	HOLD-TESTS	
+app/complaints/review-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–146); стык/браузер отдельно; stages/REVIEW.md
+app/complaints/review.server.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/sa04-n3-errors.test.ts	E	HOLD-TESTS	
+app/complaints/submission-form.test.tsx	E	HOLD-TESTS	
+app/complaints/submission-form.tsx	M	SOURCE-READ	Полный исходный проход 1–47; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/entry.client.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
+app/entry.server.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–51); стык/браузер отдельно; stages/REVIEW.md
+app/forum/actions-attachment-publication.test.ts	E	HOLD-TESTS	
+app/forum/actions.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–801); стык/браузер отдельно; stages/REVIEW.md
+app/forum/attachment-container-validation.test.ts	E	HOLD-TESTS	
+app/forum/attachment-container-validation.ts	C	SOURCE-READ	Полное чтение 1–438. Обычные цепочки; браузер и область Anora отдельно.
+app/forum/attachment-operation.test.tsx	E	HOLD-TESTS	
+app/forum/attachment-presentation.css	C	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
+app/forum/attachment-presentation.test.tsx	E	HOLD-TESTS	
+app/forum/attachment-presentation.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–47); стык/браузер отдельно; stages/REVIEW.md
+app/forum/attachment-r2.test.ts	E	HOLD-TESTS	
+app/forum/attachment-r2.ts	C	SOURCE-READ	Прочитан полностью (1–330); критерии и исполнения сопоставляются отдельно
+app/forum/attachment-request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
+app/forum/attachment-storage-protocol.ts	C	SOURCE-READ	Прочитан полностью (1–7); критерии и исполнения сопоставляются отдельно
+app/forum/attachment-structural-validation.test.ts	E	HOLD-TESTS	
+app/forum/attachment-structural-validation.ts	C	SOURCE-READ	Полное чтение 1–337. Обычные цепочки; браузер и область Anora отдельно.
+app/forum/attachment-validation.test.ts	E	HOLD-TESTS	
+app/forum/attachment-validation.ts	C	SOURCE-READ	Полное чтение 1–211. Обычные цепочки; браузер и область Anora отдельно.
+app/forum/attachment-zip-validation.test.ts	E	HOLD-TESTS	
+app/forum/attachment-zip-validation.ts	C	SOURCE-READ	Полное чтение 1–524. Обычные цепочки; браузер и область Anora отдельно.
+app/forum/attachment-zip.test-fixtures.ts	E	HOLD-TESTS	Отложенный тестовый материал; содержимое не использовалось.
+app/forum/avatar.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/forum/bookmarks-view.test.tsx	E	HOLD-TESTS	
+app/forum/bookmarks-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–158); стык/браузер отдельно; stages/REVIEW.md
+app/forum/clipboard-markdown.test.ts	E	HOLD-TESTS	
+app/forum/clipboard-markdown.ts	C	SOURCE-READ	Пакет исходников 1–201; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/code-plain-paste.test.ts	E	HOLD-TESTS	
+app/forum/code-plain-paste.ts	C	SOURCE-READ	Пакет исходников 1–285; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/content-generation-controls.test.tsx	E	HOLD-TESTS	
+app/forum/content-generation-controls.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–344); стык/браузер отдельно; stages/REVIEW.md
+app/forum/content-generation-navigation.test.tsx	E	HOLD-TESTS	
+app/forum/content-translation-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–155); стык/браузер отдельно; stages/REVIEW.md
+app/forum/edit-recovery.test.tsx	E	HOLD-TESTS	
+app/forum/editor-action.test.ts	E	HOLD-TESTS	
+app/forum/editor-action.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–12); стык/браузер отдельно; stages/REVIEW.md
+app/forum/editor-attachments.test.tsx	E	HOLD-TESTS	
+app/forum/editor-attachments.tsx	C	SOURCE-READ	Пакет исходников 1–390; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/editor-document.test.ts	E	HOLD-TESTS	
+app/forum/editor-document.ts	C	SOURCE-READ	Пакет исходников 1–888; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/editor-permission.server.ts	C	SOURCE-READ	Полное чтение 1–45; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/forum/filters-view.test.tsx	E	HOLD-TESTS	
+app/forum/filters-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–154); стык/браузер отдельно; stages/REVIEW.md
+app/forum/homepage.test.tsx	E	HOLD-TESTS	
+app/forum/homepage.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+app/forum/inline-code.ts	C	SOURCE-READ	Пакет исходников 1–29; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/markdown-editor.test.tsx	E	HOLD-TESTS	
+app/forum/markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–1256; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/markdown.test.tsx	E	HOLD-TESTS	
+app/forum/markdown.tsx	C	SOURCE-READ	Пакет исходников 1–404; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/mentions.test.ts	E	HOLD-TESTS	
+app/forum/mentions.ts	C	SOURCE-READ	Пакет исходников 1–64; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/message-admin-action.test.ts	E	HOLD-TESTS	
+app/forum/mutations.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–258); стык/браузер отдельно; stages/REVIEW.md
+app/forum/notifications-layout.test.tsx	E	HOLD-TESTS	
+app/forum/online-presence-heartbeat.test.tsx	E	HOLD-TESTS	
+app/forum/online-presence-heartbeat.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–48); стык/браузер отдельно; stages/REVIEW.md
+app/forum/paths.ts	C	SOURCE-READ	Пакет исходников 1–77; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/personal-filter-control.test.tsx	E	HOLD-TESTS	
+app/forum/personal-filter-control.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–84); стык/браузер отдельно; stages/REVIEW.md
+app/forum/profile-view.test.tsx	E	HOLD-TESTS	
+app/forum/profile-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–133); стык/браузер отдельно; stages/REVIEW.md
+app/forum/profile.test.ts	E	HOLD-TESTS	
+app/forum/profile.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
+app/forum/public-authz-degradation.test.ts	E	HOLD-TESTS	
+app/forum/public-read.test.tsx	E	HOLD-TESTS	
+app/forum/quote-markdown.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–104); стык/браузер отдельно; stages/REVIEW.md
+app/forum/quote-presentation.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–100); стык/браузер отдельно; stages/REVIEW.md
+app/forum/read-availability.server.ts	C	SOURCE-READ	Пакет исходников 1–16; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/read-availability.test.ts	E	HOLD-TESTS	
+app/forum/request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–26); стык/браузер отдельно; stages/REVIEW.md
+app/forum/route-error.test.tsx	E	HOLD-TESTS	
+app/forum/semantic-markdown.test.ts	E	HOLD-TESTS	
+app/forum/semantic-markdown.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–91); стык/браузер отдельно; stages/REVIEW.md
+app/forum/table-code.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–46); стык/браузер отдельно; stages/REVIEW.md
+app/forum/technical-markdown.test.ts	E	HOLD-TESTS	
+app/forum/technical-markdown.ts	C	SOURCE-READ	Пакет исходников 1–287; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/topic-bookmark-action.test.ts	E	HOLD-TESTS	
+app/forum/topic-bookmark-control.test.tsx	E	HOLD-TESTS	
+app/forum/topic-bookmark-control.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–79); стык/браузер отдельно; stages/REVIEW.md
+app/forum/topic-closure-action.test.ts	E	HOLD-TESTS	
+app/forum/topic-move-action.test.ts	E	HOLD-TESTS	
+app/forum/topic-move-control.test.tsx	E	HOLD-TESTS	
+app/forum/topic-move-control.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–256); стык/браузер отдельно; stages/REVIEW.md
+app/forum/topic-move-direct.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
+app/forum/topic-move.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–107); стык/браузер отдельно; stages/REVIEW.md
+app/forum/topic-title-editor.test.tsx	E	HOLD-TESTS	
+app/forum/topic-title-editor.tsx	C	SOURCE-READ	Полный исходный проход 1–81; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/forum/topic-watch-control.test.tsx	E	HOLD-TESTS	
+app/forum/topic-watch-control.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–82); стык/браузер отдельно; stages/REVIEW.md
+app/forum/ui.test.tsx	E	HOLD-TESTS	
+app/forum/ui.tsx	C	SOURCE-READ	Пакет исходников 1–424; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/under-development-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–57); стык/браузер отдельно; stages/REVIEW.md
+app/forum/under-development.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+app/forum/views.tsx	C	SOURCE-READ	Полное чтение 1–3312; конечные браузерные проверки и зависимости отдельно; stages/REVIEW.md
+app/forum/visibility-actions.server.ts	C	SOURCE-READ	Полный исходный проход 1–107; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/forum/visibility-actions.test.ts	E	HOLD-TESTS	
+app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/forum/write-actions.test.ts	E	HOLD-TESTS	
+app/i18next.d.ts	X	SOURCE-READ	Полное чтение 1–10. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/auth-mail-manual.ts	P	SOURCE-READ	Полное чтение 1–73; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/localization/bundles.test.ts	E	HOLD-TESTS	
+app/localization/bundles.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–231); стык/браузер отдельно; stages/REVIEW.md
+app/localization/catalog.ts	P	SOURCE-READ	Полное чтение 1–2117; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/localization/cloudflare-m2m100-provider.test.ts	E	HOLD-TESTS	
+app/localization/cloudflare-m2m100-provider.ts	P	SOURCE-READ	Полное чтение 1–236. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/content-generation-action.server.test.ts	E	HOLD-TESTS	
+app/localization/content-generation-action.server.ts	P	SOURCE-READ	Прочитан полностью 1–244; конечный runtime и связи отражаются отдельно.
+app/localization/content-generation-policy.ts	P	SOURCE-READ	Полный исходный проход 1–2; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/content-generation-response.ts	P	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
+app/localization/content-generation-status.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
+app/localization/content-generation-view.test.ts	E	HOLD-TESTS	
+app/localization/content-generation-view.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–155); стык/браузер отдельно; stages/REVIEW.md
+app/localization/content-markdown-translation.test.tsx	E	HOLD-TESTS	
+app/localization/content-markdown-translation.ts	P	SOURCE-READ	Прочитан полностью 1–599; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-execution.test.tsx	E	HOLD-TESTS	
+app/localization/content-post-body-execution.ts	P	SOURCE-READ	Прочитан полностью 1–312; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-planning.test.ts	E	HOLD-TESTS	
+app/localization/content-post-body-planning.ts	P	SOURCE-READ	Прочитан полностью 1–398; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-publication.ts	P	SOURCE-READ	Прочитан полностью 1–109; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-task-consumer.ts	P	SOURCE-READ	Прочитан полностью 1–243; конечный runtime и связи отражаются отдельно.
+app/localization/content-provider-allowance.test.ts	E	HOLD-TESTS	
+app/localization/content-provider-allowance.ts	P	SOURCE-READ	Полное чтение 1–549. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/content-request-budget.server.test.ts	E	HOLD-TESTS	
+app/localization/content-request-budget.server.ts	P	SOURCE-READ	Прочитан полностью 1–339; конечный runtime и связи отражаются отдельно.
+app/localization/content-source-locale.test.ts	E	HOLD-TESTS	
+app/localization/content-source-locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–397); стык/браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-execution.test.ts	E	HOLD-TESTS	
+app/localization/content-translation-execution.ts	P	SOURCE-READ	Полный исходный проход 1–182; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-planning.test.ts	E	HOLD-TESTS	
+app/localization/content-translation-planning.ts	P	SOURCE-READ	Полный исходный проход 1–366; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-presentation.test.ts	E	HOLD-TESTS	
+app/localization/content-translation-presentation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–201); стык/браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-provider.ts	P	SOURCE-READ	Полный исходный проход 1–122; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-publication.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
+app/localization/content-translation-task-consumer.ts	P	SOURCE-READ	Полный исходный проход 1–212; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/content-translation.test.ts	E	HOLD-TESTS	
+app/localization/content-translation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–290); стык/браузер отдельно; stages/REVIEW.md
+app/localization/fingerprint.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
+app/localization/i18next-types.test.ts	E	HOLD-TESTS	
+app/localization/locale-navigation.tsx	P	SOURCE-READ	Пакет исходников 1–38; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/localization/locale-rules.test.ts	E	HOLD-TESTS	
+app/localization/locale-rules.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
+app/localization/locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–63); стык/браузер отдельно; stages/REVIEW.md
+app/localization/manual-fingerprints.ts	P	SOURCE-READ	Полное чтение 1–1973; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/localization/manual-packs.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
+app/localization/manual-values.ts	P	SOURCE-READ	Полное чтение 1–4001; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/localization/persistent-registry.test.ts	E	HOLD-TESTS	
+app/localization/persistent-registry.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–220); стык/браузер отдельно; stages/REVIEW.md
+app/localization/persistent-sources.test.ts	E	HOLD-TESTS	
+app/localization/persistent-sources.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–379); стык/браузер отдельно; stages/REVIEW.md
+app/localization/registry.test.ts	E	HOLD-TESTS	
+app/localization/registry.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–157); стык/браузер отдельно; stages/REVIEW.md
+app/localization/request-context.test.ts	E	HOLD-TESTS	
+app/localization/request-context.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
+app/localization/resolver.test.ts	E	HOLD-TESTS	
+app/localization/resolver.ts	P	SOURCE-READ	Прочитан полностью (1–134); критерии и исполнения сопоставляются отдельно
+app/localization/resource-loader-bundles.test.ts	E	HOLD-TESTS	
+app/localization/resource-loader.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–78); стык/браузер отдельно; stages/REVIEW.md
+app/localization/resources.test.ts	E	HOLD-TESTS	
+app/localization/runtime.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md
+app/localization/sources.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–151); стык/браузер отдельно; stages/REVIEW.md
+app/localization/tinyld-source-locale-detector.test.ts	E	HOLD-TESTS	
+app/localization/tinyld-source-locale-detector.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–187); стык/браузер отдельно; stages/REVIEW.md
+app/localization/translation-execution.test.ts	E	HOLD-TESTS	
+app/localization/translation-execution.ts	P	SOURCE-READ	Полное чтение 1–182. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-failures.ts	P	SOURCE-READ	Полный исходный проход 1–33; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/translation-provider-data-policy.test.ts	E	HOLD-TESTS	
+app/localization/translation-provider-data-policy.ts	P	SOURCE-READ	Полный исходный проход 1–95; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/translation-provider.test.ts	E	HOLD-TESTS	
+app/localization/translation-provider.ts	P	SOURCE-READ	Полный исходный проход 1–217; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/localization/translation-publication.test.ts	E	HOLD-TESTS	
+app/localization/translation-publication.ts	P	SOURCE-READ	Полное чтение 1–66. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-task-consumer.test.ts	E	HOLD-TESTS	
+app/localization/translation-task-consumer.ts	P	SOURCE-READ	Полное чтение 1–170. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-task-dispatch.test.ts	E	HOLD-TESTS	
+app/localization/translation-task-dispatch.ts	P	SOURCE-READ	Полное чтение 1–65. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-task-reconciliation.test.ts	E	HOLD-TESTS	
+app/localization/translation-task-reconciliation.ts	P	SOURCE-READ	Полное чтение 1–158. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-tasks.test.ts	E	HOLD-TESTS	
+app/localization/translation-tasks.ts	P	SOURCE-READ	Полное чтение 1–373. Обычные цепочки; браузер и область Anora отдельно.
+app/localization/translation-validation.test.ts	E	HOLD-TESTS	
+app/localization/translation-validation.ts	P	SOURCE-READ	Полное чтение 1–178; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/localization/ui-translation-service.test.ts	E	HOLD-TESTS	
+app/localization/ui-translation-service.ts	P	SOURCE-READ	Полное чтение 1–186. Обычные цепочки; браузер и область Anora отдельно.
+app/markdown-syntax.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–103); стык/браузер отдельно; stages/REVIEW.md
+app/measures/paths.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
+app/measures/presentation.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
+app/measures/request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
+app/measures/revalidation.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/measures/routes.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–101); стык/браузер отдельно; stages/REVIEW.md
+app/measures/views.test.tsx	E	HOLD-TESTS	
+app/measures/views.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–464); стык/браузер отдельно; stages/REVIEW.md
+app/observability/attempt-collector.server.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–215); стык/браузер отдельно; stages/REVIEW.md
+app/observability/attempt-collector.test.ts	E	HOLD-TESTS	
+app/observability/attempt-source.test.ts	E	HOLD-TESTS	
+app/observability/attempt-source.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
+app/observability/auth-fact-collector.server.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–74); стык/браузер отдельно; stages/REVIEW.md
+app/observability/auth-fact-collector.test.ts	E	HOLD-TESTS	
+app/observability/integration-runtime.test.ts	E	HOLD-TESTS	
+app/observability/integration-runtime.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
+app/observability/operational-facts.test.ts	E	HOLD-TESTS	
+app/observability/operational-facts.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–158); стык/браузер отдельно; stages/REVIEW.md
+app/observability/storage-observations.test.ts	E	HOLD-TESTS	
+app/observability/storage-observations.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
+app/profile/admission.server.ts	A	SOURCE-READ	Полное чтение 1–23. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/authorization-view.tsx	A	SOURCE-READ	Полное чтение 1–41. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/lifecycle-control.test.tsx	E	HOLD-TESTS	
+app/profile/lifecycle-control.tsx	A	SOURCE-READ	Полное чтение 1–121. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/owner-view.tsx	A	SOURCE-READ	Полное чтение 1–103. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/request-context.test.ts	E	HOLD-TESTS	
+app/profile/request-context.ts	A	SOURCE-READ	Прочитан полностью 1–33; конечный runtime и связи отражаются отдельно.
+app/profile/sections.server.ts	A	SOURCE-READ	Полное чтение 1–123. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/sections.ts	A	SOURCE-READ	Прочитан полностью 1–25; конечный runtime и связи отражаются отдельно.
+app/root.tsx	X	SOURCE-READ	Пакет исходников 1–56; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–92); стык/браузер отдельно; stages/REVIEW.md
+app/routes/account-measure.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
+app/routes/account-measures.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-category.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-forum-content.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum-content.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–83); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-forum-create.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum-destinations.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
+app/routes/admin-forum-hidden-attachment.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum-hidden-attachment.ts	M	SOURCE-READ	Полное чтение 1–49; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/admin-forum-inspect.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum-inspect.ts	M	SOURCE-READ	Полное чтение 1–63. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/admin-forum-legacy.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum.test.ts	E	HOLD-TESTS	
+app/routes/admin-forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-history.test.tsx	E	HOLD-TESTS	
+app/routes/admin-history.tsx	M	SOURCE-READ	Прочитан полностью 1–39; конечный runtime и связи отражаются отдельно.
+app/routes/admin-measure.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–70); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-measures.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-section.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-structure-actions.test.ts	E	HOLD-TESTS	
+app/routes/admin-structure.test.ts	E	HOLD-TESTS	
+app/routes/admin-topic-move.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–25); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-topic.test.ts	E	HOLD-TESTS	
+app/routes/admin-topic.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–129); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-user.tsx	M	SOURCE-READ	Полное чтение 1–26. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/admin-users-access.test.ts	E	HOLD-TESTS	
+app/routes/admin-users.test.ts	E	HOLD-TESTS	
+app/routes/admin-users.tsx	M	SOURCE-READ	Полное чтение 1–29. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/admin.test.tsx	E	HOLD-TESTS	
+app/routes/admin.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–45); стык/браузер отдельно; stages/REVIEW.md
+app/routes/api.ts	X	SOURCE-READ	Полное чтение 1–8. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/attachment-download.test.ts	E	HOLD-TESTS	
+app/routes/attachment-download.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
+app/routes/attachment-upload.test.ts	E	HOLD-TESTS	
+app/routes/attachment-upload.ts	C	SOURCE-READ	Прочитан полностью (1–288); критерии и исполнения сопоставляются отдельно
+app/routes/attention-admin-forum.test.ts	E	HOLD-TESTS	
+app/routes/attention-appeals.test.ts	E	HOLD-TESTS	
+app/routes/attention-history.test.ts	E	HOLD-TESTS	
+app/routes/attention-security.test.ts	E	HOLD-TESTS	
+app/routes/attention.tsx	X	SOURCE-READ	Полное чтение 1–281; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/auth-api.test.ts	E	HOLD-TESTS	
+app/routes/auth-api.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/routes/authorization-admin.test.ts	E	HOLD-TESTS	
+app/routes/authorization-admin.tsx	A	SOURCE-READ	Полностью 1–100, обычный путь; среда/защита отдельно.
+app/routes/bookmarks.test.ts	E	HOLD-TESTS	
+app/routes/bookmarks.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
+app/routes/category.tsx	P	SOURCE-READ	Пакет исходников 1–222; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/complaint-activity.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/complaint-admin-restrictions.test.ts	E	HOLD-TESTS	
+app/routes/complaint-appeal-context.ts	M	SOURCE-READ	Полностью 1–25, обычный путь; среда/защита отдельно.
+app/routes/complaint-appeal-evidence.ts	M	SOURCE-READ	Полное чтение 1–26; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/complaint-appeal-review.test.ts	E	HOLD-TESTS	
+app/routes/complaint-appeal-review.tsx	M	SOURCE-READ	Пакет исходников 1–50; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/complaint-history-navigation.test.tsx	E	HOLD-TESTS	
+app/routes/complaint-history.test.ts	E	HOLD-TESTS	
+app/routes/complaint-history.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+app/routes/complaint-priority-settings.tsx	M	SOURCE-READ	Полное чтение 1–35; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/complaint-result.test.ts	E	HOLD-TESTS	
+app/routes/complaint-result.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
+app/routes/complaint-review-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
+app/routes/complaint-review-evidence.ts	M	SOURCE-READ	Полное чтение 1–30; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/routes/complaint-review.tsx	M	SOURCE-READ	Пакет исходников 1–72; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/complaint-submit.test.ts	E	HOLD-TESTS	
+app/routes/complaint-submit.ts	M	SOURCE-READ	Полный исходный проход 1–84; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/routes/complaint-triage.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
+app/routes/credential-sign-in.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
+app/routes/credential-sign-up.test.ts	E	HOLD-TESTS	
+app/routes/credential-sign-up.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
+app/routes/filters.test.ts	E	HOLD-TESTS	
+app/routes/filters.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–88); стык/браузер отдельно; stages/REVIEW.md
+app/routes/forgot-password.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
+app/routes/home.tsx	P	SOURCE-READ	Пакет исходников 1–38; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/locale-boundary.test.ts	E	HOLD-TESTS	
+app/routes/locale-boundary.tsx	X	SOURCE-READ	Пакет исходников 1–211; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/locale-negotiation.test.ts	E	HOLD-TESTS	
+app/routes/locale-negotiation.ts	X	SOURCE-READ	Пакет исходников 1–19; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/mentions.test.ts	E	HOLD-TESTS	
+app/routes/mentions.ts	X	SOURCE-READ	Полное чтение 1–32. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/not-found.test.ts	E	HOLD-TESTS	
+app/routes/not-found.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
+app/routes/notifications.test.ts	E	HOLD-TESTS	
+app/routes/notifications.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–113); стык/браузер отдельно; stages/REVIEW.md
+app/routes/owner-deactivate.test.ts	E	HOLD-TESTS	
+app/routes/owner-deactivate.ts	X	SOURCE-READ	Полное чтение 1–95. Обычные цепочки; браузер и область Anora отдельно.
+app/routes/personal-filter-actions.test.ts	E	HOLD-TESTS	
+app/routes/popular.tsx	X	SOURCE-READ	Пакет исходников 1–54; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/post-edit.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
+app/routes/presence.test.ts	E	HOLD-TESTS	
+app/routes/presence.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–35); стык/браузер отдельно; stages/REVIEW.md
+app/routes/profile-privileged.test.ts	E	HOLD-TESTS	
+app/routes/profile.test.ts	E	HOLD-TESTS	
+app/routes/profile.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–148); стык/браузер отдельно; stages/REVIEW.md
+app/routes/resend-verification.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–55); стык/браузер отдельно; stages/REVIEW.md
+app/routes/reset-password.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–64); стык/браузер отдельно; stages/REVIEW.md
+app/routes/search.tsx	P	SOURCE-READ	Пакет исходников 1–61; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/section-category-headers.test.ts	E	HOLD-TESTS	
+app/routes/section.tsx	P	SOURCE-READ	Пакет исходников 1–83; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/settings-account.test.tsx	E	HOLD-TESTS	
+app/routes/settings-account.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–246); стык/браузер отдельно; stages/REVIEW.md
+app/routes/settings-administrator.test.tsx	E	HOLD-TESTS	
+app/routes/settings-administrator.tsx	A	SOURCE-READ	Прочитан полностью 1–173; конечный runtime и связи отражаются отдельно.
+app/routes/settings-forum.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–149); стык/браузер отдельно; stages/REVIEW.md
+app/routes/settings-privacy.test.tsx	E	HOLD-TESTS	
+app/routes/settings-privacy.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
+app/routes/settings-user-locale.test.ts	E	HOLD-TESTS	
+app/routes/settings-user.test.tsx	E	HOLD-TESTS	
+app/routes/settings-user.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–197); стык/браузер отдельно; stages/REVIEW.md
+app/routes/settings.test.tsx	E	HOLD-TESTS	
+app/routes/settings.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–43); стык/браузер отдельно; stages/REVIEW.md
+app/routes/super-admin-accounts.tsx	M	SOURCE-READ	Полный исходный проход 1–12; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-administration.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-background.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-background.tsx	M	SOURCE-READ	Полный исходный проход 1–21; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-current.test.tsx	E	HOLD-TESTS	
+app/routes/super-admin-data.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-data.tsx	M	SOURCE-READ	Полный исходный проход 1–15; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-events.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
+app/routes/super-admin-files.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-files.tsx	M	SOURCE-READ	Полный исходный проход 1–19; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-forum.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-history-view.test.tsx	E	HOLD-TESTS	
+app/routes/super-admin-infrastructure.tsx	M	SOURCE-READ	Полный исходный проход 1–21; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-integrations.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-integrations.tsx	M	SOURCE-READ	Полный исходный проход 1–15; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-localization.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-localization.tsx	M	SOURCE-READ	Полный исходный проход 1–20; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-moderation.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-monitor-history.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
+app/routes/super-admin-monitoring.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
+app/routes/super-admin-native.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-notifications.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-sa02.test.ts	E	HOLD-TESTS	
+app/routes/super-admin-security.tsx	M	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/routes/super-admin-system.test.tsx	E	HOLD-TESTS	
+app/routes/super-admin-system.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
+app/routes/super-admin.test.ts	E	HOLD-TESTS	
+app/routes/super-admin.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
+app/routes/tag.tsx	X	SOURCE-READ	Пакет исходников 1–48; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/tags.tsx	X	SOURCE-READ	Пакет исходников 1–35; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/topic-headers.test.ts	E	HOLD-TESTS	
+app/routes/topic-move-editor-revalidation.test.tsx	E	HOLD-TESTS	
+app/routes/topic-visibility-post-revalidation.test.tsx	E	HOLD-TESTS	
+app/routes/topic-visibility-redirect.test.tsx	E	HOLD-TESTS	
+app/routes/topic.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–348); стык/браузер отдельно; stages/REVIEW.md
+app/routes/unanswered.tsx	X	SOURCE-READ	Пакет исходников 1–50; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/under-development.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
+app/routes/unread.test.ts	E	HOLD-TESTS	
+app/routes/unread.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–56); стык/браузер отдельно; stages/REVIEW.md
+app/routes/user-measures-meta.test.ts	E	HOLD-TESTS	
+app/routes/user-measures.test.ts	E	HOLD-TESTS	
+app/routes/verify-email.test.tsx	E	HOLD-TESTS	
+app/routes/verify-email.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–80); стык/браузер отдельно; stages/REVIEW.md
+app/server-logging.test.ts	E	HOLD-TESTS	
+app/server-logging.ts	X	SOURCE-READ	Полное чтение 1–51. Обычные цепочки; браузер и область Anora отдельно.
+app/settings/administrator-preferences.test.tsx	E	HOLD-TESTS	
+app/settings/administrator-preferences.ts	A	SOURCE-READ	Прочитан полностью 1–179; конечный runtime и связи отражаются отдельно.
+app/settings/editor-preferences.test.ts	E	HOLD-TESTS	
+app/settings/editor-preferences.ts	A	SOURCE-READ	Пакет исходников 1–116; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/settings/paths.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–32); стык/браузер отдельно; stages/REVIEW.md
+app/settings/request-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
+app/settings/shell.test.tsx	E	HOLD-TESTS	
+app/settings/shell.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
+app/settings/technical-details.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
+app/settings/user-locale-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–5); стык/браузер отдельно; stages/REVIEW.md
+app/settings/user-privacy-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–5); стык/браузер отдельно; stages/REVIEW.md
+app/settings/workspace-access.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
+app/styles.css	X	SOURCE-READ	Полный исходный проход 1–10381; фактическое применение ещё отдельно.
+app/super-admin/access-attempt.test.ts	E	HOLD-TESTS	
+app/super-admin/access.server.ts	M	SOURCE-READ	Полный исходный проход 1–21; обычные ветки, не проверка защиты и не внешний запуск.
+app/super-admin/area-navigation.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/current-loader.server.ts	M	SOURCE-READ	Полный исходный проход 1–24; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/current-route.tsx	M	SOURCE-READ	Полный исходный проход 1–160; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/data-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/data-current.tsx	M	SOURCE-READ	Полный исходный проход 1–45; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/data-labels.ts	M	SOURCE-READ	Полный исходный проход 1–104; фактическое применение ещё отдельно.
+app/super-admin/file-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/file-current.tsx	M	SOURCE-READ	Полностью 1–51, обычный путь; среда/защита отдельно.
+app/super-admin/file-labels.ts	M	SOURCE-READ	Полный исходный проход 1–154; фактическое применение ещё отдельно.
+app/super-admin/history-entry.tsx	M	SOURCE-READ	Полное чтение 1–229; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/super-admin/history-filter-types.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/history-filters.server.ts	M	SOURCE-READ	Полное чтение 1–16; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/super-admin/history-filters.tsx	M	SOURCE-READ	Полное чтение 1–39; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/super-admin/history-query-links.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/history-query.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/integration-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/integration-current.tsx	M	SOURCE-READ	Полный исходный проход 1–75; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/integration-labels.ts	M	SOURCE-READ	Полный исходный проход 1–77; фактическое применение ещё отдельно.
+app/super-admin/localization-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/localization-current.tsx	M	SOURCE-READ	Полный исходный проход 1–41; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/localization-labels.ts	M	SOURCE-READ	Полный исходный проход 1–91; фактическое применение ещё отдельно.
+app/super-admin/native-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/native-current.tsx	M	SOURCE-READ	Полностью 1–52, обычный путь; среда/защита отдельно.
+app/super-admin/native-labels.ts	M	SOURCE-READ	Полный исходный проход 1–154; фактическое применение ещё отдельно.
+app/super-admin/native-loader.server.ts	M	SOURCE-READ	Полностью 1–17, обычный путь; среда/защита отдельно.
+app/super-admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/owner-snapshot.ts	M	SOURCE-READ	Полное чтение 1–18; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/super-admin/paths.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–28); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/request-context.test.ts	E	HOLD-TESTS	
+app/super-admin/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/task-current.test.tsx	E	HOLD-TESTS	
+app/super-admin/task-current.tsx	M	SOURCE-READ	Полностью 1–37, обычный путь; среда/защита отдельно.
+app/super-admin/task-labels.ts	M	SOURCE-READ	Полный исходный проход 1–177; фактическое применение ещё отдельно.
+app/super-admin/view.test.tsx	E	HOLD-TESTS	
+app/super-admin/view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
+app/theme-preference.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
+app/theme.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–77); стык/браузер отдельно; stages/REVIEW.md
+app/ui-preview/index.html	E	EXCLUDE-STANDALONE-PREVIEW	
+app/ui-preview/main.tsx	E	EXCLUDE-STANDALONE-PREVIEW	
+app/ui-preview/preview-app.test.tsx	E	HOLD-TESTS	
+app/ui-preview/preview-app.tsx	E	EXCLUDE-STANDALONE-PREVIEW	
+app/ui-preview/preview-i18n.ts	E	EXCLUDE-STANDALONE-PREVIEW	
+app/ui-preview/preview.css	E	EXCLUDE-STANDALONE-PREVIEW	
+app/ui-preview/vite.config.ts	E	EXCLUDE-STANDALONE-PREVIEW	
+db/account-state.ts	D	SOURCE-READ	Полное чтение 1–199. Обычные цепочки; браузер и область Anora отдельно.
+db/admin-forum.ts	D	SOURCE-READ	Полностью 1–115, обычный путь; среда/защита отдельно.
+db/admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–175; конечный runtime и связи отражаются отдельно.
+db/admin-users.ts	D	SOURCE-READ	Полное чтение 1–85. Обычные цепочки; браузер и область Anora отдельно.
+db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–66); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
+db/authorization-repository.test.ts	E	HOLD-TESTS	
+db/authorization-repository.ts	D	SOURCE-READ	Полный исходный проход 1–420; обычные ветки, не проверка защиты и не внешний запуск.
+db/authorization-service.ts	D	SOURCE-READ	Полный исходный проход 1–102; обычные ветки, не проверка защиты и не внешний запуск.
+db/complaint-appeal-policy.test.ts	E	HOLD-TESTS	
+db/complaint-appeal-policy.ts	D	SOURCE-READ	Полный исходный проход 1–30; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/complaint-appeal-read.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
+db/complaint-history-read.ts	D	SOURCE-READ	Полное чтение 1–75; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/complaint-queue-read.ts	D	SOURCE-READ	Полное чтение 1–42; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/complaint-review-read.ts	D	SOURCE-READ	Полностью 1–157, обычный путь; среда/защита отдельно.
+db/complaints-domain.ts	D	SOURCE-READ	Полный исходный проход 1–47; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/complaints-repository.ts	D	SOURCE-READ	Полный исходный проход 1–430; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/complaints-service.ts	D	SOURCE-READ	Полный исходный проход 1–168; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/content-post-body-execution-store.ts	D	SOURCE-READ	Полностью 1–388, обычный путь; среда/защита отдельно.
+db/content-post-body-task-store.ts	D	SOURCE-READ	Полностью 1–548, обычный путь; среда/защита отдельно.
+db/content-request-budget-store.ts	D	SOURCE-READ	Полностью 1–328, обычный путь; среда/защита отдельно.
+db/content-topic-title-execution-store.ts	D	SOURCE-READ	Полный исходный проход 1–361; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/content-topic-title-task-store.ts	D	SOURCE-READ	Полный исходный проход 1–518; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/content-translation-store.test.ts	E	HOLD-TESTS	
+db/content-translation-store.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–534); стык/браузер отдельно; stages/REVIEW.md
+db/editor-draft-context.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
+db/forum-attachment-cleanup.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–254); стык/браузер отдельно; stages/REVIEW.md
+db/forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–382); стык/браузер отдельно; stages/REVIEW.md
+db/forum-history.ts	D	SOURCE-READ	Полное чтение 1–47; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/forum-identifiers.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
+db/forum-notifications.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
+db/forum-repository.ts	D	SOURCE-READ	Полный непрерывный проход 1–5449 четырьмя участками; потребители и отдельные runtime-ветки остаются.
+db/forum-service.test.ts	E	HOLD-TESTS	
+db/forum-service.ts	D	SOURCE-READ	Прочитан полностью 1–578; конечный runtime и связи отражаются отдельно.
+db/forum-structure-reader.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–91); стык/браузер отдельно; stages/REVIEW.md
+db/forum-structure.test.ts	E	HOLD-TESTS	
+db/forum-structure.ts	D	SOURCE-READ	Полное чтение 1–303. Обычные цепочки; браузер и область Anora отдельно.
+db/forum-write-policy.ts	D	SOURCE-READ	Полное чтение 1–17. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-admin-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–17; конечный runtime и связи отражаются отдельно.
+db/hyperdrive-admin-users.ts	D	SOURCE-READ	Полное чтение 1–23. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
+db/hyperdrive-authorization.ts	D	SOURCE-READ	Полный исходный проход 1–106; обычные ветки, не проверка защиты и не внешний запуск.
+db/hyperdrive-complaint-appeal.ts	D	SOURCE-READ	Полный исходный проход 1–32; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/hyperdrive-complaint-queue.ts	D	SOURCE-READ	Полное чтение 1–33; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/hyperdrive-complaint-review.ts	D	SOURCE-READ	Полный исходный проход 1–31; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/hyperdrive-complaints.ts	D	SOURCE-READ	Полный исходный проход 1–41; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/hyperdrive-content-generation-admission.ts	D	SOURCE-READ	Полностью 1–60, обычный путь; среда/защита отдельно.
+db/hyperdrive-content-generation-status.test.ts	E	HOLD-TESTS	
+db/hyperdrive-content-generation-status.ts	D	SOURCE-READ	Полностью 1–220, обычный путь; среда/защита отдельно.
+db/hyperdrive-content-translations.test.ts	E	HOLD-TESTS	
+db/hyperdrive-content-translations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–55); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–99); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-forum-structure-reader.ts	D	SOURCE-READ	Полное чтение 1–17. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-forum-structure-writer.ts	D	SOURCE-READ	Полное чтение 1–29. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-forum.test.ts	E	HOLD-TESTS	
+db/hyperdrive-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–307); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-operational-recording.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-owner-account-lifecycle.test.ts	E	HOLD-TESTS	
+db/hyperdrive-owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–43. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-owner-data.ts	D	SOURCE-READ	Полностью 1–23, обычный путь; среда/защита отдельно.
+db/hyperdrive-owner-files.ts	D	SOURCE-READ	Полностью 1–25, обычный путь; среда/защита отдельно.
+db/hyperdrive-owner-integrations.ts	D	SOURCE-READ	Полностью 1–27, обычный путь; среда/защита отдельно.
+db/hyperdrive-owner-localization.test.ts	E	HOLD-TESTS	
+db/hyperdrive-owner-localization.ts	D	SOURCE-READ	Полностью 1–31, обычный путь; среда/защита отдельно.
+db/hyperdrive-owner-overview.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-owner-profile.ts	D	SOURCE-READ	Полностью 1–43, обычный путь; среда/защита отдельно.
+db/hyperdrive-owner-system.ts	D	SOURCE-READ	Полное чтение 1–67; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/hyperdrive-private-visibility-queue.ts	D	SOURCE-READ	Полный исходный проход 1–62; обычные ветки, не проверка защиты и не внешний запуск.
+db/hyperdrive-registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-registry.test.ts	E	HOLD-TESTS	
+db/hyperdrive-registry.ts	D	SOURCE-READ	Полностью 1–63, обычный путь; среда/защита отдельно.
+db/hyperdrive-topic-move.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–26); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-ui-translations.test.ts	E	HOLD-TESTS	
+db/hyperdrive-ui-translations.ts	D	SOURCE-READ	Полностью 1–161, обычный путь; среда/защита отдельно.
+db/hyperdrive-user-locale.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-user-measures.test.ts	E	HOLD-TESTS	
+db/hyperdrive-user-measures.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-user-privacy.test.ts	E	HOLD-TESTS	
+db/hyperdrive-user-privacy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
+db/locale-repository.test.ts	E	HOLD-TESTS	
+db/locale-repository.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–159); стык/браузер отдельно; stages/REVIEW.md
+db/owner-account-history.ts	D	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–195. Обычные цепочки; браузер и область Anora отдельно.
+db/owner-attempt-telemetry.ts	D	SOURCE-READ	Полный исходный проход 1–270; обычные ветки, не проверка защиты и не внешний запуск.
+db/owner-auth-facts.ts	D	SOURCE-READ	Полный исходный проход 1–199; обычные ветки, не проверка защиты и не внешний запуск.
+db/owner-data-catalog.ts	D	SOURCE-READ	Полный исходный проход 1–40; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-data-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–183; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-file-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–129; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-integration-catalog.ts	D	SOURCE-READ	Полный исходный проход 1–22; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-integration-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–137; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-localization-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–266; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-monitor-catalog.ts	D	SOURCE-READ	Полное чтение 1–57; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/owner-monitor-observations.ts	D	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
+db/owner-native-current.ts	D	SOURCE-READ	Полностью 1–186, обычный путь; среда/защита отдельно.
+db/owner-native-history.ts	D	SOURCE-READ	Полное чтение 1–86; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/owner-operational-facts.ts	D	SOURCE-READ	Полностью 1–86, обычный путь; среда/защита отдельно.
+db/owner-overview-catalog.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
+db/owner-overview-monitoring.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–191); стык/браузер отдельно; stages/REVIEW.md
+db/owner-overview-observations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–44); стык/браузер отдельно; stages/REVIEW.md
+db/owner-sa02-catalog.test.ts	E	HOLD-TESTS	
+db/owner-sa02-catalog.ts	D	SOURCE-READ	Полностью 1–42, обычный путь; среда/защита отдельно.
+db/owner-sa02-current.ts	D	SOURCE-READ	Полностью 1–261, обычный путь; среда/защита отдельно.
+db/owner-sa02-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–447); стык/браузер отдельно; stages/REVIEW.md
+db/owner-storage-observations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
+db/owner-structure-history.ts	D	SOURCE-READ	Полное чтение 1–13; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/owner-system-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–219); стык/браузер отдельно; stages/REVIEW.md
+db/owner-system-monitoring.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–193); стык/браузер отдельно; stages/REVIEW.md
+db/owner-task-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–104; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-user-history.ts	D	SOURCE-READ	Полностью 1–225, обычный путь; среда/защита отдельно.
+db/owner-user-profile.ts	D	SOURCE-READ	Полностью 1–212, обычный путь; среда/защита отдельно.
+db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
+db/postgres-deadlines.test.ts	E	HOLD-TESTS	
+db/postgres-deadlines.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
+db/private-visibility-queue.ts	D	SOURCE-READ	Полное чтение 1–268. Обычные цепочки; браузер и область Anora отдельно.
+db/public-identity.test.ts	E	HOLD-TESTS	
+db/public-identity.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–120); стык/браузер отдельно; stages/REVIEW.md
+db/registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
+db/sa04-settings-availability.test.ts	E	HOLD-TESTS	
+db/schema.ts	D	SOURCE-READ	Полный исходный проход 1–2242; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/structure-browse.test.ts	E	HOLD-TESTS	
+db/structure-browse.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
+db/topic-move.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–131); стык/браузер отдельно; stages/REVIEW.md
+db/translation-task-store.ts	D	SOURCE-READ	Полностью 1–1803, обычный путь; среда/защита отдельно.
+db/ui-translation-bundle-store.test.ts	E	HOLD-TESTS	
+db/ui-translation-bundle-store.ts	D	SOURCE-READ	Полностью 1–189, обычный путь; среда/защита отдельно.
+db/ui-translation-publication-store.ts	D	SOURCE-READ	Полностью 1–175, обычный путь; среда/защита отдельно.
+db/ui-translation-store.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
+db/user-measure-admin-forum.ts	D	SOURCE-READ	Полностью 1–130, обычный путь; среда/защита отдельно.
+db/user-measure-authority.test.ts	E	HOLD-TESTS	
+db/user-measure-authority.ts	D	SOURCE-READ	Полностью 1–110, обычный путь; среда/защита отдельно.
+db/user-measure-policy.ts	D	SOURCE-READ	Полностью 1–116, обычный путь; среда/защита отдельно.
+db/user-measure-read.ts	D	SOURCE-READ	Полностью 1–334, обычный путь; среда/защита отдельно.
+db/user-measures.test.ts	E	HOLD-TESTS	
+db/user-measures.ts	D	SOURCE-READ	Полностью 1–642, обычный путь; среда/защита отдельно.
+db/user-privacy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–60); стык/браузер отдельно; stages/REVIEW.md
+db/web-runtime-wiring.test.ts	E	HOLD-TESTS	
+doc_old/PROJECT_HISTORY_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_HISTORY_old_22.9.26_2.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_2.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_3.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_4.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_5.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_6.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_23.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/auth/AUTHORIZATION_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/translation/PROVIDERS_AND_JOBS_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/translation/STORAGE_AND_VERSIONING_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+docs/ADMIN_PANEL.md	X	SOURCE-READ	Прочитан полностью (1–995); критерии и исполнения сопоставляются отдельно
+docs/EDITOR.md	X	SOURCE-READ	Прочитан полностью (1–452); критерии и исполнения сопоставляются отдельно
+docs/PROJECT_HISTORY/PROJECT_HISTORY.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_01.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_02.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_03.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_04.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_05.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_06.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_07.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_08.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_09.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_10.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_11.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_12.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_13.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_14.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_15.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_16.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_17.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_18.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_19.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_20.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_21.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_22.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_23.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_24.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_25.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_26.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_27.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_28.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_29.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_30.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_31.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_32.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_33.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_34.md	H	REFERENCE-PENDING	
+docs/PROJECT_HISTORY/PROJECT_HISTORY_35.md	H	REFERENCE-PENDING	
+docs/SETTINGS.md	X	SOURCE-READ	Прочитан полностью (1–449); критерии и исполнения сопоставляются отдельно
+docs/SUPER_ADMIN.md	X	SOURCE-READ	Прочитан полностью (1–433); критерии и исполнения сопоставляются отдельно
+docs/UI_UX_PASS.md	X	SOURCE-READ	Прочитан полностью (1–741); критерии и исполнения сопоставляются отдельно
+docs/auth/AUTHORIZATION.md	X	SOURCE-READ	Полный исходный проход 1–556; обычные ветки, не проверка защиты и не внешний запуск.
+docs/database/HYPERDRIVE.md	D	SOURCE-READ	Прочитан полностью (1–647); критерии и исполнения сопоставляются отдельно
+docs/database/MIGRATIONS.md	D	SOURCE-READ	Прочитан полностью (1–313); критерии и исполнения сопоставляются отдельно
+docs/moderation/COMPLAINTS.md	X	SOURCE-READ	Прочитан полностью (1–426); критерии и исполнения сопоставляются отдельно
+docs/translation/CONTENT_TRANSLATION.md	X	SOURCE-READ	Пакет исходников, весь файл (1–174); стык/браузер отдельно; stages/REVIEW.md
+docs/translation/LOCALES.md	X	SOURCE-READ	Прочитан полностью (1–571); критерии и исполнения сопоставляются отдельно
+docs/translation/PROVIDERS_AND_JOBS.md	X	SOURCE-SPLIT	Обычная/внешняя часть 1–273,288–295; защита 274–287 не рассматривается в этом аудите.
+docs/translation/RESEARCH.md	X	SOURCE-READ	Полный исходный проход 1–564; обычные ветки, не проверка защиты и не внешний запуск.
+docs/translation/STORAGE_AND_VERSIONING.md	X	SOURCE-READ	Полностью 1–320, обычный путь; среда/защита отдельно.
+docs/translation/UI_TRANSLATION.md	X	SOURCE-READ	Прочитан полностью (1–453); критерии и исполнения сопоставляются отдельно
+drizzle.config.ts	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
+drizzle/0000_tan_johnny_storm.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0001_seed-locales.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0002_ui_translation_storage.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–49); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0003_gorgeous_donald_blake.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0004_forum_domain_foundation.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–93); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0005_calm_proemial_gods.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0006_loving_sentinels.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–93); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0007_durable_translation_tasks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0008_translation_task_claim_lease.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–21); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0009_translation_task_completion.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0010_translation_task_generation_order.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0011_persistent_translation_locale_invariant.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0012_translation_task_retry_dlq.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–48); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0013_translation_task_reconciliation.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–3); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0014_content_translation_persistence.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–72); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0015_content_topic_title_tasks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–84); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0016_content_post_body_tasks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–84); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0017_content_translation_request_budget.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0018_source_locale_correction_permissions.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0019_content_provider_allowance_admission.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0020_translation_generation_permission.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0021_forum_tags.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0022_forum_reply_relationships.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–7); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0023_forum_topic_read_states.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0024_forum_reply_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0025_forum_topic_pins.sql	D	SOURCE-READ	Полное чтение 1–28; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0026_best_answer_independent_from_solved.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–1); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0027_help_solutions_foundation.sql	D	SOURCE-READ	Полное чтение 1–5; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0028_help_solution_moderation.sql	D	SOURCE-READ	Полное чтение 1–35; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0029_help_question_needs_details.sql	D	SOURCE-READ	Полное чтение 1–1; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0030_help_duplicate_workflow.sql	D	SOURCE-READ	Полное чтение 1–94; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0031_help_user_moderation_signals.sql	D	SOURCE-READ	Полное чтение 1–102; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0032_forum_profiles.sql	D	SOURCE-READ	Полное чтение 1–12; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0033_forum_online_presence.sql	D	SOURCE-READ	Полное чтение 1–8; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0034_forum_editor_drafts.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0035_forum_attachments_foundation.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–44); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0036_forum_attachment_security_events.sql	D	SOURCE-READ	Полное чтение 1–18; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0037_forum_attachment_draft_generations.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0038_forum_attachment_cleanup_claims.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–49); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0039_forum_publication_receipts.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0040_post_edit_history_permissions.sql	D	SOURCE-READ	Полный исходный проход 1–23; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0041_published_mentions.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0042_attachment_edit_snapshots.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–12); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0043_attachment_security_read_permission.sql	D	SOURCE-READ	Полный исходный проход 1–15; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0044_attachment_draft_conflict_boundaries.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–26); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0045_audit_database_notifications_read_state.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0046_attachment_upload_fences.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0047_complaints_domain_foundation.sql	D	SOURCE-READ	Полный исходный проход 1–220; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0048_complaint_case_links.sql	D	SOURCE-READ	Полный исходный проход 1–28; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0049_admin_history.sql	D	SOURCE-READ	Полный исходный проход 1–36; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0050_complaint_submission.sql	D	SOURCE-READ	Полный исходный проход 1–29; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0051_forum_admin_history.sql	D	SOURCE-READ	Полный исходный проход 1–8; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0052_complaints_queue.sql	D	SOURCE-READ	Полный исходный проход 1–16; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0053_complaint_priority_settings.sql	D	SOURCE-READ	Полный исходный проход 1–36; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0054_complaint_history_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0055_complaint_appeal_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0056_topic_closure.sql	D	SOURCE-READ	Прочитан полностью 1–26; конечный runtime и связи отражаются отдельно.
+drizzle/0057_admin_users_read.sql	D	SOURCE-READ	Прочитан полностью 1–13; конечный runtime и связи отражаются отдельно.
+drizzle/0058_user_measures.sql	D	SOURCE-READ	Прочитан полностью 1–108; конечный runtime и связи отражаются отдельно.
+drizzle/0059_remove_last_manager_flag.sql	D	SOURCE-READ	Прочитан полностью 1–1; конечный runtime и связи отражаются отдельно.
+drizzle/0060_forum_registration_settings.sql	D	SOURCE-READ	Прочитан полностью 1–25; конечный runtime и связи отражаются отдельно.
+drizzle/0061_user_privacy_preferences.sql	D	SOURCE-READ	Прочитан полностью 1–8; конечный runtime и связи отражаются отдельно.
+drizzle/0062_owner_monitoring_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–39; конечный runtime и связи отражаются отдельно.
+drizzle/0063_owner_attempt_telemetry.sql	D	SOURCE-READ	Прочитан полностью 1–96; конечный runtime и связи отражаются отдельно.
+drizzle/0064_sa03_profile_history_indexes.sql	D	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
+drizzle/0065_sa04_account_state_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
+drizzle/0066_sa06_native_monitor_indexes.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–28); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0067_topic_title_edit_own.sql	D	SOURCE-READ	Прочитан полностью 1–18; конечный runtime и связи отражаются отдельно.
+drizzle/0068_topic_watch.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0069_topic_bookmarks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0070_personal_filters.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0071_moderation_visibility_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–62; конечный runtime и связи отражаются отдельно.
+drizzle/0072_forum_structure_foundation.sql	D	SOURCE-READ	Весь исходник 1–77; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0073_auth_account_uniqueness.sql	D	SOURCE-READ	Весь исходник 1–17; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0074_auth_lifecycle_budget.sql	D	SOURCE-READ	Весь исходник 1–10; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0075_auth_verification_observation.sql	D	SOURCE-READ	Весь исходник 1–14; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0076_auth_credential_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0077_auth_account_security_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0078_auth_registration_challenge_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/meta/0000_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0001_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0002_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0003_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0004_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0005_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0006_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0007_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0008_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0009_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0010_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0011_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0012_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0013_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0014_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0015_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0016_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0017_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0018_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0019_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0020_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0021_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0022_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0023_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0024_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0025_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0026_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0027_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0028_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0029_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0030_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0031_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0032_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0033_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0034_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0035_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0036_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0037_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0038_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0039_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0040_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0041_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0042_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0043_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0044_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0045_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0046_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0047_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0048_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0049_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0050_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0051_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0052_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0053_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0054_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0055_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0056_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0057_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0058_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0059_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0060_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0061_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0062_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0063_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0064_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0065_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0066_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0067_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0068_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0069_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0070_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0071_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0072_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0073_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0074_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0075_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0076_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0077_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0078_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/_journal.json	D	SOURCE-READ	Пакет исходников, весь файл (1–559); стык/браузер отдельно; stages/REVIEW.md
+eslint.config.js	X	SOURCE-READ	Полное чтение 1–16. Обычные цепочки; браузер и область Anora отдельно.
+package.json	D	SOURCE-READ	Полностью 1–62, обычный путь; среда/защита отдельно.
+pnpm-lock.yaml	D	STRUCTURE-CHECK	Замороженный pnpm 12.3.4 применил lockfile без изменений и сверил 544 записи; рабочая сборка отдельно подтверждена.
+pnpm-workspace.yaml	D	SOURCE-READ	Прочитан полностью 1–11; конечный runtime и связи отражаются отдельно.
+react-router.config.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
+scripts/configure-localization-deadlines.sql	X	SOURCE-READ	Полный исходный проход 1–4; обычные ветки, не проверка защиты и не внешний запуск.
+scripts/reconcile-ui-translation-bundles.ts	X	SOURCE-READ	Полный исходный проход 1–79; обычные ветки, не проверка защиты и не внешний запуск.
+scripts/smoke-complaints-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-complaints-ownership.probe.mjs	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-forum-accountstate-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-owner-deactivation-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-production-worker.sh	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-cache-transport.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-protected-transport.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-r2-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-workers.sh	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+tests/browser/admin-forum/README.md	E	HOLD-TESTS	
+tests/browser/admin-forum/check.py	E	HOLD-TESTS	
+tests/browser/admin-history/README.md	E	HOLD-TESTS	
+tests/browser/admin-history/check.py	E	HOLD-TESTS	
+tests/browser/admin-overview/README.md	E	HOLD-TESTS	
+tests/browser/admin-overview/check.py	E	HOLD-TESTS	
+tests/browser/auth-02b/check.py	E	HOLD-TESTS	
+tests/browser/auth-02b/worker-entry.ts	E	HOLD-TESTS	
+tests/browser/auth-05/check.py	E	HOLD-TESTS	
+tests/browser/auth-05/worker-entry.ts	E	HOLD-TESTS	
+tests/browser/complaint-submission/README.md	E	HOLD-TESTS	
+tests/browser/complaint-submission/check.py	E	HOLD-TESTS	
+tests/browser/complaints-queue/README.md	E	HOLD-TESTS	
+tests/browser/complaints-queue/check.py	E	HOLD-TESTS	
+tests/browser/forum-structure-f5/check.py	E	HOLD-TESTS	
+tests/browser/forum-structure-f5/pg.mjs	E	HOLD-TESTS	
+tests/browser/forum-structure-f6/check.py	E	HOLD-TESTS	
+tests/browser/personal-filters/check.py	E	HOLD-TESTS	
+tests/browser/personal-filters/pg.mjs	E	HOLD-TESTS	
+tests/browser/quick-actions/README.md	E	HOLD-TESTS	
+tests/browser/quick-actions/check.py	E	HOLD-TESTS	
+tests/browser/responsive/README.md	E	HOLD-TESTS	
+tests/browser/responsive/check.py	E	HOLD-TESTS	
+tests/browser/responsive/index.html	E	HOLD-TESTS	
+tests/browser/responsive/main.tsx	E	HOLD-TESTS	
+tests/browser/responsive/vite.config.mjs	E	HOLD-TESTS	
+tests/browser/sa04-account-state/check.py	E	HOLD-TESTS	
+tests/browser/sa04-attachments/check.py	E	HOLD-TESTS	
+tests/browser/sa04-attachments/pg-lock.mjs	E	HOLD-TESTS	
+tests/browser/sa04-attachments/r2-cleanup.ts	E	HOLD-TESTS	
+tests/browser/sa04-attachments/stream-client.mjs	E	HOLD-TESTS	
+tests/browser/sa04-attachments/worker-entry.ts	E	HOLD-TESTS	
+tests/browser/sa04-authorization/check.py	E	HOLD-TESTS	
+tests/browser/sa04-complaints/check.py	E	HOLD-TESTS	
+tests/browser/sa04-complaints/visibility-cache-fault-check.py	E	HOLD-TESTS	
+tests/browser/sa04-complaints/visibility-check.py	E	HOLD-TESTS	
+tests/browser/sa04-complaints/visibility-lifecycle-check.py	E	HOLD-TESTS	
+tests/browser/sa04-completion/check.py	E	HOLD-TESTS	
+tests/browser/sa04-completion/generation-server.ts	E	HOLD-TESTS	
+tests/browser/sa04-measures/check.py	E	HOLD-TESTS	
+tests/browser/sa05/check.py	E	HOLD-TESTS	
+tests/browser/sa05/pg.mjs	E	HOLD-TESTS	
+tests/browser/sa06/check.py	E	HOLD-TESTS	
+tests/browser/sa06/pg.mjs	E	HOLD-TESTS	
+tests/browser/sa07/check.py	E	HOLD-TESTS	
+tests/browser/sa07/pg.mjs	E	HOLD-TESTS	
+tests/browser/sa07/r2-cleanup.ts	E	HOLD-TESTS	
+tests/browser/sa08/binding-check.py	E	HOLD-TESTS	
+tests/browser/sa08/check.py	E	HOLD-TESTS	
+tests/browser/sa08/pg.mjs	E	HOLD-TESTS	
+tests/browser/settings-account/check.py	E	HOLD-TESTS	
+tests/browser/settings-administrator/check.py	E	HOLD-TESTS	
+tests/browser/settings-privacy/check.py	E	HOLD-TESTS	
+tests/browser/settings-registration/check.py	E	HOLD-TESTS	
+tests/browser/settings-user/check.py	E	HOLD-TESTS	
+tests/browser/super-admin/check.py	E	HOLD-TESTS	
+tests/browser/topic-bookmarks/check.py	E	HOLD-TESTS	
+tests/browser/topic-bookmarks/pg.mjs	E	HOLD-TESTS	
+tests/browser/topic-title/check.py	E	HOLD-TESTS	
+tests/browser/topic-title/pg.mjs	E	HOLD-TESTS	
+tests/browser/topic-watch/check.py	E	HOLD-TESTS	
+tests/browser/topic-watch/pg.mjs	E	HOLD-TESTS	
+tests/browser/user-measures/README.md	E	HOLD-TESTS	
+tests/browser/user-measures/check.py	E	HOLD-TESTS	
+tests/browser/user-profile/check.py	E	HOLD-TESTS	
+tests/browser/verified_fixture.py	E	HOLD-TESTS	
+tests/database/account-security.test.ts	E	HOLD-TESTS	
+tests/database/account-state.test.ts	E	HOLD-TESTS	
+tests/database/admin-forum.test.ts	E	HOLD-TESTS	
+tests/database/admin-history.test.ts	E	HOLD-TESTS	
+tests/database/admin-overview.test.ts	E	HOLD-TESTS	
+tests/database/admin-users-authorization.test.ts	E	HOLD-TESTS	
+tests/database/admin-users.test.ts	E	HOLD-TESTS	
+tests/database/attachment-upload-fence.test.ts	E	HOLD-TESTS	
+tests/database/auth-account-uniqueness.test.ts	E	HOLD-TESTS	
+tests/database/auth-lifecycle-budget.test.ts	E	HOLD-TESTS	
+tests/database/auth-lifecycle-state.test.ts	E	HOLD-TESTS	
+tests/database/auth-link-identity.test.ts	E	HOLD-TESTS	
+tests/database/auth-rate-limit-concurrency.test.ts	E	HOLD-TESTS	
+tests/database/auth-registration-challenge.test.ts	E	HOLD-TESTS	
+tests/database/auth-runtime.test.ts	E	HOLD-TESTS	
+tests/database/auth-whole-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/authorization-snapshot.test.ts	E	HOLD-TESTS	
+tests/database/complaints-foundation.test.ts	E	HOLD-TESTS	
+tests/database/content-generation-status.test.ts	E	HOLD-TESTS	
+tests/database/content-post-body-task-planning.test.ts	E	HOLD-TESTS	
+tests/database/content-request-budget-store.test.ts	E	HOLD-TESTS	
+tests/database/content-topic-title-execution.test.ts	E	HOLD-TESTS	
+tests/database/content-topic-title-task-planning.test.ts	E	HOLD-TESTS	
+tests/database/content-translation-store.test.ts	E	HOLD-TESTS	
+tests/database/forum-admin-history.test.ts	E	HOLD-TESTS	
+tests/database/forum-attachment-publication.test.ts	E	HOLD-TESTS	
+tests/database/forum-attachments.test.ts	E	HOLD-TESTS	
+tests/database/forum-email-registration.test.ts	E	HOLD-TESTS	
+tests/database/forum-help-attention.test.ts	E	HOLD-TESTS	
+tests/database/forum-markdown-publication.test.ts	E	HOLD-TESTS	
+tests/database/forum-notification-actor-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/forum-online-presence.test.ts	E	HOLD-TESTS	
+tests/database/forum-online-privacy.test.ts	E	HOLD-TESTS	
+tests/database/forum-post-history-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/forum-profiles.test.ts	E	HOLD-TESTS	
+tests/database/forum-structure-commands.test.ts	E	HOLD-TESTS	
+tests/database/forum-structure-foundation.test.ts	E	HOLD-TESTS	
+tests/database/forum-structure-read.test.ts	E	HOLD-TESTS	
+tests/database/historical-forum-measure-admission.ts	E	HOLD-TESTS	
+tests/database/hyperdrive-registry.test.ts	E	HOLD-TESTS	
+tests/database/localization-l8-corrections.test.ts	E	HOLD-TESTS	
+tests/database/migrations.test.ts	E	HOLD-TESTS	
+tests/database/moderation-visibility-commands.test.ts	E	HOLD-TESTS	
+tests/database/moderation-visibility-foundation.test.ts	E	HOLD-TESTS	
+tests/database/owner-attempt-telemetry.test.ts	E	HOLD-TESTS	
+tests/database/owner-auth-facts.test.ts	E	HOLD-TESTS	
+tests/database/owner-authorization.test.ts	E	HOLD-TESTS	
+tests/database/owner-system-coverage.test.ts	E	HOLD-TESTS	
+tests/database/owner-system-history.test.ts	E	HOLD-TESTS	
+tests/database/owner-user-history.test.ts	E	HOLD-TESTS	
+tests/database/owner-user-profile.test.ts	E	HOLD-TESTS	
+tests/database/personal-filters-concurrency.test.ts	E	HOLD-TESTS	
+tests/database/personal-filters.test.ts	E	HOLD-TESTS	
+tests/database/pg-row-lock-test-tools.ts	E	HOLD-TESTS	
+tests/database/private-visibility-queue.test.ts	E	HOLD-TESTS	
+tests/database/registration-auth-admission.test.ts	E	HOLD-TESTS	
+tests/database/registration-policy-fixture.ts	E	HOLD-TESTS	
+tests/database/registration-settings.test.ts	E	HOLD-TESTS	
+tests/database/sa02-auth-creations.test.ts	E	HOLD-TESTS	
+tests/database/sa02-auth-oauth-rollback.test.ts	E	HOLD-TESTS	
+tests/database/sa02-auth-observer.test.ts	E	HOLD-TESTS	
+tests/database/sa02-auth-password-change.test.ts	E	HOLD-TESTS	
+tests/database/sa02-auth-session-deletion.test.ts	E	HOLD-TESTS	
+tests/database/sa02-current-state.test.ts	E	HOLD-TESTS	
+tests/database/sa02-owner-history.test.ts	E	HOLD-TESTS	
+tests/database/sa04-attachment-k1-admission.test.ts	E	HOLD-TESTS	
+tests/database/sa04-attachment-k2-journal.test.ts	E	HOLD-TESTS	
+tests/database/sa04-attachment-k3-private-reads.test.ts	E	HOLD-TESTS	
+tests/database/sa04-attachment-k4-cancel.test.ts	E	HOLD-TESTS	
+tests/database/sa04-authorization-l-admission.test.ts	E	HOLD-TESTS	
+tests/database/sa04-authorization-l-races.test.ts	E	HOLD-TESTS	
+tests/database/sa04-complaints-n1.test.ts	E	HOLD-TESTS	
+tests/database/sa04-complaints-n2.test.ts	E	HOLD-TESTS	
+tests/database/sa04-complaints-n3.test.ts	E	HOLD-TESTS	
+tests/database/sa04-content-generation-r.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-duplicate-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-edit-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-help-moderation-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-help-signal-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-notification-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-profile-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-publication-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-readstate-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-revision-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-solution-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-forum-topic-state-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa04-session-atomic.test.ts	E	HOLD-TESTS	
+tests/database/sa04-settings-opq.test.ts	E	HOLD-TESTS	
+tests/database/sa04-user-measures-m1.test.ts	E	HOLD-TESTS	
+tests/database/sa05-owner-account-lifecycle.test.ts	E	HOLD-TESTS	
+tests/database/sa05-owner-deactivation-route.test.ts	E	HOLD-TESTS	
+tests/database/sa05-owner-read-projections.test.ts	E	HOLD-TESTS	
+tests/database/sa05-writer-closure.test.ts	E	HOLD-TESTS	
+tests/database/sa06-history-plans.test.ts	E	HOLD-TESTS	
+tests/database/sa06-native-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa07-data-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa07-file-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa07-integration-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa07-localization-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa07-task-monitoring.test.ts	E	HOLD-TESTS	
+tests/database/sa08-overview.test.ts	E	HOLD-TESTS	
+tests/database/source-locale-correction.test.ts	E	HOLD-TESTS	
+tests/database/stage4-core-e2e.test.ts	E	HOLD-TESTS	
+tests/database/topic-bookmarks.test.ts	E	HOLD-TESTS	
+tests/database/topic-closure-races.test.ts	E	HOLD-TESTS	
+tests/database/topic-closure.test.ts	E	HOLD-TESTS	
+tests/database/topic-move.test.ts	E	HOLD-TESTS	
+tests/database/topic-title-edit.test.ts	E	HOLD-TESTS	
+tests/database/topic-watch.test.ts	E	HOLD-TESTS	
+tests/database/translation-generation-authorization.test.ts	E	HOLD-TESTS	
+tests/database/translation-task-generation-isolation.test.ts	E	HOLD-TESTS	
+tests/database/translation-task-reconciliation.test.ts	E	HOLD-TESTS	
+tests/database/translation-task-store.test.ts	E	HOLD-TESTS	
+tests/database/ui-translation-bundle-store.test.ts	E	HOLD-TESTS	
+tests/database/ui-translation-publication-store.test.ts	E	HOLD-TESTS	
+tests/database/ui-translation-storage.test.ts	E	HOLD-TESTS	
+tests/database/ui-translation-store.test.ts	E	HOLD-TESTS	
+tests/database/user-locale.test.ts	E	HOLD-TESTS	
+tests/database/user-measure-authority.test.ts	E	HOLD-TESTS	
+tests/database/user-measure-forum-enforcement.test.ts	E	HOLD-TESTS	
+tests/database/user-measure-reader.test.ts	E	HOLD-TESTS	
+tests/database/user-measures-transitions.test.ts	E	HOLD-TESTS	
+tests/database/user-measures.test.ts	E	HOLD-TESTS	
+tests/database/verified-credential-fixture.ts	E	HOLD-TESTS	
+tests/database/visibility-accepted-execution.test.ts	E	HOLD-TESTS	
+tests/database/visibility-history-append.test.ts	E	HOLD-TESTS	
+tests/production-migration-verifier.test.ts	E	HOLD-TESTS	
+tsconfig.cloudflare.json	D	SOURCE-READ	Прочитан полностью 1–29; конечный runtime и связи отражаются отдельно.
+tsconfig.json	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
+tsconfig.node.json	D	SOURCE-READ	Прочитан полностью 1–161; конечный runtime и связи отражаются отдельно.
+vite.config.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
+vitest.config.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+vitest.database.config.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+workers/app.test.ts	E	HOLD-TESTS	
+workers/app.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–245); стык/браузер отдельно; stages/REVIEW.md
+workers/attachment-storage.test.ts	E	HOLD-TESTS	
+workers/attachment-storage.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–95); стык/браузер отдельно; stages/REVIEW.md
+workers/auth-mail.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
+workers/database-bindings.test.ts	E	HOLD-TESTS	
+workers/database-bindings.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–43); стык/браузер отдельно; stages/REVIEW.md
+workers/private-failure-response.test.ts	E	HOLD-TESTS	
+workers/private-failure-response.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–77); стык/браузер отдельно; stages/REVIEW.md
+wrangler.jsonc	D	SOURCE-READ	Пакет исходников, весь файл (1–22); стык/браузер отдельно; stages/REVIEW.md

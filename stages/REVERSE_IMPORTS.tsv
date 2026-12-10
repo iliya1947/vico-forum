@@ -1,0 +1,461 @@
+Путь	Прямые относительные импортёры	Их список	Статус проверки
+app/admin/access.server.ts	8	app/admin/forum.server.ts, app/admin/users.server.ts, app/routes/admin-forum-content.tsx, app/routes/admin-forum-hidden-attachment.ts, app/routes/admin-forum-inspect.ts, app/routes/admin-history.tsx, app/routes/admin.tsx, app/routes/under-development.tsx	INDEX-ONLY
+app/admin/access.ts	15	app/admin/access.server.ts, app/admin/forum.tsx, app/admin/overview.tsx, app/admin/shell.tsx, app/admin/topic.tsx, app/admin/users.tsx, app/admin/visibility-inspector.tsx, app/authorization/admin-view.tsx, app/measures/views.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, app/routes/authorization-admin.tsx, app/routes/locale-boundary.tsx, app/routes/settings-administrator.tsx, app/settings/workspace-access.ts	INDEX-ONLY
+app/admin/forum-paths.ts	4	app/admin/forum.tsx, app/admin/shell.tsx, app/admin/topic.tsx, app/routes/under-development.tsx	INDEX-ONLY
+app/admin/forum.server.ts	13	app/admin/structure-actions.server.ts, app/admin/structure-inline.server.ts, app/admin/structure.server.ts, app/admin/users.server.ts, app/routes/admin-category.tsx, app/routes/admin-forum-destinations.ts, app/routes/admin-forum-hidden-attachment.ts, app/routes/admin-forum-inspect.ts, app/routes/admin-forum.tsx, app/routes/admin-section.tsx, app/routes/admin-topic-move.ts, app/routes/admin-topic.tsx, workers/app.ts	INDEX-ONLY
+app/admin/forum.tsx	3	app/routes/admin-category.tsx, app/routes/admin-forum.tsx, app/routes/admin-section.tsx	INDEX-ONLY
+app/admin/history-labels.ts	2	app/admin/history.tsx, app/super-admin/history-entry.tsx	INDEX-ONLY
+app/admin/history-path.ts	1	app/routes/admin-history.tsx	INDEX-ONLY
+app/admin/history.server.ts	3	app/routes/admin-history.tsx, app/routes/admin.tsx, workers/app.ts	INDEX-ONLY
+app/admin/history.tsx	2	app/admin/overview.tsx, app/routes/admin-history.tsx	INDEX-ONLY
+app/admin/message-quick-actions.tsx	2	app/admin/topic.tsx, app/forum/views.tsx	INDEX-ONLY
+app/admin/overview.tsx	1	app/routes/admin.tsx	INDEX-ONLY
+app/admin/quick-actions.tsx	3	app/admin/topic.tsx, app/complaints/review-view.tsx, app/forum/views.tsx	INDEX-ONLY
+app/admin/shell.tsx	9	app/admin/forum.tsx, app/admin/overview.tsx, app/admin/topic.tsx, app/admin/users.tsx, app/admin/visibility-inspector.tsx, app/authorization/admin-view.tsx, app/measures/views.tsx, app/routes/admin-forum-content.tsx, app/routes/admin-history.tsx	INDEX-ONLY
+app/admin/structure-actions.server.ts	6	app/admin/forum.tsx, app/admin/structure-forms.tsx, app/routes/admin-category.tsx, app/routes/admin-forum.tsx, app/routes/admin-section.tsx, workers/app.ts	INDEX-ONLY
+app/admin/structure-forms.tsx	1	app/admin/forum.tsx	INDEX-ONLY
+app/admin/structure-history.tsx	1	app/admin/history.tsx	INDEX-ONLY
+app/admin/structure-inline.server.ts	4	app/admin/structure-forms.tsx, app/forum/topic-move-control.tsx, app/routes/admin-forum-destinations.ts, app/routes/admin-topic-move.ts	INDEX-ONLY
+app/admin/structure.server.ts	3	app/routes/admin-forum-destinations.ts, app/routes/admin-topic-move.ts, workers/app.ts	INDEX-ONLY
+app/admin/topic-model.ts	2	app/admin/topic.tsx, app/routes/admin-topic.tsx	INDEX-ONLY
+app/admin/topic.tsx	1	app/routes/admin-topic.tsx	INDEX-ONLY
+app/admin/user-measure-restrictions.ts	8	app/measures/presentation.server.ts, app/measures/views.tsx, db/admin-history.ts, db/owner-native-current.ts, db/user-measure-authority.ts, db/user-measure-policy.ts, db/user-measure-read.ts, db/user-measures.ts	INDEX-ONLY
+app/admin/users-paths.ts	4	app/admin/shell.tsx, app/admin/users.tsx, app/routes/under-development.tsx, app/super-admin/current-route.tsx	INDEX-ONLY
+app/admin/users.server.ts	4	app/routes/admin-user.tsx, app/routes/admin-users.tsx, app/routes/under-development.tsx, workers/app.ts	INDEX-ONLY
+app/admin/users.tsx	1	app/routes/admin-users.tsx	INDEX-ONLY
+app/admin/visibility-hide-form.tsx	2	app/admin/message-quick-actions.tsx, app/admin/quick-actions.tsx	INDEX-ONLY
+app/admin/visibility-inspector.tsx	1	app/routes/admin-forum-inspect.ts	INDEX-ONLY
+app/admin/visibility-queue-path.ts	7	app/admin/forum.tsx, app/admin/visibility-inspector.tsx, app/forum/topic-move-direct.tsx, app/forum/views.tsx, app/routes/admin-forum-content.tsx, app/routes/admin-forum-inspect.ts, app/routes/topic.tsx	INDEX-ONLY
+app/admin/visibility-queue.server.ts	4	app/routes/admin-forum-content.tsx, app/routes/admin-forum-hidden-attachment.ts, app/routes/admin-forum-inspect.ts, workers/app.ts	INDEX-ONLY
+app/admin/visibility-restore-form.tsx	1	app/admin/visibility-inspector.tsx	INDEX-ONLY
+app/administrative-routing/addresses.ts	17	app/admin/forum-paths.ts, app/admin/history-path.ts, app/admin/shell.tsx, app/admin/users-paths.ts, app/admin/visibility-queue-path.ts, app/administrative-routing/provider.tsx, app/administrative-routing/request-context.ts, app/measures/paths.ts, app/routes/super-admin-monitor-history.tsx, app/settings/administrator-preferences.ts, app/settings/paths.ts, app/settings/workspace-access.ts, app/super-admin/area-navigation.ts, app/super-admin/current-route.tsx, app/super-admin/native-current.tsx, app/super-admin/overview.tsx, app/super-admin/paths.ts	INDEX-ONLY
+app/administrative-routing/provider.tsx	32	app/admin/forum.tsx, app/admin/history.tsx, app/admin/overview.tsx, app/admin/shell.tsx, app/admin/structure-forms.tsx, app/admin/topic.tsx, app/admin/users.tsx, app/admin/visibility-inspector.tsx, app/auth/auth-controls.tsx, app/forum/profile-view.tsx, app/forum/topic-move-control.tsx, app/forum/topic-move-direct.tsx, app/forum/views.tsx, app/measures/views.tsx, app/profile/authorization-view.tsx, app/routes/admin-forum-content.tsx, app/routes/admin-history.tsx, app/routes/locale-boundary.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-system.tsx, app/super-admin/current-route.tsx, app/super-admin/data-current.tsx, app/super-admin/file-current.tsx, app/super-admin/integration-current.tsx, app/super-admin/localization-current.tsx, app/super-admin/native-current.tsx, app/super-admin/overview.tsx, app/super-admin/task-current.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/administrative-routing/request-context.ts	2	app/routes/admin-measures.tsx, app/routes/under-development.tsx	INDEX-ONLY
+app/auth/account-security-endpoints.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/account-security-lifecycle.server.ts	2	app/auth/account-security-endpoints.server.ts, app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/account-security-view.tsx	1	app/routes/settings-account.tsx	INDEX-ONLY
+app/auth/account-security-wire.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/auth-client.ts	5	app/auth/auth-controls.tsx, app/auth/credential-view.tsx, app/auth/google-account-link.tsx, app/routes/resend-verification.tsx, app/routes/verify-email.tsx	INDEX-ONLY
+app/auth/auth-controls.tsx	23	app/admin/message-quick-actions.tsx, app/admin/quick-actions.tsx, app/admin/shell.tsx, app/admin/users.tsx, app/admin/visibility-inspector.tsx, app/authorization/admin-view.tsx, app/forum/filters-view.tsx, app/forum/markdown-editor.tsx, app/forum/markdown.tsx, app/forum/online-presence-heartbeat.tsx, app/forum/profile-view.tsx, app/forum/topic-move-control.tsx, app/forum/topic-move-direct.tsx, app/forum/ui.tsx, app/forum/views.tsx, app/routes/locale-boundary.tsx, app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/settings/shell.tsx, app/super-admin/owner-snapshot.ts	INDEX-ONLY
+app/auth/auth-creation-evidence.ts	1	app/auth/auth.server.ts	INDEX-ONLY
+app/auth/auth-mail-contract.server.ts	9	app/auth/account-security-endpoints.server.ts, app/auth/account-security-lifecycle.server.ts, app/auth/auth-mail-templates.server.ts, app/auth/auth-mail-transports.server.ts, app/auth/auth-mail-urls.server.ts, app/auth/auth-mail.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/email-verification.server.ts	INDEX-ONLY
+app/auth/auth-mail-templates.server.ts	1	app/auth/auth-mail.server.ts	INDEX-ONLY
+app/auth/auth-mail-transports.server.ts	1	app/auth/auth-mail.server.ts	INDEX-ONLY
+app/auth/auth-mail-urls.server.ts	4	app/auth/account-security-endpoints.server.ts, app/auth/auth-mail.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/email-verification-endpoints.server.ts	INDEX-ONLY
+app/auth/auth-mail.server.ts	6	app/auth/account-security-endpoints.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-plugin.server.ts, workers/app.ts, workers/auth-mail.ts	INDEX-ONLY
+app/auth/auth.server.ts	1	workers/app.ts	INDEX-ONLY
+app/auth/credential-auth-endpoints.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/credential-creation-view.tsx	1	app/routes/settings-account.tsx	INDEX-ONLY
+app/auth/credential-lifecycle-endpoints.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/credential-lifecycle.server.ts	4	app/auth/account-security-lifecycle.server.ts, app/auth/auth.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/credential-path.ts	9	app/auth/auth-controls.tsx, app/auth/credential-view.tsx, app/forum/ui.tsx, app/routes/credential-sign-in.tsx, app/routes/credential-sign-up.tsx, app/routes/forgot-password.tsx, app/routes/resend-verification.tsx, app/routes/reset-password.tsx, app/routes/verify-email.tsx	INDEX-ONLY
+app/auth/credential-recovery-client.ts	6	app/auth/account-security-view.tsx, app/auth/credential-creation-view.tsx, app/forum/ui.tsx, app/routes/forgot-password.tsx, app/routes/reset-password.tsx, app/routes/settings-account.tsx	INDEX-ONLY
+app/auth/credential-view.tsx	2	app/routes/credential-sign-in.tsx, app/routes/credential-sign-up.tsx	INDEX-ONLY
+app/auth/email-verification-endpoints.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/email-verification.server.ts	2	app/auth/email-verification-endpoints.server.ts, app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/google-account-link.tsx	1	app/routes/settings-account.tsx	INDEX-ONLY
+app/auth/lifecycle-budget.server.ts	8	app/auth/account-security-endpoints.server.ts, app/auth/account-security-lifecycle.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/credential-lifecycle.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-plugin.server.ts, app/auth/registration-oauth-endpoints.server.ts	INDEX-ONLY
+app/auth/lifecycle-plugin.server.ts	1	app/auth/auth.server.ts	INDEX-ONLY
+app/auth/lifecycle-state.server.ts	10	app/auth/account-security-endpoints.server.ts, app/auth/account-security-lifecycle.server.ts, app/auth/auth-mail.server.ts, app/auth/credential-auth-endpoints.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/credential-lifecycle.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-plugin.server.ts, app/auth/signup-verification-evidence.server.ts	INDEX-ONLY
+app/auth/lifecycle-transaction.server.ts	10	app/auth/auth-creation-evidence.ts, app/auth/auth.server.ts, app/auth/credential-auth-endpoints.server.ts, app/auth/credential-lifecycle.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-budget.server.ts, app/auth/lifecycle-plugin.server.ts, app/auth/lifecycle-state.server.ts, app/auth/session-deletion-evidence.ts	INDEX-ONLY
+app/auth/own-session.server.ts	2	app/auth/account-security-endpoints.server.ts, app/auth/credential-lifecycle-endpoints.server.ts	INDEX-ONLY
+app/auth/registration-admission.ts	1	app/auth/auth.server.ts	INDEX-ONLY
+app/auth/registration-oauth-endpoints.server.ts	1	app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/auth/request-context.ts	47	app/admin/access.server.ts, app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/admin/visibility-queue.server.ts, app/auth/auth.server.ts, app/auth/session-context.ts, app/complaints/queue.server.ts, app/forum/actions.server.ts, app/forum/mutations.server.ts, app/forum/topic-move.server.ts, app/forum/visibility-actions.server.ts, app/measures/routes.server.ts, app/observability/attempt-collector.server.ts, app/profile/admission.server.ts, app/profile/request-context.ts, app/profile/sections.server.ts, app/routes/admin-topic.tsx, app/routes/attachment-download.ts, app/routes/attachment-upload.ts, app/routes/attention.tsx, app/routes/auth-api.ts, app/routes/authorization-admin.tsx, app/routes/bookmarks.tsx, app/routes/category.tsx, app/routes/complaint-result.tsx, app/routes/complaint-submit.ts, app/routes/credential-sign-in.tsx, app/routes/credential-sign-up.tsx, app/routes/filters.tsx, app/routes/locale-boundary.tsx, app/routes/locale-negotiation.ts, app/routes/mentions.ts, app/routes/notifications.tsx, app/routes/post-edit.ts, app/routes/presence.ts, app/routes/profile.tsx, app/routes/section.tsx, app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/routes/topic.tsx, app/routes/unread.tsx, app/super-admin/access.server.ts, workers/app.ts	INDEX-ONLY
+app/auth/session-context.ts	2	app/auth/auth.server.ts, workers/app.ts	INDEX-ONLY
+app/auth/session-deletion-evidence.ts	1	app/auth/auth.server.ts	INDEX-ONLY
+app/auth/session-label.ts	2	app/auth/auth.server.ts, db/owner-user-profile.ts	INDEX-ONLY
+app/auth/signup-verification-evidence.server.ts	3	app/auth/auth.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/lifecycle-plugin.server.ts	INDEX-ONLY
+app/authorization/admin-view.tsx	3	app/profile/authorization-view.tsx, app/routes/authorization-admin.tsx, app/routes/settings-forum.tsx	INDEX-ONLY
+app/authorization/catalog.ts	19	app/admin/access.ts, app/admin/user-measure-restrictions.ts, app/authorization/admin-view.tsx, app/authorization/owner.ts, app/authorization/user-controls.tsx, app/complaints/queue.server.ts, app/forum/mutations.server.ts, app/profile/authorization-view.tsx, app/profile/sections.server.ts, app/profile/sections.ts, app/routes/authorization-admin.tsx, app/routes/settings-administrator.tsx, db/admin-history.ts, db/authorization-repository.ts, db/authorization-service.ts, db/complaints-service.ts, db/owner-native-current.ts, db/user-measure-admin-forum.ts, db/user-measure-authority.ts	INDEX-ONLY
+app/authorization/owner.ts	21	app/profile/request-context.ts, app/profile/sections.server.ts, app/routes/authorization-admin.tsx, app/routes/locale-boundary.tsx, app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/super-admin/access.server.ts, db/authorization-repository.ts, db/forum-repository.ts, db/forum-structure.ts, db/owner-account-lifecycle.ts, db/registration-settings.ts, db/user-measure-admin-forum.ts, db/user-measure-authority.ts, db/user-measure-policy.ts, db/user-measure-read.ts, workers/app.ts	INDEX-ONLY
+app/authorization/request-context.ts	31	app/admin/access.server.ts, app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/complaints/queue.server.ts, app/forum/editor-permission.server.ts, app/forum/mutations.server.ts, app/measures/routes.server.ts, app/profile/admission.server.ts, app/profile/request-context.ts, app/profile/sections.server.ts, app/routes/admin-forum-inspect.ts, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, app/routes/admin-topic.tsx, app/routes/attention.tsx, app/routes/authorization-admin.tsx, app/routes/category.tsx, app/routes/complaint-priority-settings.tsx, app/routes/complaint-submit.ts, app/routes/locale-boundary.tsx, app/routes/post-edit.ts, app/routes/section.tsx, app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/routes/topic.tsx, app/super-admin/access.server.ts, workers/app.ts	INDEX-ONLY
+app/authorization/user-controls.tsx	2	app/authorization/admin-view.tsx, app/profile/authorization-view.tsx	INDEX-ONLY
+app/complaints/appeal-context.ts	7	app/routes/attention.tsx, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-evidence.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-result.tsx, db/hyperdrive-complaint-appeal.ts, workers/app.ts	INDEX-ONLY
+app/complaints/appeal-feedback.ts	2	app/complaints/appeal-review-view.tsx, app/routes/complaint-result.tsx	INDEX-ONLY
+app/complaints/appeal-review-view.tsx	2	app/forum/views.tsx, app/routes/complaint-appeal-review.tsx	INDEX-ONLY
+app/complaints/appeal.server.ts	2	app/routes/complaint-appeal-review.tsx, app/routes/complaint-result.tsx	INDEX-ONLY
+app/complaints/history-view.tsx	2	app/forum/views.tsx, app/routes/complaint-history.tsx	INDEX-ONLY
+app/complaints/page-query.ts	3	app/routes/attention.tsx, app/routes/complaint-history.tsx, app/routes/notifications.tsx	INDEX-ONLY
+app/complaints/priority-settings-view.tsx	1	app/routes/complaint-priority-settings.tsx	INDEX-ONLY
+app/complaints/queue-context.ts	7	app/routes/attention.tsx, app/routes/complaint-activity.ts, app/routes/complaint-history.tsx, app/routes/complaint-priority-settings.tsx, app/routes/complaint-triage.tsx, db/hyperdrive-complaint-queue.ts, workers/app.ts	INDEX-ONLY
+app/complaints/queue-contract.ts	11	app/complaints/priority-settings-view.tsx, app/complaints/queue-context.ts, app/complaints/queue-presentation.server.ts, app/complaints/queue-view.tsx, app/complaints/review-contract.ts, app/forum/views.tsx, app/routes/attention.tsx, app/routes/complaint-priority-settings.tsx, db/complaint-queue-read.ts, db/complaints-repository.ts, db/complaints-service.ts	INDEX-ONLY
+app/complaints/queue-presentation.server.ts	2	app/routes/attention.tsx, app/routes/complaint-triage.tsx	INDEX-ONLY
+app/complaints/queue-view.tsx	5	app/complaints/history-view.tsx, app/complaints/priority-settings-view.tsx, app/complaints/review-view.tsx, app/forum/views.tsx, app/routes/complaint-triage.tsx	INDEX-ONLY
+app/complaints/queue.server.ts	12	app/complaints/appeal.server.ts, app/routes/complaint-activity.ts, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-evidence.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-history.tsx, app/routes/complaint-priority-settings.tsx, app/routes/complaint-result.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review-evidence.ts, app/routes/complaint-review.tsx, app/routes/complaint-triage.tsx	INDEX-ONLY
+app/complaints/request-context.ts	3	app/routes/complaint-submit.ts, db/hyperdrive-complaints.ts, workers/app.ts	INDEX-ONLY
+app/complaints/response.ts	2	app/complaints/submission-form.tsx, app/routes/complaint-submit.ts	INDEX-ONLY
+app/complaints/review-context.ts	5	app/routes/complaint-review-context.ts, app/routes/complaint-review-evidence.ts, app/routes/complaint-review.tsx, db/hyperdrive-complaint-review.ts, workers/app.ts	INDEX-ONLY
+app/complaints/review-contract.ts	9	app/complaints/appeal-context.ts, app/complaints/appeal-review-view.tsx, app/complaints/review-context.ts, app/complaints/review-view.tsx, app/complaints/review.server.ts, db/complaint-appeal-read.ts, db/complaint-review-read.ts, db/complaints-repository.ts, db/complaints-service.ts	INDEX-ONLY
+app/complaints/review-view.tsx	1	app/routes/complaint-review.tsx	INDEX-ONLY
+app/complaints/review.server.ts	4	app/routes/complaint-appeal-review.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review-evidence.ts, app/routes/complaint-review.tsx	INDEX-ONLY
+app/complaints/submission-form.tsx	1	app/forum/views.tsx	INDEX-ONLY
+app/entry.client.tsx	0		INDEX-ONLY
+app/entry.server.tsx	0		INDEX-ONLY
+app/forum/actions.server.ts	3	app/routes/category.tsx, app/routes/section.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/forum/attachment-container-validation.ts	1	app/forum/attachment-r2.ts	INDEX-ONLY
+app/forum/attachment-presentation.tsx	3	app/admin/topic.tsx, app/forum/editor-attachments.tsx, app/forum/views.tsx	INDEX-ONLY
+app/forum/attachment-r2.ts	4	app/forum/attachment-request-context.ts, app/routes/attachment-upload.ts, db/forum-attachment-cleanup.ts, workers/attachment-storage.ts	INDEX-ONLY
+app/forum/attachment-request-context.ts	6	app/routes/attachment-download.ts, app/routes/attachment-upload.ts, app/routes/attention.tsx, app/routes/complaint-appeal-evidence.ts, app/routes/complaint-review-evidence.ts, workers/app.ts	INDEX-ONLY
+app/forum/attachment-storage-protocol.ts	4	app/forum/attachment-r2.ts, db/forum-attachment-cleanup.ts, db/forum-attachments.ts, workers/attachment-storage.ts	INDEX-ONLY
+app/forum/attachment-structural-validation.ts	1	app/forum/attachment-r2.ts	INDEX-ONLY
+app/forum/attachment-validation.ts	3	app/forum/attachment-r2.ts, app/forum/attachment-structural-validation.ts, app/forum/attachment-zip-validation.ts	INDEX-ONLY
+app/forum/attachment-zip-validation.ts	2	app/forum/attachment-container-validation.ts, app/forum/attachment-r2.ts	INDEX-ONLY
+app/forum/avatar.tsx	4	app/admin/users.tsx, app/auth/auth-controls.tsx, app/forum/profile-view.tsx, app/forum/views.tsx	INDEX-ONLY
+app/forum/bookmarks-view.tsx	1	app/routes/bookmarks.tsx	INDEX-ONLY
+app/forum/clipboard-markdown.ts	2	app/forum/markdown-editor.tsx, app/forum/visual-markdown-editor.tsx	INDEX-ONLY
+app/forum/code-plain-paste.ts	1	app/forum/editor-document.ts	INDEX-ONLY
+app/forum/content-generation-controls.tsx	1	app/forum/views.tsx	INDEX-ONLY
+app/forum/content-translation-view.tsx	2	app/admin/topic.tsx, app/forum/views.tsx	INDEX-ONLY
+app/forum/editor-action.ts	3	app/routes/category.tsx, app/routes/section.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/forum/editor-attachments.tsx	1	app/forum/markdown-editor.tsx	INDEX-ONLY
+app/forum/editor-document.ts	4	app/forum/clipboard-markdown.ts, app/forum/code-plain-paste.ts, app/forum/markdown-editor.tsx, app/forum/visual-markdown-editor.tsx	INDEX-ONLY
+app/forum/editor-permission.server.ts	1	app/routes/attachment-upload.ts	INDEX-ONLY
+app/forum/filters-view.tsx	1	app/routes/filters.tsx	INDEX-ONLY
+app/forum/homepage.ts	2	app/forum/views.tsx, app/routes/home.tsx	INDEX-ONLY
+app/forum/inline-code.ts	2	app/forum/code-plain-paste.ts, app/forum/editor-document.ts	INDEX-ONLY
+app/forum/markdown-editor.tsx	1	app/forum/views.tsx	INDEX-ONLY
+app/forum/markdown.tsx	5	app/admin/topic.tsx, app/forum/content-translation-view.tsx, app/forum/markdown-editor.tsx, app/forum/views.tsx, app/forum/visual-markdown-editor.tsx	INDEX-ONLY
+app/forum/mentions.ts	2	app/forum/markdown-editor.tsx, db/forum-repository.ts	INDEX-ONLY
+app/forum/mutations.server.ts	32	app/admin/message-quick-actions.tsx, app/admin/structure-actions.server.ts, app/complaints/appeal.server.ts, app/complaints/queue.server.ts, app/forum/actions.server.ts, app/forum/bookmarks-view.tsx, app/forum/editor-action.ts, app/forum/filters-view.tsx, app/forum/personal-filter-control.tsx, app/forum/topic-bookmark-control.tsx, app/forum/topic-move.server.ts, app/forum/topic-title-editor.tsx, app/forum/topic-watch-control.tsx, app/forum/views.tsx, app/forum/visibility-actions.server.ts, app/measures/routes.server.ts, app/routes/attachment-upload.ts, app/routes/attention.tsx, app/routes/authorization-admin.tsx, app/routes/category.tsx, app/routes/complaint-review.tsx, app/routes/complaint-submit.ts, app/routes/notifications.tsx, app/routes/owner-deactivate.ts, app/routes/presence.ts, app/routes/profile.tsx, app/routes/section.tsx, app/routes/settings-account.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/forum/online-presence-heartbeat.tsx	1	app/routes/locale-boundary.tsx	INDEX-ONLY
+app/forum/paths.ts	32	app/admin/forum.tsx, app/admin/message-quick-actions.tsx, app/admin/quick-actions.tsx, app/admin/topic.tsx, app/admin/users.tsx, app/admin/visibility-hide-form.tsx, app/admin/visibility-restore-form.tsx, app/auth/auth-controls.tsx, app/complaints/queue-view.tsx, app/forum/actions.server.ts, app/forum/bookmarks-view.tsx, app/forum/filters-view.tsx, app/forum/markdown-editor.tsx, app/forum/online-presence-heartbeat.tsx, app/forum/personal-filter-control.tsx, app/forum/profile-view.tsx, app/forum/topic-bookmark-control.tsx, app/forum/topic-move-control.tsx, app/forum/topic-move-direct.tsx, app/forum/topic-title-editor.tsx, app/forum/topic-watch-control.tsx, app/forum/ui.tsx, app/forum/under-development-view.tsx, app/forum/views.tsx, app/profile/lifecycle-control.tsx, app/profile/owner-view.tsx, app/routes/admin-user.tsx, app/routes/category.tsx, app/routes/notifications.tsx, app/routes/post-edit.ts, app/routes/profile.tsx, app/super-admin/native-current.tsx	INDEX-ONLY
+app/forum/personal-filter-control.tsx	3	app/forum/profile-view.tsx, app/forum/views.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/forum/profile-view.tsx	1	app/routes/profile.tsx	INDEX-ONLY
+app/forum/profile.ts	5	app/forum/avatar.tsx, app/forum/profile-view.tsx, app/routes/profile.tsx, db/forum-repository.ts, db/hyperdrive-forum.ts	INDEX-ONLY
+app/forum/quote-markdown.ts	4	app/forum/markdown.tsx, app/forum/views.tsx, app/localization/content-markdown-translation.ts, app/localization/content-translation.ts	INDEX-ONLY
+app/forum/quote-presentation.tsx	1	app/forum/markdown.tsx	INDEX-ONLY
+app/forum/read-availability.server.ts	10	app/routes/category.tsx, app/routes/home.tsx, app/routes/popular.tsx, app/routes/post-edit.ts, app/routes/search.tsx, app/routes/section.tsx, app/routes/tag.tsx, app/routes/tags.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx	INDEX-ONLY
+app/forum/request-context.ts	26	app/forum/actions.server.ts, app/forum/editor-permission.server.ts, app/forum/mutations.server.ts, app/routes/admin-topic.tsx, app/routes/admin-user.tsx, app/routes/admin.tsx, app/routes/attention.tsx, app/routes/bookmarks.tsx, app/routes/category.tsx, app/routes/filters.tsx, app/routes/home.tsx, app/routes/locale-boundary.tsx, app/routes/mentions.ts, app/routes/notifications.tsx, app/routes/popular.tsx, app/routes/post-edit.ts, app/routes/presence.ts, app/routes/profile.tsx, app/routes/search.tsx, app/routes/section.tsx, app/routes/tag.tsx, app/routes/tags.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx, app/routes/unread.tsx, workers/app.ts	INDEX-ONLY
+app/forum/semantic-markdown.ts	3	app/forum/code-plain-paste.ts, app/forum/mentions.ts, app/localization/content-markdown-translation.ts	INDEX-ONLY
+app/forum/table-code.ts	4	app/forum/clipboard-markdown.ts, app/forum/code-plain-paste.ts, app/forum/markdown.tsx, app/forum/semantic-markdown.ts	INDEX-ONLY
+app/forum/technical-markdown.ts	7	app/forum/clipboard-markdown.ts, app/forum/code-plain-paste.ts, app/forum/editor-document.ts, app/forum/markdown-editor.tsx, app/forum/markdown.tsx, app/forum/semantic-markdown.ts, app/forum/visual-markdown-editor.tsx	INDEX-ONLY
+app/forum/topic-bookmark-control.tsx	1	app/forum/views.tsx	INDEX-ONLY
+app/forum/topic-move-control.tsx	2	app/admin/quick-actions.tsx, app/forum/topic-move-direct.tsx	INDEX-ONLY
+app/forum/topic-move-direct.tsx	1	app/routes/admin-topic-move.ts	INDEX-ONLY
+app/forum/topic-move.server.ts	3	app/forum/actions.server.ts, app/forum/topic-move-control.tsx, workers/app.ts	INDEX-ONLY
+app/forum/topic-title-editor.tsx	1	app/forum/views.tsx	INDEX-ONLY
+app/forum/topic-watch-control.tsx	2	app/forum/views.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/forum/ui.tsx	78	app/admin/forum.tsx, app/admin/shell.tsx, app/auth/credential-view.tsx, app/complaints/appeal-review-view.tsx, app/complaints/history-view.tsx, app/complaints/priority-settings-view.tsx, app/complaints/queue-view.tsx, app/complaints/review-view.tsx, app/forum/bookmarks-view.tsx, app/forum/filters-view.tsx, app/forum/profile-view.tsx, app/forum/topic-move-direct.tsx, app/forum/under-development-view.tsx, app/forum/views.tsx, app/measures/views.tsx, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin-forum-content.tsx, app/routes/admin-forum-inspect.ts, app/routes/admin-history.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, app/routes/admin-section.tsx, app/routes/admin-topic-move.ts, app/routes/admin-topic.tsx, app/routes/admin-user.tsx, app/routes/admin-users.tsx, app/routes/admin.tsx, app/routes/attention.tsx, app/routes/authorization-admin.tsx, app/routes/bookmarks.tsx, app/routes/category.tsx, app/routes/complaint-appeal-review.tsx, app/routes/complaint-history.tsx, app/routes/complaint-priority-settings.tsx, app/routes/complaint-result.tsx, app/routes/complaint-review.tsx, app/routes/complaint-triage.tsx, app/routes/filters.tsx, app/routes/forgot-password.tsx, app/routes/home.tsx, app/routes/not-found.ts, app/routes/notifications.tsx, app/routes/popular.tsx, app/routes/post-edit.ts, app/routes/profile.tsx, app/routes/resend-verification.tsx, app/routes/search.tsx, app/routes/section.tsx, app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/routes/super-admin-accounts.tsx, app/routes/super-admin-administration.tsx, app/routes/super-admin-background.tsx, app/routes/super-admin-data.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-files.tsx, app/routes/super-admin-forum.tsx, app/routes/super-admin-infrastructure.tsx, app/routes/super-admin-integrations.tsx, app/routes/super-admin-localization.tsx, app/routes/super-admin-moderation.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-monitoring.tsx, app/routes/super-admin-notifications.tsx, app/routes/super-admin-system.tsx, app/routes/super-admin.tsx, app/routes/tag.tsx, app/routes/tags.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx, app/routes/unread.tsx, app/settings/shell.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/forum/under-development-view.tsx	1	app/routes/under-development.tsx	INDEX-ONLY
+app/forum/under-development.ts	2	app/forum/paths.ts, app/forum/under-development-view.tsx	INDEX-ONLY
+app/forum/views.tsx	12	app/routes/attention.tsx, app/routes/category.tsx, app/routes/home.tsx, app/routes/notifications.tsx, app/routes/popular.tsx, app/routes/search.tsx, app/routes/section.tsx, app/routes/tag.tsx, app/routes/tags.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx, app/routes/unread.tsx	INDEX-ONLY
+app/forum/visibility-actions.server.ts	3	app/admin/visibility-hide-form.tsx, app/admin/visibility-restore-form.tsx, app/forum/actions.server.ts	INDEX-ONLY
+app/forum/visual-markdown-editor.tsx	1	app/forum/markdown-editor.tsx	INDEX-ONLY
+app/i18next.d.ts	0		INDEX-ONLY
+app/localization/auth-mail-manual.ts	1	app/localization/manual-packs.ts	INDEX-ONLY
+app/localization/bundles.ts	6	app/localization/request-context.ts, app/localization/resource-loader.ts, db/hyperdrive-ui-translations.ts, db/owner-localization-monitoring.ts, db/ui-translation-bundle-store.ts, db/ui-translation-publication-store.ts	INDEX-ONLY
+app/localization/catalog.ts	32	app/admin/quick-actions.tsx, app/auth/auth-mail-templates.server.ts, app/forum/editor-attachments.tsx, app/i18next.d.ts, app/localization/auth-mail-manual.ts, app/localization/bundles.ts, app/localization/fingerprint.ts, app/localization/manual-fingerprints.ts, app/localization/manual-packs.ts, app/localization/manual-values.ts, app/localization/persistent-sources.ts, app/localization/sources.ts, app/localization/translation-provider.ts, app/localization/translation-task-consumer.ts, app/localization/translation-validation.ts, app/localization/ui-translation-service.ts, app/profile/lifecycle-control.tsx, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin.tsx, app/routes/settings-account.tsx, app/super-admin/current-route.tsx, app/super-admin/data-labels.ts, app/super-admin/file-labels.ts, app/super-admin/history-entry.tsx, app/super-admin/integration-current.tsx, app/super-admin/integration-labels.ts, app/super-admin/localization-labels.ts, app/super-admin/native-labels.ts, app/super-admin/overview.tsx, app/super-admin/task-labels.ts, db/owner-localization-monitoring.ts	INDEX-ONLY
+app/localization/cloudflare-m2m100-provider.ts	0		INDEX-ONLY
+app/localization/content-generation-action.server.ts	3	app/forum/actions.server.ts, app/localization/request-context.ts, db/hyperdrive-content-generation-admission.ts	INDEX-ONLY
+app/localization/content-generation-policy.ts	2	app/localization/content-generation-action.server.ts, app/localization/content-generation-view.ts	INDEX-ONLY
+app/localization/content-generation-response.ts	4	app/forum/actions.server.ts, app/forum/content-generation-controls.tsx, app/forum/views.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/localization/content-generation-status.ts	4	app/localization/content-generation-view.ts, app/localization/request-context.ts, app/routes/topic.tsx, db/hyperdrive-content-generation-status.ts	INDEX-ONLY
+app/localization/content-generation-view.ts	3	app/forum/content-generation-controls.tsx, app/forum/views.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/localization/content-markdown-translation.ts	8	app/localization/content-generation-action.server.ts, app/localization/content-generation-view.ts, app/localization/content-post-body-execution.ts, app/localization/content-post-body-planning.ts, app/localization/content-post-body-publication.ts, app/localization/content-post-body-task-consumer.ts, app/localization/tinyld-source-locale-detector.ts, db/owner-localization-monitoring.ts	INDEX-ONLY
+app/localization/content-post-body-execution.ts	1	app/localization/translation-task-dispatch.ts	INDEX-ONLY
+app/localization/content-post-body-planning.ts	4	app/localization/content-generation-action.server.ts, app/localization/content-post-body-task-consumer.ts, db/content-post-body-task-store.ts, db/translation-task-store.ts	INDEX-ONLY
+app/localization/content-post-body-publication.ts	2	app/localization/content-post-body-execution.ts, db/content-post-body-execution-store.ts	INDEX-ONLY
+app/localization/content-post-body-task-consumer.ts	4	app/localization/content-post-body-execution.ts, app/localization/content-post-body-publication.ts, app/localization/content-provider-allowance.ts, db/content-post-body-execution-store.ts	INDEX-ONLY
+app/localization/content-provider-allowance.ts	3	app/localization/content-post-body-execution.ts, app/localization/content-translation-execution.ts, db/translation-task-store.ts	INDEX-ONLY
+app/localization/content-request-budget.server.ts	6	app/localization/content-generation-action.server.ts, app/localization/content-post-body-planning.ts, app/localization/content-translation-planning.ts, db/content-post-body-task-store.ts, db/content-request-budget-store.ts, db/content-topic-title-task-store.ts	INDEX-ONLY
+app/localization/content-source-locale.ts	3	app/localization/content-post-body-planning.ts, app/localization/content-translation-planning.ts, app/localization/tinyld-source-locale-detector.ts	INDEX-ONLY
+app/localization/content-translation-execution.ts	1	app/localization/translation-task-dispatch.ts	INDEX-ONLY
+app/localization/content-translation-planning.ts	6	app/localization/content-generation-action.server.ts, app/localization/content-post-body-planning.ts, app/localization/content-post-body-task-consumer.ts, app/localization/content-translation-task-consumer.ts, db/content-topic-title-task-store.ts, db/translation-task-store.ts	INDEX-ONLY
+app/localization/content-translation-presentation.ts	10	app/admin/topic.tsx, app/forum/content-translation-view.tsx, app/forum/views.tsx, app/localization/content-generation-view.ts, app/localization/request-context.ts, app/routes/admin-topic.tsx, app/routes/topic.tsx, db/content-translation-store.ts, db/hyperdrive-content-translations.ts, workers/app.ts	INDEX-ONLY
+app/localization/content-translation-provider.ts	6	app/localization/cloudflare-m2m100-provider.ts, app/localization/content-post-body-execution.ts, app/localization/content-post-body-planning.ts, app/localization/content-provider-allowance.ts, app/localization/content-translation-execution.ts, app/localization/content-translation-planning.ts	INDEX-ONLY
+app/localization/content-translation-publication.ts	2	app/localization/content-translation-execution.ts, db/content-topic-title-execution-store.ts	INDEX-ONLY
+app/localization/content-translation-task-consumer.ts	4	app/localization/content-provider-allowance.ts, app/localization/content-translation-execution.ts, app/localization/content-translation-publication.ts, db/content-topic-title-execution-store.ts	INDEX-ONLY
+app/localization/content-translation.ts	18	app/localization/content-generation-action.server.ts, app/localization/content-generation-status.ts, app/localization/content-generation-view.ts, app/localization/content-post-body-planning.ts, app/localization/content-post-body-publication.ts, app/localization/content-post-body-task-consumer.ts, app/localization/content-source-locale.ts, app/localization/content-translation-planning.ts, app/localization/content-translation-presentation.ts, app/localization/content-translation-publication.ts, app/localization/content-translation-task-consumer.ts, db/content-post-body-execution-store.ts, db/content-post-body-task-store.ts, db/content-topic-title-execution-store.ts, db/content-topic-title-task-store.ts, db/content-translation-store.ts, db/hyperdrive-content-translations.ts, db/owner-localization-monitoring.ts	INDEX-ONLY
+app/localization/fingerprint.ts	8	app/localization/bundles.ts, app/localization/content-post-body-planning.ts, app/localization/content-provider-allowance.ts, app/localization/content-translation-planning.ts, app/localization/persistent-sources.ts, app/localization/sources.ts, app/localization/translation-task-consumer.ts, app/localization/ui-translation-service.ts	INDEX-ONLY
+app/localization/locale-navigation.tsx	2	app/forum/ui.tsx, app/routes/locale-boundary.tsx	INDEX-ONLY
+app/localization/locale-rules.ts	6	app/localization/bundles.ts, app/localization/persistent-sources.ts, app/localization/sources.ts, app/localization/translation-execution.ts, app/localization/translation-publication.ts, app/localization/translation-validation.ts	INDEX-ONLY
+app/localization/locale.ts	23	app/auth/auth-mail-templates.server.ts, app/auth/auth-mail-urls.server.ts, app/localization/content-post-body-planning.ts, app/localization/content-source-locale.ts, app/localization/content-translation-planning.ts, app/localization/content-translation-presentation.ts, app/localization/content-translation.ts, app/localization/locale-navigation.tsx, app/localization/locale-rules.ts, app/localization/persistent-registry.ts, app/localization/registry.ts, app/localization/request-context.ts, app/localization/resolver.ts, app/localization/resource-loader.ts, app/localization/tinyld-source-locale-detector.ts, app/localization/translation-provider-data-policy.ts, app/localization/translation-tasks.ts, app/localization/ui-translation-service.ts, app/root.tsx, app/routes/locale-boundary.tsx, db/forum-service.ts, db/locale-repository.ts, db/ui-translation-bundle-store.ts	INDEX-ONLY
+app/localization/manual-fingerprints.ts	1	app/localization/manual-packs.ts	INDEX-ONLY
+app/localization/manual-packs.ts	5	app/localization/bundles.ts, app/routes/locale-boundary.tsx, db/owner-localization-monitoring.ts, db/ui-translation-publication-store.ts, workers/auth-mail.ts	INDEX-ONLY
+app/localization/manual-values.ts	1	app/localization/manual-packs.ts	INDEX-ONLY
+app/localization/persistent-registry.ts	46	app/auth/auth.server.ts, app/complaints/queue-presentation.server.ts, app/localization/content-generation-action.server.ts, app/localization/request-context.ts, app/observability/integration-runtime.ts, app/routes/attention.tsx, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review.tsx, db/account-state.ts, db/content-post-body-execution-store.ts, db/content-request-budget-store.ts, db/content-topic-title-execution-store.ts, db/content-translation-store.ts, db/hyperdrive-admin-forum.ts, db/hyperdrive-admin-history.ts, db/hyperdrive-admin-users.ts, db/hyperdrive-authorization.ts, db/hyperdrive-complaints.ts, db/hyperdrive-content-generation-admission.ts, db/hyperdrive-content-generation-status.ts, db/hyperdrive-content-translations.ts, db/hyperdrive-forum-attachments.ts, db/hyperdrive-forum-structure-reader.ts, db/hyperdrive-forum-structure-writer.ts, db/hyperdrive-forum.ts, db/hyperdrive-owner-account-lifecycle.ts, db/hyperdrive-owner-data.ts, db/hyperdrive-owner-files.ts, db/hyperdrive-owner-integrations.ts, db/hyperdrive-owner-localization.ts, db/hyperdrive-owner-profile.ts, db/hyperdrive-owner-system.ts, db/hyperdrive-registration-settings.ts, db/hyperdrive-registry.ts, db/hyperdrive-topic-move.ts, db/hyperdrive-ui-translations.ts, db/hyperdrive-user-locale.ts, db/hyperdrive-user-measures.ts, db/hyperdrive-user-privacy.ts, db/locale-repository.ts, db/owner-localization-monitoring.ts, db/owner-overview-monitoring.ts, db/translation-task-store.ts, db/user-measure-admin-forum.ts	INDEX-ONLY
+app/localization/persistent-sources.ts	9	app/localization/request-context.ts, app/localization/translation-task-consumer.ts, app/localization/ui-translation-service.ts, app/routes/locale-boundary.tsx, db/hyperdrive-ui-translations.ts, db/owner-localization-monitoring.ts, db/ui-translation-publication-store.ts, db/ui-translation-store.ts, workers/auth-mail.ts	INDEX-ONLY
+app/localization/registry.ts	10	app/auth/auth-mail-urls.server.ts, app/auth/auth-mail.server.ts, app/localization/content-post-body-planning.ts, app/localization/content-post-body-task-consumer.ts, app/localization/content-translation-planning.ts, app/localization/content-translation-task-consumer.ts, app/localization/persistent-registry.ts, app/localization/resolver.ts, app/localization/translation-task-consumer.ts, app/localization/ui-translation-service.ts	INDEX-ONLY
+app/localization/request-context.ts	18	app/complaints/queue-presentation.server.ts, app/forum/actions.server.ts, app/localization/content-generation-action.server.ts, app/routes/admin-topic.tsx, app/routes/attention.tsx, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review.tsx, app/routes/locale-boundary.tsx, app/routes/locale-negotiation.ts, app/routes/search.tsx, app/routes/settings-user.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx, db/hyperdrive-content-generation-admission.ts, workers/app.ts, workers/auth-mail.ts	INDEX-ONLY
+app/localization/resolver.ts	3	app/auth/auth-mail-urls.server.ts, app/routes/locale-boundary.tsx, app/routes/locale-negotiation.ts	INDEX-ONLY
+app/localization/resource-loader.ts	6	app/auth/auth-mail-templates.server.ts, app/auth/auth-mail.server.ts, app/localization/runtime.ts, app/root.tsx, app/routes/locale-boundary.tsx, workers/auth-mail.ts	INDEX-ONLY
+app/localization/runtime.ts	5	app/auth/auth-mail-templates.server.ts, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin.tsx, app/routes/locale-boundary.tsx	INDEX-ONLY
+app/localization/sources.ts	11	app/localization/auth-mail-manual.ts, app/localization/bundles.ts, app/localization/manual-packs.ts, app/localization/persistent-sources.ts, app/localization/resource-loader.ts, app/localization/translation-task-consumer.ts, app/localization/ui-translation-service.ts, app/routes/locale-boundary.tsx, db/owner-localization-monitoring.ts, db/ui-translation-publication-store.ts, workers/auth-mail.ts	INDEX-ONLY
+app/localization/tinyld-source-locale-detector.ts	0		INDEX-ONLY
+app/localization/translation-execution.ts	3	app/localization/content-post-body-execution.ts, app/localization/content-translation-execution.ts, app/localization/translation-task-dispatch.ts	INDEX-ONLY
+app/localization/translation-failures.ts	14	app/localization/cloudflare-m2m100-provider.ts, app/localization/content-post-body-execution.ts, app/localization/content-post-body-publication.ts, app/localization/content-post-body-task-consumer.ts, app/localization/content-translation-execution.ts, app/localization/content-translation-publication.ts, app/localization/content-translation-task-consumer.ts, app/localization/translation-execution.ts, app/localization/translation-task-consumer.ts, app/localization/translation-tasks.ts, db/content-post-body-execution-store.ts, db/content-topic-title-execution-store.ts, db/owner-integration-monitoring.ts, db/translation-task-store.ts	INDEX-ONLY
+app/localization/translation-provider-data-policy.ts	1	app/localization/cloudflare-m2m100-provider.ts	INDEX-ONLY
+app/localization/translation-provider.ts	11	app/localization/cloudflare-m2m100-provider.ts, app/localization/content-post-body-execution.ts, app/localization/content-post-body-publication.ts, app/localization/content-provider-allowance.ts, app/localization/content-translation-execution.ts, app/localization/content-translation-provider.ts, app/localization/content-translation-publication.ts, app/localization/translation-execution.ts, app/localization/translation-provider-data-policy.ts, app/localization/translation-publication.ts, app/localization/translation-validation.ts	INDEX-ONLY
+app/localization/translation-publication.ts	2	app/localization/translation-execution.ts, db/ui-translation-publication-store.ts	INDEX-ONLY
+app/localization/translation-task-consumer.ts	2	app/localization/translation-execution.ts, app/localization/translation-publication.ts	INDEX-ONLY
+app/localization/translation-task-dispatch.ts	0		INDEX-ONLY
+app/localization/translation-task-reconciliation.ts	1	db/translation-task-store.ts	INDEX-ONLY
+app/localization/translation-tasks.ts	15	app/localization/content-post-body-execution.ts, app/localization/content-post-body-planning.ts, app/localization/content-post-body-task-consumer.ts, app/localization/content-provider-allowance.ts, app/localization/content-translation-execution.ts, app/localization/content-translation-planning.ts, app/localization/content-translation-task-consumer.ts, app/localization/translation-execution.ts, app/localization/translation-publication.ts, app/localization/translation-task-consumer.ts, app/localization/translation-task-dispatch.ts, app/localization/translation-task-reconciliation.ts, db/content-post-body-task-store.ts, db/content-topic-title-task-store.ts, db/translation-task-store.ts	INDEX-ONLY
+app/localization/translation-validation.ts	13	app/localization/bundles.ts, app/localization/cloudflare-m2m100-provider.ts, app/localization/content-post-body-execution.ts, app/localization/content-post-body-publication.ts, app/localization/content-translation-publication.ts, app/localization/manual-packs.ts, app/localization/manual-values.ts, app/localization/persistent-sources.ts, app/localization/sources.ts, app/localization/translation-execution.ts, app/localization/translation-publication.ts, db/owner-localization-monitoring.ts, db/ui-translation-bundle-store.ts	INDEX-ONLY
+app/localization/ui-translation-service.ts	3	app/localization/translation-task-consumer.ts, app/localization/translation-tasks.ts, db/translation-task-store.ts	INDEX-ONLY
+app/markdown-syntax.ts	8	app/forum/clipboard-markdown.ts, app/forum/code-plain-paste.ts, app/forum/editor-document.ts, app/forum/markdown.tsx, app/forum/semantic-markdown.ts, app/forum/table-code.ts, app/forum/visual-markdown-editor.tsx, app/localization/content-translation.ts	INDEX-ONLY
+app/measures/paths.ts	2	app/forum/profile-view.tsx, app/measures/views.tsx	INDEX-ONLY
+app/measures/presentation.server.ts	4	app/routes/category.tsx, app/routes/profile.tsx, app/routes/section.tsx, app/routes/topic.tsx	INDEX-ONLY
+app/measures/request-context.ts	8	app/measures/presentation.server.ts, app/profile/sections.server.ts, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, db/hyperdrive-user-measures.ts, workers/app.ts	INDEX-ONLY
+app/measures/revalidation.ts	3	app/routes/account-measure.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx	INDEX-ONLY
+app/measures/routes.server.ts	5	app/measures/views.tsx, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx	INDEX-ONLY
+app/measures/views.tsx	5	app/forum/profile-view.tsx, app/routes/account-measure.tsx, app/routes/account-measures.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx	INDEX-ONLY
+app/observability/attempt-collector.server.ts	6	app/auth/account-security-endpoints.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/email-verification-endpoints.server.ts, app/auth/lifecycle-plugin.server.ts, app/super-admin/access.server.ts, workers/app.ts	INDEX-ONLY
+app/observability/attempt-source.ts	5	app/auth/lifecycle-budget.server.ts, app/auth/lifecycle-plugin.server.ts, app/observability/attempt-collector.server.ts, db/owner-user-profile.ts, workers/app.ts	INDEX-ONLY
+app/observability/auth-fact-collector.server.ts	1	workers/app.ts	INDEX-ONLY
+app/observability/integration-runtime.ts	6	db/hyperdrive-owner-integrations.ts, db/hyperdrive-owner-overview.ts, db/owner-integration-catalog.ts, db/owner-integration-monitoring.ts, db/owner-overview-monitoring.ts, workers/app.ts	INDEX-ONLY
+app/observability/operational-facts.ts	24	app/auth/account-security-endpoints.server.ts, app/auth/auth-mail.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-plugin.server.ts, app/localization/content-post-body-execution.ts, app/localization/content-translation-execution.ts, app/localization/translation-execution.ts, app/localization/translation-task-reconciliation.ts, db/content-post-body-execution-store.ts, db/content-post-body-task-store.ts, db/content-topic-title-execution-store.ts, db/content-topic-title-task-store.ts, db/forum-attachment-cleanup.ts, db/forum-attachments.ts, db/forum-repository.ts, db/hyperdrive-forum-attachments.ts, db/hyperdrive-forum.ts, db/hyperdrive-operational-recording.ts, db/owner-integration-monitoring.ts, db/owner-operational-facts.ts, db/owner-sa02-history.ts, db/translation-task-store.ts, db/ui-translation-publication-store.ts	INDEX-ONLY
+app/observability/storage-observations.ts	6	db/hyperdrive-operational-recording.ts, db/owner-file-monitoring.ts, db/owner-integration-monitoring.ts, db/owner-monitor-catalog.ts, db/owner-storage-observations.ts, workers/attachment-storage.ts	INDEX-ONLY
+app/profile/admission.server.ts	1	app/profile/sections.server.ts	INDEX-ONLY
+app/profile/authorization-view.tsx	1	app/forum/profile-view.tsx	INDEX-ONLY
+app/profile/lifecycle-control.tsx	1	app/profile/owner-view.tsx	INDEX-ONLY
+app/profile/owner-view.tsx	1	app/forum/profile-view.tsx	INDEX-ONLY
+app/profile/request-context.ts	3	app/profile/sections.server.ts, app/routes/owner-deactivate.ts, workers/app.ts	INDEX-ONLY
+app/profile/sections.server.ts	1	app/routes/profile.tsx	INDEX-ONLY
+app/profile/sections.ts	3	app/forum/profile-view.tsx, app/profile/owner-view.tsx, app/profile/sections.server.ts	INDEX-ONLY
+app/root.tsx	0		INDEX-ONLY
+app/routes.ts	0		INDEX-ONLY
+app/routes/account-measure.tsx	0		INDEX-ONLY
+app/routes/account-measures.tsx	1	app/routes/account-measure.tsx	INDEX-ONLY
+app/routes/admin-category.tsx	0		INDEX-ONLY
+app/routes/admin-forum-content.tsx	0		INDEX-ONLY
+app/routes/admin-forum-destinations.ts	0		INDEX-ONLY
+app/routes/admin-forum-hidden-attachment.ts	0		INDEX-ONLY
+app/routes/admin-forum-inspect.ts	1	app/admin/visibility-inspector.tsx	INDEX-ONLY
+app/routes/admin-forum.tsx	0		INDEX-ONLY
+app/routes/admin-history.tsx	0		INDEX-ONLY
+app/routes/admin-measure.tsx	0		INDEX-ONLY
+app/routes/admin-measures.tsx	0		INDEX-ONLY
+app/routes/admin-section.tsx	0		INDEX-ONLY
+app/routes/admin-topic-move.ts	1	app/forum/topic-move-direct.tsx	INDEX-ONLY
+app/routes/admin-topic.tsx	0		INDEX-ONLY
+app/routes/admin-user.tsx	0		INDEX-ONLY
+app/routes/admin-users.tsx	0		INDEX-ONLY
+app/routes/admin.tsx	12	app/routes/admin-category.tsx, app/routes/admin-forum-content.tsx, app/routes/admin-forum-inspect.ts, app/routes/admin-forum.tsx, app/routes/admin-history.tsx, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, app/routes/admin-section.tsx, app/routes/admin-topic.tsx, app/routes/admin-user.tsx, app/routes/admin-users.tsx, app/routes/authorization-admin.tsx	INDEX-ONLY
+app/routes/api.ts	0		INDEX-ONLY
+app/routes/attachment-download.ts	1	app/routes/admin-forum-hidden-attachment.ts	INDEX-ONLY
+app/routes/attachment-upload.ts	0		INDEX-ONLY
+app/routes/attention.tsx	0		INDEX-ONLY
+app/routes/auth-api.ts	0		INDEX-ONLY
+app/routes/authorization-admin.tsx	1	app/routes/settings-forum.tsx	INDEX-ONLY
+app/routes/bookmarks.tsx	0		INDEX-ONLY
+app/routes/category.tsx	0		INDEX-ONLY
+app/routes/complaint-activity.ts	0		INDEX-ONLY
+app/routes/complaint-appeal-context.ts	0		INDEX-ONLY
+app/routes/complaint-appeal-evidence.ts	0		INDEX-ONLY
+app/routes/complaint-appeal-review.tsx	0		INDEX-ONLY
+app/routes/complaint-history.tsx	0		INDEX-ONLY
+app/routes/complaint-priority-settings.tsx	0		INDEX-ONLY
+app/routes/complaint-result.tsx	0		INDEX-ONLY
+app/routes/complaint-review-context.ts	0		INDEX-ONLY
+app/routes/complaint-review-evidence.ts	0		INDEX-ONLY
+app/routes/complaint-review.tsx	0		INDEX-ONLY
+app/routes/complaint-submit.ts	0		INDEX-ONLY
+app/routes/complaint-triage.tsx	0		INDEX-ONLY
+app/routes/credential-sign-in.tsx	0		INDEX-ONLY
+app/routes/credential-sign-up.tsx	0		INDEX-ONLY
+app/routes/filters.tsx	0		INDEX-ONLY
+app/routes/forgot-password.tsx	1	app/routes/reset-password.tsx	INDEX-ONLY
+app/routes/home.tsx	0		INDEX-ONLY
+app/routes/locale-boundary.tsx	0		INDEX-ONLY
+app/routes/locale-negotiation.ts	0		INDEX-ONLY
+app/routes/mentions.ts	0		INDEX-ONLY
+app/routes/not-found.ts	0		INDEX-ONLY
+app/routes/notifications.tsx	0		INDEX-ONLY
+app/routes/owner-deactivate.ts	0		INDEX-ONLY
+app/routes/popular.tsx	0		INDEX-ONLY
+app/routes/post-edit.ts	0		INDEX-ONLY
+app/routes/presence.ts	0		INDEX-ONLY
+app/routes/profile.tsx	1	app/forum/profile-view.tsx	INDEX-ONLY
+app/routes/resend-verification.tsx	0		INDEX-ONLY
+app/routes/reset-password.tsx	0		INDEX-ONLY
+app/routes/search.tsx	0		INDEX-ONLY
+app/routes/section.tsx	0		INDEX-ONLY
+app/routes/settings-account.tsx	0		INDEX-ONLY
+app/routes/settings-administrator.tsx	0		INDEX-ONLY
+app/routes/settings-forum.tsx	0		INDEX-ONLY
+app/routes/settings-privacy.tsx	0		INDEX-ONLY
+app/routes/settings-user.tsx	0		INDEX-ONLY
+app/routes/settings.tsx	5	app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx	INDEX-ONLY
+app/routes/super-admin-accounts.tsx	0		INDEX-ONLY
+app/routes/super-admin-administration.tsx	0		INDEX-ONLY
+app/routes/super-admin-background.tsx	0		INDEX-ONLY
+app/routes/super-admin-data.tsx	0		INDEX-ONLY
+app/routes/super-admin-events.tsx	0		INDEX-ONLY
+app/routes/super-admin-files.tsx	0		INDEX-ONLY
+app/routes/super-admin-forum.tsx	0		INDEX-ONLY
+app/routes/super-admin-infrastructure.tsx	0		INDEX-ONLY
+app/routes/super-admin-integrations.tsx	0		INDEX-ONLY
+app/routes/super-admin-localization.tsx	0		INDEX-ONLY
+app/routes/super-admin-moderation.tsx	0		INDEX-ONLY
+app/routes/super-admin-monitor-history.tsx	0		INDEX-ONLY
+app/routes/super-admin-monitoring.tsx	0		INDEX-ONLY
+app/routes/super-admin-notifications.tsx	0		INDEX-ONLY
+app/routes/super-admin-system.tsx	0		INDEX-ONLY
+app/routes/super-admin.tsx	15	app/routes/super-admin-accounts.tsx, app/routes/super-admin-administration.tsx, app/routes/super-admin-background.tsx, app/routes/super-admin-data.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-files.tsx, app/routes/super-admin-forum.tsx, app/routes/super-admin-infrastructure.tsx, app/routes/super-admin-integrations.tsx, app/routes/super-admin-localization.tsx, app/routes/super-admin-moderation.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-monitoring.tsx, app/routes/super-admin-notifications.tsx, app/routes/super-admin-system.tsx	INDEX-ONLY
+app/routes/tag.tsx	0		INDEX-ONLY
+app/routes/tags.tsx	0		INDEX-ONLY
+app/routes/topic.tsx	0		INDEX-ONLY
+app/routes/unanswered.tsx	0		INDEX-ONLY
+app/routes/under-development.tsx	0		INDEX-ONLY
+app/routes/unread.tsx	0		INDEX-ONLY
+app/routes/verify-email.tsx	0		INDEX-ONLY
+app/server-logging.ts	1	app/entry.server.tsx	INDEX-ONLY
+app/settings/administrator-preferences.ts	6	app/admin/shell.tsx, app/auth/auth-controls.tsx, app/forum/ui.tsx, app/forum/views.tsx, app/routes/settings-administrator.tsx, app/settings/technical-details.tsx	INDEX-ONLY
+app/settings/editor-preferences.ts	3	app/forum/markdown-editor.tsx, app/forum/markdown.tsx, app/routes/settings-user.tsx	INDEX-ONLY
+app/settings/paths.ts	11	app/admin/shell.tsx, app/auth/auth-controls.tsx, app/forum/profile-view.tsx, app/profile/authorization-view.tsx, app/routes/settings-account.tsx, app/routes/settings-forum.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx, app/settings/shell.tsx, app/super-admin/current-route.tsx, app/super-admin/native-current.tsx	INDEX-ONLY
+app/settings/request-context.ts	3	app/routes/credential-sign-up.tsx, app/routes/settings-forum.tsx, workers/app.ts	INDEX-ONLY
+app/settings/shell.tsx	6	app/routes/settings-account.tsx, app/routes/settings-administrator.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, app/routes/settings.tsx	INDEX-ONLY
+app/settings/technical-details.tsx	3	app/admin/users.tsx, app/authorization/admin-view.tsx, app/forum/views.tsx	INDEX-ONLY
+app/settings/user-locale-context.ts	2	app/routes/settings-user.tsx, workers/app.ts	INDEX-ONLY
+app/settings/user-privacy-context.ts	2	app/routes/settings-privacy.tsx, workers/app.ts	INDEX-ONLY
+app/settings/workspace-access.ts	8	app/admin/shell.tsx, app/auth/auth-controls.tsx, app/routes/locale-boundary.tsx, app/routes/settings-administrator.tsx, app/settings/administrator-preferences.ts, app/super-admin/current-route.tsx, app/super-admin/file-current.tsx, app/super-admin/native-current.tsx	INDEX-ONLY
+app/super-admin/access.server.ts	14	app/routes/owner-deactivate.ts, app/routes/super-admin-background.tsx, app/routes/super-admin-data.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-files.tsx, app/routes/super-admin-infrastructure.tsx, app/routes/super-admin-integrations.tsx, app/routes/super-admin-localization.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-monitoring.tsx, app/routes/super-admin-system.tsx, app/routes/super-admin.tsx, app/super-admin/current-loader.server.ts, app/super-admin/native-loader.server.ts	INDEX-ONLY
+app/super-admin/area-navigation.ts	3	app/routes/super-admin-monitor-history.tsx, app/super-admin/history-filters.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/current-loader.server.ts	1	app/routes/super-admin-accounts.tsx	INDEX-ONLY
+app/super-admin/current-route.tsx	1	app/routes/super-admin-accounts.tsx	INDEX-ONLY
+app/super-admin/data-current.tsx	1	app/routes/super-admin-data.tsx	INDEX-ONLY
+app/super-admin/data-labels.ts	3	app/super-admin/data-current.tsx, app/super-admin/history-entry.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/file-current.tsx	2	app/routes/super-admin-files.tsx, app/super-admin/task-current.tsx	INDEX-ONLY
+app/super-admin/file-labels.ts	4	app/super-admin/file-current.tsx, app/super-admin/history-entry.tsx, app/super-admin/integration-current.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/history-entry.tsx	2	app/profile/owner-view.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/super-admin/history-filter-types.ts	2	app/super-admin/history-filters.server.ts, app/super-admin/history-filters.tsx	INDEX-ONLY
+app/super-admin/history-filters.server.ts	2	app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx	INDEX-ONLY
+app/super-admin/history-filters.tsx	2	app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx	INDEX-ONLY
+app/super-admin/history-query-links.ts	3	app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/history-query.server.ts	2	app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx	INDEX-ONLY
+app/super-admin/integration-current.tsx	1	app/routes/super-admin-integrations.tsx	INDEX-ONLY
+app/super-admin/integration-labels.ts	3	app/super-admin/history-entry.tsx, app/super-admin/integration-current.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/localization-current.tsx	1	app/routes/super-admin-localization.tsx	INDEX-ONLY
+app/super-admin/localization-labels.ts	3	app/super-admin/history-entry.tsx, app/super-admin/localization-current.tsx, app/super-admin/overview.tsx	INDEX-ONLY
+app/super-admin/native-current.tsx	4	app/routes/super-admin-administration.tsx, app/routes/super-admin-forum.tsx, app/routes/super-admin-moderation.tsx, app/routes/super-admin-notifications.tsx	INDEX-ONLY
+app/super-admin/native-labels.ts	4	app/super-admin/history-entry.tsx, app/super-admin/native-current.tsx, app/super-admin/overview.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/super-admin/native-loader.server.ts	4	app/routes/super-admin-administration.tsx, app/routes/super-admin-forum.tsx, app/routes/super-admin-moderation.tsx, app/routes/super-admin-notifications.tsx	INDEX-ONLY
+app/super-admin/overview.tsx	1	app/routes/super-admin.tsx	INDEX-ONLY
+app/super-admin/owner-snapshot.ts	8	app/super-admin/data-current.tsx, app/super-admin/file-current.tsx, app/super-admin/integration-current.tsx, app/super-admin/localization-current.tsx, app/super-admin/native-current.tsx, app/super-admin/overview.tsx, app/super-admin/task-current.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/super-admin/paths.ts	8	app/admin/shell.tsx, app/forum/profile-view.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-system.tsx, app/super-admin/current-route.tsx, app/super-admin/native-current.tsx, app/super-admin/view.tsx	INDEX-ONLY
+app/super-admin/request-context.ts	12	app/routes/super-admin-background.tsx, app/routes/super-admin-data.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-files.tsx, app/routes/super-admin-integrations.tsx, app/routes/super-admin-localization.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-system.tsx, app/routes/super-admin.tsx, app/super-admin/current-loader.server.ts, app/super-admin/native-loader.server.ts, workers/app.ts	INDEX-ONLY
+app/super-admin/task-current.tsx	1	app/routes/super-admin-background.tsx	INDEX-ONLY
+app/super-admin/task-labels.ts	4	app/super-admin/history-entry.tsx, app/super-admin/integration-current.tsx, app/super-admin/overview.tsx, app/super-admin/task-current.tsx	INDEX-ONLY
+app/super-admin/view.tsx	13	app/routes/super-admin-events.tsx, app/routes/super-admin-infrastructure.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-monitoring.tsx, app/routes/super-admin-system.tsx, app/super-admin/current-route.tsx, app/super-admin/data-current.tsx, app/super-admin/file-current.tsx, app/super-admin/integration-current.tsx, app/super-admin/localization-current.tsx, app/super-admin/native-current.tsx, app/super-admin/overview.tsx, app/super-admin/task-current.tsx	INDEX-ONLY
+app/theme-preference.ts	2	app/forum/ui.tsx, app/routes/settings-user.tsx	INDEX-ONLY
+app/theme.ts	2	app/root.tsx, app/theme-preference.ts	INDEX-ONLY
+db/account-state.ts	51	app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/auth/account-security-endpoints.server.ts, app/auth/auth.server.ts, app/auth/credential-auth-endpoints.server.ts, app/auth/credential-lifecycle-endpoints.server.ts, app/auth/credential-lifecycle.server.ts, app/auth/email-verification.server.ts, app/auth/lifecycle-state.server.ts, app/complaints/queue.server.ts, app/forum/actions.server.ts, app/forum/mutations.server.ts, app/forum/topic-move.server.ts, app/forum/visibility-actions.server.ts, app/localization/content-generation-action.server.ts, app/measures/routes.server.ts, app/routes/attachment-download.ts, app/routes/attachment-upload.ts, app/routes/authorization-admin.tsx, app/routes/complaint-submit.ts, app/routes/owner-deactivate.ts, app/routes/presence.ts, app/routes/profile.tsx, app/routes/settings-forum.tsx, app/routes/settings-privacy.tsx, app/routes/settings-user.tsx, db/admin-users.ts, db/authorization-repository.ts, db/complaints-repository.ts, db/content-post-body-task-store.ts, db/content-topic-title-task-store.ts, db/forum-attachments.ts, db/forum-repository.ts, db/forum-structure-reader.ts, db/forum-structure.ts, db/hyperdrive-authorization.ts, db/hyperdrive-complaints.ts, db/hyperdrive-content-generation-admission.ts, db/hyperdrive-forum-attachments.ts, db/hyperdrive-owner-account-lifecycle.ts, db/hyperdrive-registration-settings.ts, db/hyperdrive-user-locale.ts, db/hyperdrive-user-measures.ts, db/hyperdrive-user-privacy.ts, db/owner-account-lifecycle.ts, db/owner-user-profile.ts, db/public-identity.ts, db/registration-settings.ts, db/topic-move.ts, db/user-measures.ts, db/user-privacy.ts	INDEX-ONLY
+db/admin-forum.ts	7	app/admin/forum-paths.ts, app/admin/forum.server.ts, app/admin/forum.tsx, app/admin/users-paths.ts, app/admin/users.tsx, db/admin-users.ts, db/hyperdrive-admin-forum.ts	INDEX-ONLY
+db/admin-history.ts	14	app/admin/history-path.ts, app/admin/history.server.ts, app/admin/history.tsx, app/admin/overview.tsx, app/admin/structure-history.tsx, app/routes/admin.tsx, db/authorization-repository.ts, db/forum-history.ts, db/forum-repository.ts, db/forum-structure.ts, db/hyperdrive-admin-history.ts, db/registration-settings.ts, db/topic-move.ts, db/user-measures.ts	INDEX-ONLY
+db/admin-users.ts	3	app/admin/users.server.ts, app/admin/users.tsx, db/hyperdrive-admin-users.ts	INDEX-ONLY
+db/attachment-draft-generation.ts	3	db/forum-attachment-cleanup.ts, db/forum-attachments.ts, db/forum-repository.ts	INDEX-ONLY
+db/authorization-repository.ts	12	app/authorization/admin-view.tsx, app/authorization/user-controls.tsx, app/profile/authorization-view.tsx, app/profile/sections.server.ts, app/profile/sections.ts, app/routes/authorization-admin.tsx, db/authorization-service.ts, db/forum-structure-reader.ts, db/hyperdrive-authorization.ts, db/topic-move.ts, db/user-measure-read.ts, db/user-measures.ts	INDEX-ONLY
+db/authorization-service.ts	36	app/admin/access.server.ts, app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/authorization/request-context.ts, app/complaints/queue.server.ts, app/forum/editor-permission.server.ts, app/forum/mutations.server.ts, app/forum/read-availability.server.ts, app/forum/topic-move.server.ts, app/forum/visibility-actions.server.ts, app/measures/routes.server.ts, app/profile/sections.server.ts, app/routes/admin-topic.tsx, app/routes/attention.tsx, app/routes/authorization-admin.tsx, app/routes/category.tsx, app/routes/complaint-submit.ts, app/routes/locale-boundary.tsx, app/routes/section.tsx, app/routes/settings-administrator.tsx, app/routes/topic.tsx, db/complaints-service.ts, db/forum-structure-reader.ts, db/forum-structure.ts, db/hyperdrive-authorization.ts, db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, db/hyperdrive-complaints.ts, db/hyperdrive-forum-structure-reader.ts, db/hyperdrive-forum-structure-writer.ts, db/hyperdrive-private-visibility-queue.ts, db/hyperdrive-topic-move.ts, db/private-visibility-queue.ts, db/topic-move.ts, db/user-measure-admin-forum.ts	INDEX-ONLY
+db/complaint-appeal-policy.ts	2	db/complaint-appeal-read.ts, db/complaints-repository.ts	INDEX-ONLY
+db/complaint-appeal-read.ts	5	app/complaints/appeal-context.ts, app/complaints/appeal-review-view.tsx, app/forum/views.tsx, app/routes/attention.tsx, db/complaints-repository.ts	INDEX-ONLY
+db/complaint-history-read.ts	5	app/complaints/history-view.tsx, app/complaints/queue-context.ts, app/forum/views.tsx, app/routes/attention.tsx, db/complaints-repository.ts	INDEX-ONLY
+db/complaint-queue-read.ts	1	db/complaints-repository.ts	INDEX-ONLY
+db/complaint-review-read.ts	2	db/complaint-appeal-read.ts, db/complaints-repository.ts	INDEX-ONLY
+db/complaints-domain.ts	28	app/complaints/appeal-context.ts, app/complaints/appeal.server.ts, app/complaints/priority-settings-view.tsx, app/complaints/queue-contract.ts, app/complaints/queue-view.tsx, app/complaints/queue.server.ts, app/complaints/review-contract.ts, app/complaints/review.server.ts, app/complaints/submission-form.tsx, app/routes/attention.tsx, app/routes/complaint-activity.ts, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-evidence.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-history.tsx, app/routes/complaint-priority-settings.tsx, app/routes/complaint-result.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review-evidence.ts, app/routes/complaint-review.tsx, app/routes/complaint-submit.ts, app/routes/complaint-triage.tsx, db/complaint-appeal-policy.ts, db/complaint-appeal-read.ts, db/complaint-history-read.ts, db/complaint-review-read.ts, db/complaints-repository.ts, db/complaints-service.ts	INDEX-ONLY
+db/complaints-repository.ts	6	app/complaints/request-context.ts, db/complaints-service.ts, db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, db/hyperdrive-complaints.ts	INDEX-ONLY
+db/complaints-service.ts	4	db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, db/hyperdrive-complaints.ts	INDEX-ONLY
+db/content-post-body-execution-store.ts	0		INDEX-ONLY
+db/content-post-body-task-store.ts	0		INDEX-ONLY
+db/content-request-budget-store.ts	2	db/content-post-body-task-store.ts, db/content-topic-title-task-store.ts	INDEX-ONLY
+db/content-topic-title-execution-store.ts	0		INDEX-ONLY
+db/content-topic-title-task-store.ts	0		INDEX-ONLY
+db/content-translation-store.ts	6	db/content-post-body-execution-store.ts, db/content-post-body-task-store.ts, db/content-topic-title-execution-store.ts, db/content-topic-title-task-store.ts, db/hyperdrive-content-translations.ts, db/owner-localization-monitoring.ts	INDEX-ONLY
+db/editor-draft-context.ts	2	app/forum/editor-permission.server.ts, db/forum-attachments.ts	INDEX-ONLY
+db/forum-attachment-cleanup.ts	1	db/owner-file-monitoring.ts	INDEX-ONLY
+db/forum-attachments.ts	6	app/forum/actions.server.ts, app/routes/admin-forum-hidden-attachment.ts, app/routes/attachment-download.ts, app/routes/attachment-upload.ts, db/hyperdrive-forum-attachments.ts, db/private-visibility-queue.ts	INDEX-ONLY
+db/forum-history.ts	1	db/forum-repository.ts	INDEX-ONLY
+db/forum-identifiers.ts	15	app/admin/forum.tsx, app/admin/quick-actions.tsx, app/forum/actions.server.ts, app/forum/editor-permission.server.ts, app/forum/views.tsx, app/routes/admin-topic.tsx, app/routes/category.tsx, app/routes/topic.tsx, db/admin-forum.ts, db/forum-repository.ts, db/forum-structure-reader.ts, db/forum-structure.ts, db/owner-native-current.ts, db/private-visibility-queue.ts, db/topic-move.ts	INDEX-ONLY
+db/forum-notifications.ts	1	db/complaints-repository.ts	INDEX-ONLY
+db/forum-repository.ts	16	app/admin/overview.tsx, app/admin/quick-actions.tsx, app/admin/topic-model.ts, app/forum/actions.server.ts, app/forum/mutations.server.ts, app/forum/request-context.ts, app/forum/views.tsx, app/routes/attention.tsx, app/routes/bookmarks.tsx, app/routes/category.tsx, app/routes/filters.tsx, app/routes/profile.tsx, app/routes/section.tsx, app/routes/topic.tsx, db/forum-service.ts, db/hyperdrive-forum.ts	INDEX-ONLY
+db/forum-service.ts	3	app/forum/mutations.server.ts, app/routes/profile.tsx, db/hyperdrive-forum.ts	INDEX-ONLY
+db/forum-structure-reader.ts	4	app/admin/structure-forms.tsx, app/admin/structure.server.ts, app/forum/topic-move-control.tsx, db/hyperdrive-forum-structure-reader.ts	INDEX-ONLY
+db/forum-structure.ts	9	app/admin/forum.server.ts, app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/forum/topic-move.server.ts, db/admin-forum.ts, db/forum-structure-reader.ts, db/hyperdrive-forum-structure-writer.ts, db/structure-browse.ts, db/topic-move.ts	INDEX-ONLY
+db/forum-write-policy.ts	3	app/forum/mutations.server.ts, db/forum-repository.ts, db/hyperdrive-forum.ts	INDEX-ONLY
+db/hyperdrive-admin-forum.ts	2	app/admin/forum.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-admin-history.ts	3	app/routes/admin-history.tsx, app/routes/admin.tsx, workers/app.ts	INDEX-ONLY
+db/hyperdrive-admin-users.ts	2	app/admin/users.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-attempt-telemetry.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-auth-facts.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-authorization.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-complaint-appeal.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-complaint-queue.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-complaint-review.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-complaints.ts	12	app/complaints/queue-presentation.server.ts, app/complaints/queue.server.ts, app/routes/attention.tsx, app/routes/complaint-appeal-context.ts, app/routes/complaint-appeal-review.tsx, app/routes/complaint-review-context.ts, app/routes/complaint-review.tsx, app/routes/complaint-submit.ts, db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-content-generation-admission.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-content-generation-status.ts	0		INDEX-ONLY
+db/hyperdrive-content-translations.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-forum-attachments.ts	5	app/forum/attachment-request-context.ts, app/routes/attachment-download.ts, app/routes/attachment-upload.ts, app/routes/attention.tsx, workers/app.ts	INDEX-ONLY
+db/hyperdrive-forum-structure-reader.ts	2	app/admin/structure.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-forum-structure-writer.ts	2	app/admin/structure-actions.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-forum.ts	21	app/forum/actions.server.ts, app/forum/editor-permission.server.ts, app/forum/mutations.server.ts, app/forum/read-availability.server.ts, app/forum/request-context.ts, app/routes/admin-topic.tsx, app/routes/admin-user.tsx, app/routes/admin.tsx, app/routes/attention.tsx, app/routes/bookmarks.tsx, app/routes/filters.tsx, app/routes/home.tsx, app/routes/locale-boundary.tsx, app/routes/mentions.ts, app/routes/notifications.tsx, app/routes/presence.ts, app/routes/profile.tsx, app/routes/section.tsx, app/routes/topic.tsx, app/routes/unread.tsx, workers/app.ts	INDEX-ONLY
+db/hyperdrive-operational-recording.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-account-lifecycle.ts	2	app/routes/owner-deactivate.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-data.ts	2	app/super-admin/request-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-files.ts	2	app/super-admin/request-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-integrations.ts	2	app/super-admin/request-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-localization.ts	2	app/super-admin/request-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-overview.ts	2	app/super-admin/request-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-profile.ts	2	app/profile/sections.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-owner-system.ts	17	app/routes/super-admin-background.tsx, app/routes/super-admin-data.tsx, app/routes/super-admin-events.tsx, app/routes/super-admin-files.tsx, app/routes/super-admin-integrations.tsx, app/routes/super-admin-localization.tsx, app/routes/super-admin-monitor-history.tsx, app/routes/super-admin-system.tsx, app/routes/super-admin.tsx, app/super-admin/current-loader.server.ts, app/super-admin/native-loader.server.ts, app/super-admin/request-context.ts, db/hyperdrive-owner-data.ts, db/hyperdrive-owner-files.ts, db/hyperdrive-owner-integrations.ts, db/hyperdrive-owner-localization.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-private-visibility-queue.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-registration-settings.ts	3	app/routes/credential-sign-up.tsx, app/routes/settings-forum.tsx, workers/app.ts	INDEX-ONLY
+db/hyperdrive-registry.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-topic-move.ts	2	app/forum/topic-move.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-ui-translations.ts	1	workers/app.ts	INDEX-ONLY
+db/hyperdrive-user-locale.ts	3	app/routes/settings-user.tsx, app/settings/user-locale-context.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-user-measures.ts	4	app/measures/presentation.server.ts, app/measures/routes.server.ts, app/profile/sections.server.ts, workers/app.ts	INDEX-ONLY
+db/hyperdrive-user-privacy.ts	3	app/routes/settings-privacy.tsx, app/settings/user-privacy-context.ts, workers/app.ts	INDEX-ONLY
+db/locale-repository.ts	1	db/hyperdrive-registry.ts	INDEX-ONLY
+db/owner-account-history.ts	2	db/owner-sa02-history.ts, db/owner-user-history.ts	INDEX-ONLY
+db/owner-account-lifecycle.ts	4	app/profile/lifecycle-control.tsx, app/profile/request-context.ts, app/routes/owner-deactivate.ts, db/hyperdrive-owner-account-lifecycle.ts	INDEX-ONLY
+db/owner-attempt-telemetry.ts	4	app/observability/attempt-collector.server.ts, app/observability/attempt-source.ts, db/hyperdrive-attempt-telemetry.ts, db/owner-sa02-current.ts	INDEX-ONLY
+db/owner-auth-facts.ts	6	app/auth/auth-creation-evidence.ts, app/auth/auth.server.ts, app/auth/email-verification.server.ts, app/auth/session-deletion-evidence.ts, app/observability/auth-fact-collector.server.ts, db/hyperdrive-auth-facts.ts	INDEX-ONLY
+db/owner-data-catalog.ts	3	app/super-admin/data-current.tsx, db/hyperdrive-owner-data.ts, db/owner-data-monitoring.ts	INDEX-ONLY
+db/owner-data-monitoring.ts	2	db/hyperdrive-owner-data.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-file-monitoring.ts	6	app/super-admin/file-current.tsx, app/super-admin/task-current.tsx, db/hyperdrive-owner-files.ts, db/owner-integration-catalog.ts, db/owner-integration-monitoring.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-integration-catalog.ts	3	app/super-admin/integration-current.tsx, db/hyperdrive-owner-integrations.ts, db/owner-integration-monitoring.ts	INDEX-ONLY
+db/owner-integration-monitoring.ts	2	db/hyperdrive-owner-integrations.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-localization-monitoring.ts	3	app/super-admin/localization-current.tsx, db/hyperdrive-owner-localization.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-monitor-catalog.ts	18	app/administrative-routing/addresses.ts, app/routes/super-admin-monitor-history.tsx, app/super-admin/area-navigation.ts, app/super-admin/history-filters.server.ts, app/super-admin/native-current.tsx, app/super-admin/native-loader.server.ts, app/super-admin/overview.tsx, app/super-admin/view.tsx, db/hyperdrive-owner-system.ts, db/owner-localization-monitoring.ts, db/owner-monitor-observations.ts, db/owner-native-current.ts, db/owner-native-history.ts, db/owner-overview-catalog.ts, db/owner-overview-monitoring.ts, db/owner-overview-observations.ts, db/owner-sa02-history.ts, db/owner-user-history.ts	INDEX-ONLY
+db/owner-monitor-observations.ts	6	db/owner-data-monitoring.ts, db/owner-file-monitoring.ts, db/owner-integration-monitoring.ts, db/owner-localization-monitoring.ts, db/owner-native-current.ts, db/owner-task-monitoring.ts	INDEX-ONLY
+db/owner-native-current.ts	3	app/super-admin/native-current.tsx, db/hyperdrive-owner-system.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-native-history.ts	3	db/owner-native-current.ts, db/owner-sa02-history.ts, db/owner-user-history.ts	INDEX-ONLY
+db/owner-operational-facts.ts	7	db/content-post-body-execution-store.ts, db/content-post-body-task-store.ts, db/content-topic-title-execution-store.ts, db/content-topic-title-task-store.ts, db/hyperdrive-operational-recording.ts, db/translation-task-store.ts, db/ui-translation-publication-store.ts	INDEX-ONLY
+db/owner-overview-catalog.ts	3	app/super-admin/overview.tsx, db/hyperdrive-owner-overview.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-overview-monitoring.ts	1	db/hyperdrive-owner-overview.ts	INDEX-ONLY
+db/owner-overview-observations.ts	1	db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-sa02-catalog.ts	7	app/administrative-routing/addresses.ts, app/super-admin/current-loader.server.ts, app/super-admin/current-route.tsx, db/owner-auth-facts.ts, db/owner-monitor-catalog.ts, db/owner-sa02-current.ts, db/owner-sa02-history.ts	INDEX-ONLY
+db/owner-sa02-current.ts	3	app/super-admin/current-route.tsx, db/hyperdrive-owner-system.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-sa02-history.ts	11	app/routes/super-admin-monitor-history.tsx, app/super-admin/history-entry.tsx, app/super-admin/history-filter-types.ts, app/super-admin/history-filters.server.ts, app/super-admin/history-filters.tsx, app/super-admin/history-query.server.ts, app/super-admin/view.tsx, db/hyperdrive-owner-system.ts, db/owner-overview-catalog.ts, db/owner-overview-monitoring.ts, db/owner-user-history.ts	INDEX-ONLY
+db/owner-storage-observations.ts	1	db/hyperdrive-operational-recording.ts	INDEX-ONLY
+db/owner-structure-history.ts	3	db/owner-monitor-catalog.ts, db/owner-sa02-history.ts, db/owner-user-history.ts	INDEX-ONLY
+db/owner-system-history.ts	9	app/administrative-routing/addresses.ts, app/super-admin/paths.ts, app/super-admin/view.tsx, db/owner-integration-catalog.ts, db/owner-integration-monitoring.ts, db/owner-monitor-catalog.ts, db/owner-overview-monitoring.ts, db/owner-sa02-history.ts, db/owner-system-monitoring.ts	INDEX-ONLY
+db/owner-system-monitoring.ts	9	app/super-admin/history-entry.tsx, app/super-admin/request-context.ts, app/super-admin/view.tsx, db/hyperdrive-owner-integrations.ts, db/hyperdrive-owner-system.ts, db/owner-integration-catalog.ts, db/owner-integration-monitoring.ts, db/owner-overview-monitoring.ts, db/owner-sa02-history.ts	INDEX-ONLY
+db/owner-task-monitoring.ts	3	app/super-admin/task-current.tsx, db/hyperdrive-owner-system.ts, db/owner-overview-monitoring.ts	INDEX-ONLY
+db/owner-user-history.ts	4	app/profile/request-context.ts, app/profile/sections.server.ts, app/profile/sections.ts, db/hyperdrive-owner-profile.ts	INDEX-ONLY
+db/owner-user-profile.ts	5	app/profile/lifecycle-control.tsx, app/profile/request-context.ts, app/profile/sections.server.ts, app/profile/sections.ts, db/hyperdrive-owner-profile.ts	INDEX-ONLY
+db/personal-notification-policy.ts	1	db/forum-repository.ts	INDEX-ONLY
+db/postgres-deadlines.ts	45	app/auth/auth.server.ts, app/localization/content-generation-action.server.ts, db/account-state.ts, db/content-post-body-execution-store.ts, db/content-request-budget-store.ts, db/content-topic-title-execution-store.ts, db/content-translation-store.ts, db/hyperdrive-admin-forum.ts, db/hyperdrive-admin-history.ts, db/hyperdrive-admin-users.ts, db/hyperdrive-attempt-telemetry.ts, db/hyperdrive-auth-facts.ts, db/hyperdrive-authorization.ts, db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, db/hyperdrive-complaints.ts, db/hyperdrive-content-generation-admission.ts, db/hyperdrive-content-generation-status.ts, db/hyperdrive-content-translations.ts, db/hyperdrive-forum-attachments.ts, db/hyperdrive-forum-structure-reader.ts, db/hyperdrive-forum-structure-writer.ts, db/hyperdrive-forum.ts, db/hyperdrive-operational-recording.ts, db/hyperdrive-owner-account-lifecycle.ts, db/hyperdrive-owner-data.ts, db/hyperdrive-owner-files.ts, db/hyperdrive-owner-integrations.ts, db/hyperdrive-owner-localization.ts, db/hyperdrive-owner-overview.ts, db/hyperdrive-owner-profile.ts, db/hyperdrive-owner-system.ts, db/hyperdrive-private-visibility-queue.ts, db/hyperdrive-registration-settings.ts, db/hyperdrive-registry.ts, db/hyperdrive-topic-move.ts, db/hyperdrive-ui-translations.ts, db/hyperdrive-user-locale.ts, db/hyperdrive-user-measures.ts, db/hyperdrive-user-privacy.ts, db/locale-repository.ts, db/owner-overview-monitoring.ts, db/translation-task-store.ts, db/user-measure-admin-forum.ts	INDEX-ONLY
+db/private-visibility-queue.ts	4	app/admin/visibility-inspector.tsx, app/admin/visibility-queue-path.ts, app/admin/visibility-queue.server.ts, db/hyperdrive-private-visibility-queue.ts	INDEX-ONLY
+db/public-identity.ts	14	app/forum/actions.server.ts, app/routes/admin-users.tsx, app/routes/bookmarks.tsx, app/routes/category.tsx, app/routes/notifications.tsx, app/routes/popular.tsx, app/routes/search.tsx, app/routes/section.tsx, app/routes/tag.tsx, app/routes/topic.tsx, app/routes/unanswered.tsx, app/routes/unread.tsx, db/admin-users.ts, db/forum-repository.ts	INDEX-ONLY
+db/registration-settings.ts	4	app/auth/registration-admission.ts, app/routes/settings-forum.tsx, app/settings/request-context.ts, db/hyperdrive-registration-settings.ts	INDEX-ONLY
+db/schema.ts	25	app/auth/auth-creation-evidence.ts, app/auth/auth.server.ts, app/auth/registration-admission.ts, app/auth/session-deletion-evidence.ts, db/account-state.ts, db/attachment-draft-generation.ts, db/content-post-body-execution-store.ts, db/content-post-body-task-store.ts, db/content-request-budget-store.ts, db/content-topic-title-execution-store.ts, db/content-topic-title-task-store.ts, db/content-translation-store.ts, db/forum-attachment-cleanup.ts, db/forum-attachments.ts, db/forum-history.ts, db/forum-repository.ts, db/hyperdrive-user-locale.ts, db/locale-repository.ts, db/owner-operational-facts.ts, db/personal-notification-policy.ts, db/translation-task-store.ts, db/ui-translation-bundle-store.ts, db/ui-translation-publication-store.ts, db/ui-translation-store.ts, db/user-privacy.ts	INDEX-ONLY
+db/structure-browse.ts	7	app/admin/forum.server.ts, app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/forum/topic-move.server.ts, app/routes/admin-topic-move.ts, db/admin-forum.ts, db/forum-structure-reader.ts	INDEX-ONLY
+db/topic-move.ts	2	app/forum/topic-move.server.ts, db/hyperdrive-topic-move.ts	INDEX-ONLY
+db/translation-task-store.ts	0		INDEX-ONLY
+db/ui-translation-bundle-store.ts	1	db/hyperdrive-ui-translations.ts	INDEX-ONLY
+db/ui-translation-publication-store.ts	0		INDEX-ONLY
+db/ui-translation-store.ts	1	db/hyperdrive-ui-translations.ts	INDEX-ONLY
+db/user-measure-admin-forum.ts	1	workers/app.ts	INDEX-ONLY
+db/user-measure-authority.ts	12	app/authorization/admin-view.tsx, app/authorization/user-controls.tsx, app/measures/routes.server.ts, app/profile/sections.server.ts, app/routes/admin-measure.tsx, app/routes/admin-measures.tsx, db/authorization-repository.ts, db/owner-native-current.ts, db/user-measure-admin-forum.ts, db/user-measure-policy.ts, db/user-measure-read.ts, db/user-measures.ts	INDEX-ONLY
+db/user-measure-policy.ts	29	app/admin/structure-actions.server.ts, app/admin/structure.server.ts, app/complaints/queue.server.ts, app/forum/actions.server.ts, app/forum/mutations.server.ts, app/forum/topic-move.server.ts, app/measures/routes.server.ts, app/profile/sections.server.ts, app/routes/attachment-upload.ts, app/routes/authorization-admin.tsx, app/routes/complaint-submit.ts, app/routes/profile.tsx, db/authorization-repository.ts, db/complaints-repository.ts, db/forum-attachments.ts, db/forum-repository.ts, db/forum-structure-reader.ts, db/forum-structure.ts, db/hyperdrive-complaint-appeal.ts, db/hyperdrive-complaint-queue.ts, db/hyperdrive-complaint-review.ts, db/hyperdrive-complaints.ts, db/hyperdrive-content-generation-admission.ts, db/hyperdrive-forum-attachments.ts, db/hyperdrive-forum.ts, db/topic-move.ts, db/user-measure-read.ts, db/user-measures.ts, workers/app.ts	INDEX-ONLY
+db/user-measure-read.ts	4	app/measures/request-context.ts, app/measures/views.tsx, app/profile/sections.ts, db/hyperdrive-user-measures.ts	INDEX-ONLY
+db/user-measures.ts	5	app/measures/request-context.ts, app/measures/routes.server.ts, app/profile/sections.server.ts, db/hyperdrive-user-measures.ts, db/user-measure-read.ts	INDEX-ONLY
+db/user-privacy.ts	4	app/routes/presence.ts, app/routes/settings-privacy.tsx, db/forum-repository.ts, db/hyperdrive-user-privacy.ts	INDEX-ONLY
+workers/app.ts	0		INDEX-ONLY
+workers/attachment-storage.ts	1	workers/app.ts	INDEX-ONLY
+workers/auth-mail.ts	1	workers/app.ts	INDEX-ONLY
+workers/database-bindings.ts	1	workers/app.ts	INDEX-ONLY
+workers/private-failure-response.ts	1	workers/app.ts	INDEX-ONLY
