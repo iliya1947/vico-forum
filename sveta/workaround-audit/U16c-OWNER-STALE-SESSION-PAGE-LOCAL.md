@@ -1,0 +1,7 @@
+# U16c — authorized stale Owner self-session page
+
+Pin 00519eb6b26eee4fe212185142b5db96ca57b0f4. Isolated PostgreSQL 17.5; one fictional exact-bound Owner with a synthetic current session, viewed its own deliberately generated sessions through actual positive ownerProfileForRequest admission, PostgresOwnerUserProfile.readTarget and OwnerProfileSections SSR. No real user/account/session data or hidden material; no deployed service, external integration, CI or tracked changes.
+
+Starting state: 25 current/unexpired rows plus one retained expired row; first page shows 25 and Older sessions. That real cursor showed exactly the expired row. Removed only the fixture's expired row, representing stale pagination without testing a cleanup scheduler. Same valid URL now rendered HTTP 200 and zero rows with “Unexpired sessions: 25 · Expired retained sessions: 0” then “None recorded” and no session links back. Reopening first page shows the 25 (and current marker).
+
+This is a localized page-empty copy/navigation manifestation. Totals and rows are each true for their scope and no sessions were lost. Full canonical profile loader, hydrated browser history, other profiles, history list, expiry/cleanup lifecycle and runtime deployment were not executed. Sources db/owner-user-profile.ts:156–191 and app/profile/owner-view.tsx:70–87. Matrix digest bac099dff9d05289de71b6b6f7be42306ac7666a2dfc5b9d295d4b1b028046d0.
