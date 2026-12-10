@@ -1,6 +1,7 @@
 import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
+import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { forumReaderForRequest } from "../forum/request-context";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
@@ -58,6 +59,7 @@ export async function loader({ params, context, url }: {
     return {
       locale: params.locale ?? "en",
       actorId: session.user.id,
+      sessionStamp: await authSessionPresentationStamp(session.session.token),
       items: page.items.map(item => item.unavailable
         ? { id: item.id, savedAt: new Date(item.savedAt).toISOString(), unavailable: true as const }
         : {
@@ -81,7 +83,7 @@ export async function loader({ params, context, url }: {
 
 export default function BookmarksRoute() {
   const page = useLoaderData<typeof loader>();
-  return <BookmarksView {...page} />;
+  return <BookmarksView page={page} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

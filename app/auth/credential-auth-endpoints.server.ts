@@ -3,6 +3,8 @@ import type { Client } from "pg";
 import { AccountInactiveError, AccountMissingError, assertActiveAccountForMutation } from "../../db/account-state";
 import type { AuthLifecycleState } from "./lifecycle-state.server";
 import type { AuthLifecycleTransaction } from "./lifecycle-transaction.server";
+import { authSessionPresentationStamp } from "./session-presentation.server";
+import { retiredSessionStampHeader } from "./sign-out-receipt";
 
 type Native = ReturnType<typeof signInEmail>;
 const native: Native = signInEmail();
@@ -119,6 +121,7 @@ export function confirmedSignOut(client: Pick<Client, "query">): typeof signOut 
   return createAuthEndpoint<"/sign-out", typeof signOut.options, NativeSignOutResult>(
     signOut.path, signOut.options, async ctx => {
       const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+      const retiredSessionStamp = token ? await authSessionPresentationStamp(token) : null;
       // Nested dispatch owns its headers. Forward the success body and clearing
       // cookies only when actual deletion (or prior absence) is confirmed.
       const result = await dispatchAuthEndpoint(signOut, { ...ctx, asResponse: false, returnHeaders: true }) as { response: NativeSignOutResult; headers?: Headers };
@@ -130,6 +133,7 @@ export function confirmedSignOut(client: Pick<Client, "query">): typeof signOut 
           { "Cache-Control": "private, no-store" });
       }
       result.headers?.forEach((value, key) => { if (key !== "set-cookie") ctx.responseHeaders.append(key, value); });
+      if (retiredSessionStamp) ctx.responseHeaders.set(retiredSessionStampHeader, retiredSessionStamp);
       for (const cookie of result.headers?.getSetCookie() ?? []) ctx.responseHeaders.append("Set-Cookie", cookie);
       return ctx.json(result.response);
     });

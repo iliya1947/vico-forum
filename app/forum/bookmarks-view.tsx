@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
+import { useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import type { ForumMutationError, TopicBookmarkActionResult } from "./mutations.server";
 import { forumBookmarksPath, forumTopicPath } from "./paths";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
@@ -100,12 +102,31 @@ function BookmarkListRow({ item, actorId, locale, formatDate }: {
   </li>;
 }
 
-export function BookmarksView({ locale, actorId, items, next }: {
+interface BookmarkPagePresentation {
   locale: string;
   actorId: string;
+  sessionStamp: string;
   items: readonly BookmarkItemPresentation[];
   next: BookmarkListNext | null;
-}) {
+}
+
+export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
+  const { t } = useTranslation("common");
+  const matchesOwner = useOwnerSnapshot(page, page.actorId);
+  const headerSessionStamp = useHeaderAuthSessionStamp();
+  const showPage = matchesOwner && headerSessionStamp === page.sessionStamp;
+
+  return <ForumShell locale={page.locale} variant="bookmarks">
+    <Breadcrumbs locale={page.locale} items={[{ label: t("bookmarksNav") }]} />
+    <header className="unanswered-heading">
+      <h1>{t("bookmarksHeading")}</h1>
+      <p>{t("bookmarksIntro")}</p>
+    </header>
+    {showPage && <BookmarkList key={page.sessionStamp} {...page} />}
+  </ForumShell>;
+}
+
+function BookmarkList({ locale, actorId, items, next }: BookmarkPagePresentation) {
   const { t } = useTranslation("common");
   const location = useLocation();
   const navigate = useNavigate();
@@ -132,12 +153,7 @@ export function BookmarksView({ locale, actorId, items, next }: {
     beforeSavedAt: next.beforeSavedAt, beforeTopicId: next.beforeTopicId,
   }).toString();
 
-  return <ForumShell locale={locale} variant="bookmarks">
-    <Breadcrumbs locale={locale} items={[{ label: t("bookmarksNav") }]} />
-    <header className="unanswered-heading">
-      <h1>{t("bookmarksHeading")}</h1>
-      <p>{t("bookmarksIntro")}</p>
-    </header>
+  return <>
     {items.length === 0 ? (
       <div className="unanswered-empty">
         <EmptyState>{t(olderPage ? "bookmarksEmptyPage" : "bookmarksEmpty")}</EmptyState>
@@ -154,5 +170,5 @@ export function BookmarksView({ locale, actorId, items, next }: {
       {olderPage && <Link to={forumBookmarksPath(locale)}>{t("bookmarksNewest")}</Link>}
       {nextQuery && <Link to={`${forumBookmarksPath(locale)}?${nextQuery}`}>{t("bookmarksOlder")}</Link>}
     </nav>}
-  </ForumShell>;
+  </>;
 }
