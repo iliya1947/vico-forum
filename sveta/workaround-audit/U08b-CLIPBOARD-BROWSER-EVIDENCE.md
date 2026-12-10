@@ -16,3 +16,7 @@ Pin `00519eb6b26eee4fe212185142b5db96ca57b0f4`. Реальный `MarkdownEditor
 Точки: `visual-markdown-editor.tsx:575–615` — приоритет flavors и plain shortcut; `clipboard-markdown.ts:73–79,123–136` — нумерация и HTML conversion; `markdown-editor.tsx:545–579,1173–1176,1257–1259` — замена диапазона, history и feedback. Простая вставка не заменяет отдельные окружающие исходные фрагменты в этих fixtures.
 
 Открыто: Advanced/native OS clipboard, код и розничные форматы офисных программ, selection/caret в protected/emoji/CRLF случаях, async clipboard denial/stale/actor switch, полная история и настоящий Worker. Файлы, upload, production не использовались. Код продукта, его тесты и CI не менялись.
+
+### Дополнительная проверка forced plain
+
+В том же Chromium вставка plain `## Plan\\n` в начало через ветку «вставить без форматирования» (Ctrl+Shift+V, синтетические клавиатурное и paste события) добавила не буквальные решётки, а действительный `<h2>Plan</h2>`, без предупреждения. Один Undo вернул ровно исходную строку. `clipboard-markdown.ts:8–10,25–35`: не вся группа `#` экранируется в начале строки.
