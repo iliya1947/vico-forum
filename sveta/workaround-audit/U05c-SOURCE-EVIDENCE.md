@@ -8,3 +8,17 @@ Pin `00519eb6b26eee4fe212185142b5db96ca57b0f4`. Восемь проверок и
 - Unanswered: `app/routes/unanswered.tsx:23–46` → `db/forum-repository.ts:1406–1462` → `app/forum/views.tsx:218–285`. Публичная нерешённая тема с нулём видимых сообщений после исходного; исходное определено в хронологии независимо от его скрытия. Видимое число ответов не равно историческому наличию скрытых. Страницы 0–200, по 50+1, Previous сохраняется.
 - **Пустое позднее окно Unanswered выдаёт глобальное «тем без ответа нет»** (`views.tsx:239–242`, `catalog.ts:1587–1589`) даже при наличии результатов раньше. Это тот же корневой класс, что Tags и другие списки; не считать новым отдельным дефектом для каждой страницы. Неверный page даёт 400, но общий экран предлагает повторить позже. Это общий класс с Search/Tags.
 - Числа и видимость SQL, реальные 200/400/404/503/headers, cutoff и ties, 10/11 и 50/51, изменение видимости между HTTP, полный Browser/RTL и PostgreSQL — OPEN. Код продукта, CI, deployed runtime и прод не изменялись и не запускались.
+
+## Локальное исполнение
+
+Фактически запущены точные `Popular` / `Unanswered` loaders, настоящий React Router и SSR, с подменёнными reader и locale registry. Результат:
+
+| Ветка | HTTP | Наблюдение |
+|---|---:|---|
+| Popular: две заполненные колонки, одна пустая | 200 | Только в пустом периоде «No topic activity in this period»; заголовки на иврите: `<strong>שלום עולם</strong>` |
+| Unanswered: первая страница | 200 | Тот же заголовок: `<strong lang="he" dir="rtl">שלום עולם</strong>`, offset 0/limit 51 |
+| Unanswered: поздняя пустая страница | 200 | offset 100/limit 51; Previous есть; глобальное «There are no unanswered topics right now» |
+| Unanswered: page=201 | 400 | Reader не вызывался; общий экран «The forum could not be loaded / Please try again later» |
+| Popular: классифицированный отказ reader | 503 | Error UI, не пустой рейтинг |
+
+SSR подтверждает разметку и подачу, не SQL/тай-брейки/реальную сеть. Браузер, Worker, PostgreSQL, CI и prod не запускались.
