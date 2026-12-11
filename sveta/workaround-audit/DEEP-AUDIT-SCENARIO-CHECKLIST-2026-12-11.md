@@ -194,4 +194,6 @@
 - [Цитаты, упоминания и структура](DISCOVERY-CANDIDATES-U12-U22-2026-12-11.md)
 - [Решения, дубликаты и сигналы Help](DISCOVERY-CANDIDATES-U13-2026-12-11.md)
 - [Скрытие и восстановление](DISCOVERY-CANDIDATES-U23-2026-12-11.md)
+- [Аккаунт и профиль Owner](DISCOVERY-CANDIDATES-U28-2026-12-11.md)
+- [Ведомость общего поиска по блокам](DISCOVERY-PASS-LEDGER-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
