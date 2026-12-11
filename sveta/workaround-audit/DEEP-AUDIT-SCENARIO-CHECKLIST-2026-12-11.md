@@ -199,4 +199,5 @@
 - [Личные фильтры и непрочитанное](DISCOVERY-CANDIDATES-U14-U15-2026-12-11.md)
 - [Публичный профиль и онлайн](DISCOVERY-CANDIDATES-U16-2026-12-11.md)
 - [Обзор и журнал Owner](DISCOVERY-CANDIDATES-U29-2026-12-11.md)
+- [Вход, восстановление и языки интерфейса](DISCOVERY-CANDIDATES-U17-U30-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
