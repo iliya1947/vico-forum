@@ -6,7 +6,7 @@
 
 Этот файл фиксирует только **текущее фактическое состояние проекта**, известные актуальные ограничения и ближайший общий маршрут. Подробная история PR, implementation/CI/review checkpoints и завершённых corrections здесь не хранится.
 
-История проекта: [`docs/PROJECT_HISTORY/PROJECT_HISTORY.md`](docs/PROJECT_HISTORY/PROJECT_HISTORY.md).
+История проекта: [`vico-control/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY.md`](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY.md).
 
 Постоянные продуктовые и технические контракты находятся в профильных source-of-truth:
 

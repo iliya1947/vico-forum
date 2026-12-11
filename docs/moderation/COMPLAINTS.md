@@ -421,5 +421,5 @@ and applicable EN/RU/HE rendering; record any required case that cannot be compl
 A local unavailable response without an R2 binding does not establish real R2 delivery.
 Repository ACL changes are not external GRANTs. External DB/GRANTs, OAuth, providers,
 buckets, and deployment require their own authorization and environment evidence.
-[Historical Package 7 verification](../PROJECT_HISTORY/PROJECT_HISTORY_09.md)
+[Historical Package 7 verification](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_09.md)
 does not count as evidence for the current revision.

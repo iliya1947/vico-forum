@@ -10,7 +10,7 @@
 
 - [`PROJECT.md`](./PROJECT.md) — постоянный продуктовый и технический baseline.
 - [`PROJECT_STATE.md`](./PROJECT_STATE.md) — текущее фактическое состояние и следующий шаг.
-- [`docs/PROJECT_HISTORY/PROJECT_HISTORY.md`](./docs/PROJECT_HISTORY/PROJECT_HISTORY.md) — история значимых решений, регрессий и последующих исправлений.
+- [`vico-control/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY.md`](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY.md) — история значимых решений, регрессий и последующих исправлений.
 - [`ROADMAP.md`](./ROADMAP.md) — последовательный путь до первого production-релиза.
 - [`docs/auth/AUTHORIZATION.md`](./docs/auth/AUTHORIZATION.md) — архитектурный контракт dynamic roles/permissions и per-user overrides.
 - [`SCAFFOLD_PLAN.md`](./SCAFFOLD_PLAN.md) — завершённый executable plan Stage 1 и зафиксированный toolchain.

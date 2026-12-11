@@ -442,13 +442,13 @@ PostgreSQL 17 integration and local Chromium/built Worker/Better Auth acceptance
 before their merges. Those results do not establish live Google credentials, actual Owner
 binding, deployed/production acceptance or owner visual approval. Exact
 implementation/review/correction/check snapshots are retained in
-[PROJECT_HISTORY_18.md](PROJECT_HISTORY/PROJECT_HISTORY_18.md) and
-[PROJECT_HISTORY_19.md](PROJECT_HISTORY/PROJECT_HISTORY_19.md),
-[PROJECT_HISTORY_20.md](PROJECT_HISTORY/PROJECT_HISTORY_20.md) and
-[PROJECT_HISTORY_21.md](PROJECT_HISTORY/PROJECT_HISTORY_21.md) and
-[PROJECT_HISTORY_22.md](PROJECT_HISTORY/PROJECT_HISTORY_22.md), not in
+[PROJECT_HISTORY_18.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_18.md) and
+[PROJECT_HISTORY_19.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_19.md),
+[PROJECT_HISTORY_20.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_20.md) and
+[PROJECT_HISTORY_21.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_21.md) and
+[PROJECT_HISTORY_22.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_22.md), not in
 `PROJECT_STATE.md`. Authentication lifecycle AUTH-01–AUTH-07 likewise completed
 repository/local-CI whole-lifecycle and pre-Stage-6 technical acceptance; see
-[PROJECT_HISTORY_35.md](PROJECT_HISTORY/PROJECT_HISTORY_35.md).
+[PROJECT_HISTORY_35.md](https://github.com/iliya1947/vico-control/blob/main/archive/docs/PROJECT_HISTORY/PROJECT_HISTORY_35.md).
 Real mail delivery, provider credentials/DNS, real Google OAuth, concrete anti-bot
 integration and deployed acceptance remain Stage 6.
