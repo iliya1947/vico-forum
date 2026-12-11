@@ -197,4 +197,6 @@
 - [Аккаунт и профиль Owner](DISCOVERY-CANDIDATES-U28-2026-12-11.md)
 - [Ведомость общего поиска по блокам](DISCOVERY-PASS-LEDGER-2026-12-11.md)
 - [Личные фильтры и непрочитанное](DISCOVERY-CANDIDATES-U14-U15-2026-12-11.md)
+- [Публичный профиль и онлайн](DISCOVERY-CANDIDATES-U16-2026-12-11.md)
+- [Обзор и журнал Owner](DISCOVERY-CANDIDATES-U29-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
