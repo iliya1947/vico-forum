@@ -190,4 +190,6 @@
 - [Публикация, жалобы и апелляции](DISCOVERY-CANDIDATES-U09-U26-U27-2026-12-11.md)
 - [Редактор и меры](DISCOVERY-CANDIDATES-U08-U24-2026-12-11.md)
 - [Правки и раздел «Требуют внимания»](DISCOVERY-CANDIDATES-U10-U25-2026-12-11.md)
+- [Вложения и админка](DISCOVERY-CANDIDATES-U11-U21-2026-12-11.md)
+- [Цитаты, упоминания и структура](DISCOVERY-CANDIDATES-U12-U22-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
