@@ -192,4 +192,6 @@
 - [Правки и раздел «Требуют внимания»](DISCOVERY-CANDIDATES-U10-U25-2026-12-11.md)
 - [Вложения и админка](DISCOVERY-CANDIDATES-U11-U21-2026-12-11.md)
 - [Цитаты, упоминания и структура](DISCOVERY-CANDIDATES-U12-U22-2026-12-11.md)
+- [Решения, дубликаты и сигналы Help](DISCOVERY-CANDIDATES-U13-2026-12-11.md)
+- [Скрытие и восстановление](DISCOVERY-CANDIDATES-U23-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
