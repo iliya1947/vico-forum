@@ -63,7 +63,8 @@ export async function loader({ request, params, context }: {
 
 /** Shared download/inline/text policy for the public and independently authorized private path. */
 export async function deliverAttachment(
-  context: RouterContextProvider, attachment: ForumAttachmentMetadata, view: string | null,
+  context: RouterContextProvider, attachment: Pick<ForumAttachmentMetadata, "objectKey" | "byteSize" | "fileName" | "detectedType">,
+  view: string | null, delivery: "ordinary" | "protected" = "ordinary",
 ): Promise<Response> {
   try {
     // Restrict inline rendering to signatures verified by the upload gate.
@@ -76,9 +77,14 @@ export async function deliverAttachment(
       && attachment.byteSize <= 1_000_000;
     if (view && !raster && !textPreview) return failure(404);
     const bucket = attachmentBucketForRequest(context);
-    const object = await bucket.get(attachment.objectKey, {
-      range: { offset: 0, length: attachment.byteSize },
-    });
+    const range = { offset: 0, length: attachment.byteSize };
+    let object;
+    try {
+      object = await bucket.get(attachment.objectKey, { range });
+    } catch {
+      // A failure of the actual storage read is a dependency failure.
+      return failure(503);
+    }
     if (!object?.body) return failure(503);
     if (object.size !== attachment.byteSize) {
       void object.body.cancel().catch(() => {});
@@ -95,7 +101,8 @@ export async function deliverAttachment(
       },
     });
   } catch (error) {
-    if (error instanceof AttachmentBucketUnavailableError) return failure(503);
-    return failure(503);
+    if (error instanceof AttachmentBucketUnavailableError || delivery === "ordinary") return failure(503);
+    console.error("Unexpected protected attachment delivery failure");
+    return failure(500);
   }
 }

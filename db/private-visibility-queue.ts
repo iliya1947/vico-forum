@@ -34,6 +34,10 @@ export interface HiddenQueuePage {
 export class HiddenQueueForbiddenError extends Error {
   constructor() { super("Visibility management denied"); this.name = "HiddenQueueForbiddenError"; }
 }
+class HiddenQueueHistoryInvariantError extends Error {
+  constructor() { super("Invalid visibility History projection"); this.name = "HiddenQueueHistoryInvariantError"; }
+}
+
 export class HiddenQueueUnavailableError extends Error {
   constructor() { super("Private visibility queue unavailable"); this.name = "HiddenQueueUnavailableError"; }
 }
@@ -87,12 +91,12 @@ type PostInspectionRow = InspectionRow & {
 /** Missing audit for a committed visibility version is an invariant failure, not a synthetic reason. */
 function lastVisibilityEvent(row: InspectionRow, kind: HiddenQueueKind): HiddenVisibilityEvent | null {
   if (row.visibilityVersion === 0) {
-    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueUnavailableError();
+    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueHistoryInvariantError();
     return null;
   }
   const expected = (kind + (row.isHidden ? ".hidden" : ".restored")) as HiddenVisibilityAction;
   if (row.eventAction !== expected || !row.eventAt || !row.eventReason || !row.visibilityChangedAt) {
-    throw new HiddenQueueUnavailableError();
+    throw new HiddenQueueHistoryInvariantError();
   }
   return { action: expected, at: row.eventAt, reason: row.eventReason };
 }
