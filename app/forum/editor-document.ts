@@ -20,6 +20,8 @@ export interface EditorSnapshot {
   markdown: string;
   selection: EditorSelection;
   excludedAttachments?: readonly string[];
+  /** Last native spoiler input ending in horizontal text; never includes an untouched source tail. */
+  spoilerInput?: EditorSelection;
 }
 
 export interface EditorHistory {
@@ -190,7 +192,9 @@ export function replaceEditorAttachmentId(history: EditorHistory, oldId: string,
   const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
     const plan = plans.get(snapshot.markdown)!;
     const excluded = snapshot.excludedAttachments;
+    const input = snapshot.spoilerInput;
     return { markdown: plan.markdown,
+      ...(input ? { spoilerInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
       selection: { start: plan.position(snapshot.selection.start), end: plan.position(snapshot.selection.end) },
       excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded };
   };
@@ -203,18 +207,36 @@ export type ParagraphDirection = "auto" | "ltr" | "rtl";
  * Change only the selected prose block's direction marker. The visible source
  * text and all other Markdown spans remain byte-for-byte unchanged.
  */
-type SpoilerEditScope = { start: number; body: string; eol: string };
-/** A recognized spoiler owns its body, never its title or closing delimiter. */
+type SpoilerEditScope = { start: number; source: string; eol: string };
+/** Follow the visual renderer's segment and absolute offsets. Only a whole range
+ * owned by one prose surface in a recognized spoiler may be edited here. */
 function spoilerEditScope(markdown: string, selection: EditorSelection): SpoilerEditScope | false | null {
-  for (const segment of segmentTechnicalMarkdown(markdown)) {
-    if (segment.kind !== "spoiler" || selection.end < segment.span.start || selection.start >= segment.span.end) continue;
-    const start = segment.bodyStart, end = start + segment.body.length;
-    if (selection.start < start || selection.end > end) return false;
-    const eol = markdown.slice(segment.span.start, start).endsWith("\r\n") ? "\r\n" : "\n";
-    const nested = spoilerEditScope(segment.body, { start: selection.start - start, end: selection.end - start });
-    return nested === false ? false : nested ? { ...nested, start: start + nested.start } : { start, body: segment.body, eol };
+  let source = markdown, base = 0, eol = "";
+  for (;;) {
+    const segments = segmentTechnicalMarkdown(source);
+    const start = selection.start - base, end = selection.end - base;
+    const spoiler = segments.find(s => s.kind === "spoiler" && end >= s.span.start
+      && (start < s.span.end || (start === s.span.end && start === source.length && !source.endsWith("\n"))));
+    if (spoiler?.kind === "spoiler") {
+      if (start < spoiler.bodyStart || end > spoiler.bodyStart + spoiler.body.length) return false;
+      eol = source.slice(spoiler.span.start, spoiler.bodyStart).endsWith("\r\n") ? "\r\n" : "\n";
+      base += spoiler.bodyStart;
+      source = spoiler.body;
+      continue;
+    }
+    if (!eol) return null; // Truly outside a recognized spoiler: retain the ordinary editor contract.
+    const part = segments.find(s => s.span.start <= start && (start < s.span.end || !source.length));
+    if (part?.kind !== "prose" || end > part.span.end) return false;
+    return { start: base + part.span.start, source: part.source, eol };
   }
-  return null;
+}
+
+/** Rendering and native input must agree on precisely the same replaceable bytes. */
+export function spoilerBlankLeaf(source: string, base: number, owned?: EditorSelection): EditorSelection | null {
+  if (!/^[\t \r\n]*$/u.test(source)) return null;
+  const end = owned?.start === base && owned.end >= base && owned.end <= base + source.length
+    && /^[\t ]*$/u.test(source.slice(0, owned.end - base)) ? owned.end : base;
+  return { start: base, end };
 }
 
 export function setParagraphDirection(
@@ -226,18 +248,15 @@ export function setParagraphDirection(
   const scope = spoilerEditScope(markdown, bounded);
   if (scope === false) return null;
   if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
-  const changed = setProseParagraphDirection(scope.body, {
+  const changed = setProseParagraphDirection(scope.source, {
     start: bounded.start - scope.start, end: bounded.end - scope.start,
-  }, direction);
+  }, direction, true);
   if (!changed) return null;
-  return { markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.body.length),
+  return { markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
     selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
 }
 
-function setProseParagraphDirection(
-  markdown: string, bounded: EditorSelection, direction: ParagraphDirection,
-): EditorSnapshot | null {
-  const root = parseForumMarkdown(markdown) as PositionedNode;
+function selectedProseBlock(root: PositionedNode, bounded: EditorSelection) {
   const candidates: PositionedNode[] = [];
   function visit(node: PositionedNode) {
     const start = node.position?.start.offset;
@@ -250,8 +269,36 @@ function setProseParagraphDirection(
     node.children?.forEach(visit);
   }
   visit(root);
-  const target = candidates.at(-1);
+  return candidates.at(-1);
+}
+
+function setProseParagraphDirection(
+  markdown: string, bounded: EditorSelection, direction: ParagraphDirection, exactSpoiler = false,
+): EditorSnapshot | null {
+  const target = selectedProseBlock(parseForumMarkdown(markdown) as PositionedNode, bounded);
   if (!target?.position) return null;
+  if (exactSpoiler) {
+    const current = target.data?.hProperties?.dir;
+    const hasMarker = current === "ltr" || current === "rtl";
+    if (!hasMarker && direction === "auto") return { markdown, selection: bounded };
+    // The renderer alone decides whether a token is active. It shortens/removes
+    // that text node, so recover its original end from the identical raw parse.
+    const rawBlock = hasMarker
+      ? selectedProseBlock(fromMarkdown(markdown, forumMarkdownFromOptions) as PositionedNode, bounded) : target;
+    const to = rawBlock?.children?.at(-1)?.position?.end.offset;
+    if (to === undefined) return null;
+    const oldToken = "{:vico-dir=" + current + "}";
+    const tokenStart = hasMarker ? to - oldToken.length : to;
+    if (hasMarker && (!markdown.endsWith(oldToken, to) || !/[ \t]/u.test(markdown.charAt(tokenStart - 1)))) return null;
+    // A new token goes before the original horizontal tail/closing syntax.
+    // Replace only an active token, or clear it with exactly one separator.
+    const from = tokenStart - (hasMarker && direction === "auto" ? 1 : 0);
+    const token = direction === "auto" ? "" : (hasMarker ? "" : " ") + "{:vico-dir=" + direction + "}";
+    const map = (at: number) => at <= from ? at : at >= to ? at + token.length - (to - from)
+      : from + Math.min(at - from, token.length);
+    return { markdown: markdown.slice(0, from) + token + markdown.slice(to),
+      selection: { start: map(bounded.start), end: map(bounded.end) } };
+  }
   const start = target.position.start.offset!;
   const end = target.position.end.offset!;
   // A heading's source end can include Setext underline or closing ATX hashes.
@@ -931,7 +978,7 @@ export function clearInlineMarkdownFormatting(
  * All Markdown punctuation, links, code, HTML, tables and unknown nodes remain
  * untouched. Unrecognized syntax is never reserialized or silently discarded.
  */
-export function editableVisualTextRanges(markdown: string): EditorSelection[] {
+export function editableVisualTextRanges(markdown: string, owned?: EditorSelection, base = 0): EditorSelection[] {
   // Markdown parsers omit whitespace-only paragraphs. The visual surface still
   // exposes this range so native typing can continue after an initial space.
   if (/^[\t ]+$/u.test(markdown)) return [{ start: 0, end: markdown.length }];
@@ -942,7 +989,7 @@ export function editableVisualTextRanges(markdown: string): EditorSelection[] {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
       if (start !== undefined && end !== undefined && start < end) {
-        ranges.push(includeVisualWhitespace(markdown, { start, end }));
+        ranges.push(includeVisualWhitespace(markdown, { start, end }, owned, base));
       }
       return;
     }
@@ -967,13 +1014,17 @@ export function editableVisualTextRanges(markdown: string): EditorSelection[] {
 
 /** Leading prose indentation is omitted by Markdown's text-node positions. Keep
  * it in the editable leaf, so a native-input echo never strips it and moves caret. */
-export function includeVisualWhitespace(markdown: string, range: EditorSelection): EditorSelection {
+export function includeVisualWhitespace(markdown: string, range: EditorSelection,
+  owned?: EditorSelection, base = 0): EditorSelection {
   const lineStart = markdown.lastIndexOf("\n", range.start - 1) + 1;
-  return {
-    start: /^[\t ]+$/u.test(markdown.slice(lineStart, range.start)) ? lineStart : range.start,
-    // Preserve end-of-source whitespace without swallowing Markdown hard breaks.
-    end: /^[\t ]+$/u.test(markdown.slice(range.end)) ? markdown.length : range.end,
-  };
+  const start = /^[\t ]+$/u.test(markdown.slice(lineStart, range.start)) ? lineStart : range.start;
+  // Ordinary end-of-source whitespace retains the existing visual editor contract.
+  let end = /^[\t ]+$/u.test(markdown.slice(range.end)) ? markdown.length : range.end;
+  // CommonMark omits horizontal suffixes before EOL. A native input echo owns
+  // exactly its recorded suffix on the same parsed leaf, not the old paragraph tail.
+  if (owned?.start === base + start && owned.end > base + end && owned.end <= base + markdown.length
+    && /^[\t ]+$/u.test(markdown.slice(end, owned.end - base))) end = owned.end - base;
+  return { start, end };
 }
 
 /**
@@ -993,14 +1044,18 @@ export function editVisualText(
   const scope = spoilerEditScope(markdown, range);
   if (scope === false) return null;
   let separator = "";
+  let spoilerInput: EditorSelection | undefined;
   if (scope) {
-    const local = { start: start - scope.start, end: end - scope.start };
-    const emptySlot = /^[\t \r\n]*$/u.test(scope.body) && local.start === 0
-      && (local.end === 0 || local.end === scope.body.length);
-    if (!emptySlot && !editableVisualTextRanges(scope.body)
-      .some(span => local.start >= span.start && local.end <= span.end)) return null;
-    // A typed first character must not attach the closing fence to its text.
-    if (end === scope.start + scope.body.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
+    const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.spoilerInput);
+    if (slot) {
+      if (start !== slot.start || end !== slot.end) return null;
+    } else if (!editableVisualTextRanges(scope.source, history.current.spoilerInput, scope.start)
+      .some(span => start >= scope.start + span.start && end <= scope.start + span.end)) return null;
+    // Never consume the blank source tail or the line ending before the closer.
+    if (end === scope.start + scope.source.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
+    if (/[\t ]$/u.test(replacement)) {
+      spoilerInput = { start, end: start + replacement.length };
+    }
   } else if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
     .some((span) => start >= span.start && end <= span.end)) return null;
   const next = markdown.slice(0, start) + replacement + separator + markdown.slice(end);
@@ -1008,10 +1063,12 @@ export function editVisualText(
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
     : range;
-  return recordEditorEdit(
+  const nextHistory = recordEditorEdit(
     history,
     next,
     before,
     selectionAfter ?? { start: cursor, end: cursor },
   );
+  if (spoilerInput) return { ...nextHistory, current: { ...nextHistory.current, spoilerInput } };
+  return nextHistory;
 }

@@ -205,7 +205,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const pendingSelectionRef = useRef<PendingSelection | null>(null);
     const historyRef = useRef(createEditorHistory(defaultValue));
     const [excludedAttachments, setExcludedAttachments] = useState<readonly string[] | undefined>(undefined);
-    const [value, setValue] = useState(defaultValue);
+    const [snapshot, setSnapshot] = useState(historyRef.current.current);
+    const value = snapshot.markdown;
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const sessionStamp = useHeaderAuthSessionStamp();
     const [cellSource, setCellSource] = useState<{
@@ -228,7 +229,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingSelectionRef.current = null;
       historyRef.current = createEditorHistory(defaultValue);
       setExcludedAttachments(undefined);
-      setValue(defaultValue);
+      setSnapshot(historyRef.current.current);
       setPasteNotice(null);
       setFindOpen(false);
       publicationReplayRef.current = false;
@@ -256,7 +257,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       } else {
         pendingSelectionRef.current = after;
       }
-      setValue(next);
+      setSnapshot(historyRef.current.current);
     }
 
     function removeImage(id: string, recoverable: boolean) {
@@ -278,7 +279,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       } else {
         pendingSelectionRef.current = after;
       }
-      setValue(next);
+      setSnapshot(historyRef.current.current);
     }
 
     function replaceImage(oldId: string, newId: string) {
@@ -310,7 +311,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         pendingSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner: textarea, direction: textarea.selectionDirection } };
       }
       setExcludedAttachments(next.current.excludedAttachments);
-      setValue(next.current.markdown);
+      setSnapshot(historyRef.current.current);
       return true;
     }
 
@@ -338,7 +339,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       });
       historyRef.current = createEditorHistory(defaultValue);
       setExcludedAttachments(undefined);
-      setValue(defaultValue);
+      setSnapshot(historyRef.current.current);
       visualSelectionRef.current = null;
       visualSelectionKnownRef.current = false;
       pendingSelectionRef.current = null;
@@ -468,7 +469,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         visualSelectionRef.current = after;
         visualSelectionKnownRef.current = true;
       }
-      setValue(nextValue);
+      setSnapshot(historyRef.current.current);
       // commitSource is used only by discrete editor actions (Enter, toolbar,
       // imperative Reply/Quote), all of which are explicit local-save triggers.
     }
@@ -490,7 +491,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         end: textareaOffsetToSourceOffset(nextValue, selectionEnd),
       };
       historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after);
-      setValue(nextValue);
+      setSnapshot(historyRef.current.current);
     }
 
     function travelHistory(direction: "undo" | "redo") {
@@ -514,7 +515,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       }
       if (mode === "preview") setMode("write");
       setExcludedAttachments(next.current.excludedAttachments);
-      setValue(next.current.markdown);
+      setSnapshot(historyRef.current.current);
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
@@ -589,7 +590,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       historyRef.current = next;
       visualSelectionRef.current = next.current.selection;
       visualSelectionKnownRef.current = true;
-      setValue(next.current.markdown);
+      setSnapshot(historyRef.current.current);
     }
 
     function replaceSourceRange(
@@ -608,7 +609,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       } else {
         pendingSelectionRef.current = after;
       }
-      setValue(next);
+      setSnapshot(historyRef.current.current);
       setPasteNotice(null);
     }
 
@@ -616,7 +617,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       const next = addTableDimension(value, table, dimension);
       if (next === value) return;
       historyRef.current = recordEditorEdit(historyRef.current, next, table.span, table.span);
-      setValue(next);
+      setSnapshot(historyRef.current.current);
     }
 
     function pasteSpreadsheet(range: EditorSelection, text: string) {
@@ -778,7 +779,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingVisualSelectionRef.current = next.selection;
       visualSelectionRef.current = next.selection;
       visualSelectionKnownRef.current = true;
-      setValue(next.markdown);
+      setSnapshot(historyRef.current.current);
       setPasteNotice(null);
     }
 
@@ -1236,7 +1237,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         <div className={"markdown-editor-workspace is-" + mode}>
           {authoringMode === "simple" && mode !== "preview" ? (
             <VisualMarkdownEditor
-              markdown={value} disabled={disabled} spellCheck={spellCheck}
+              markdown={value} spoilerInput={snapshot.spoilerInput} disabled={disabled} spellCheck={spellCheck}
               onTextEdit={updateVisualText}
               onSelection={(selection) => {
                 visualSelectionKnownRef.current = true;

@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { includeVisualWhitespace, type EditorSelection } from "./editor-document";
+import { includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
@@ -23,6 +23,7 @@ interface VisualNode {
 
 interface VisualEditorProps {
   markdown: string;
+  spoilerInput?: EditorSelection;
   disabled?: boolean;
   onTextEdit(
     range: EditorSelection,
@@ -394,7 +395,7 @@ function VisualTextLeaf({
 function VisualNodeView({
   node, markdown, disabled, baseOffset, ...actions
 }: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number } & Pick<
-VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
+VisualEditorProps, "spoilerInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
   const { t } = useTranslation("common");
   const children = node.children?.map((child, index) =>
@@ -459,7 +460,7 @@ VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBacks
     case "text": {
       const parsedRange = sourceRange(node);
       if (!parsedRange) return node.value ?? "";
-      const range = includeVisualWhitespace(markdown, parsedRange);
+      const range = includeVisualWhitespace(markdown, parsedRange, actions.spoilerInput, baseOffset);
       const prefix = markdown.slice(range.start, parsedRange.start);
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
@@ -630,22 +631,24 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         // Empty and typed paragraphs must occupy the same React tree position.
         // A separate trailing placeholder remounted on the first native input,
         // dropping focus (and an in-progress composition) onto document.body.
-        const emptyParagraph = index === segments.length - 1
+        const emptyParagraph = !spoilerBody && index === segments.length - 1
           && (!markdown || markdown.endsWith("\n\n"));
         const offset = segment.source.length;
         const emptySource = !(root.children?.length);
-        // Blank spoiler source may contain the newline immediately before the
-        // closer. The editable placeholder is at body start; don't edit that separator.
-        const blankSpoiler = spoilerBody && /^[\t \r\n]*$/u.test(segment.source);
+        // A blank prose segment starts with a zero-width slot. After typing,
+        // only its authored prefix is editable; its original tail and EOL stay put.
+        const slot = spoilerBody && emptySource ? spoilerBlankLeaf(segment.source,
+          sourceBase + segment.span.start, actions.spoilerInput) : null;
+        const blankEnd = slot ? slot.end - slot.start : offset;
         const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text",
-          value: blankSpoiler ? "" : segment.source,
-          position: {start: {offset: 0}, end: {offset: blankSpoiler ? 0 : offset}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
+          value: segment.source.slice(0, blankEnd),
+          position: {start: {offset: 0}, end: {offset: blankEnd}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
           ...(root.children ?? []), { type: "paragraph", children: [{ type: "text", value: "",
             position: { start: { offset }, end: { offset } } } as VisualNode] },
         ] } : root;
         return <VisualNodeView key={index} node={renderedRoot} markdown={segment.source}
           baseOffset={sourceBase + segment.span.start} disabled={disabled}
-          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} />;
+          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} spoilerInput={spoilerBody ? actions.spoilerInput : undefined} />;
       })}
     </section>
     </visualSpellcheckContext.Provider>
