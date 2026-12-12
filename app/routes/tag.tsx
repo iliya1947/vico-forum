@@ -1,5 +1,6 @@
 import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
+import { discoveryTitleLocale } from "../forum/discovery-title-locale";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -42,10 +43,7 @@ export const loader = forumReadLoader(async function loader({ params, context, r
       topics: page.topics.slice(0,DISCOVERY_PAGE_SIZE).map(({
         id, title, sourceLocale, authorName, authorIdentityKind, postCount, createdAt, section, category, tags,
       }) => ({
-        id, title, sourceLocale,
-        titleDirection: sourceLocale === "und"
-          ? ("auto" as const)
-          : (registry?.find(sourceLocale)?.locale.direction ?? ("auto" as const)),
+        id, title, ...discoveryTitleLocale(sourceLocale, registry),
         authorName: authorIdentityKind === "deleted" ? DELETED_USER_NAME : authorName,
         ...(authorIdentityKind === "deleted" ? { authorIdentityKind } : {}),
         postCount, createdAt, section, category, tags,
