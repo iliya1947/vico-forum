@@ -1507,6 +1507,8 @@ export const canonicalEnglishCatalog = {
     attentionCaseNoLongerPending: message("attentionCaseNoLongerPending", "This case is no longer pending. Refresh the queue.", "Conflict feedback when a moderation task changed."),
     attentionCaseActionFailed: message("attentionCaseActionFailed", "Could not process this case. Please try again.", "Non-conflict moderation operation failure."),
     forumDiscoveryPages: message("forumDiscoveryPages", "Topic list pages", "Accessible label for forum discovery pagination."),
+    forumDiscoveryEmptyPage: message("forumDiscoveryEmptyPage", "There are no entries on this page.", "Empty later page of a public discovery list, not a statement that the whole collection is empty."),
+    forumDiscoveryFirstPage: message("forumDiscoveryFirstPage", "Go to the first page", "Return to the first page of the current public discovery list, keeping the other query parameters."),
     forumDiscoveryCap: message("forumDiscoveryCap", "Only the first {{limit}} items are available here. Open a specific category, section or tag, or narrow your search.", "Notice when a public discovery list reaches its browsing limit.", ["limit"]),
     forumDiscoverySearch: message("forumDiscoverySearch", "Search public topics", "Link from a limited forum discovery list to public topic search."),
     attentionCasePagination: message("attentionCasePagination", "Moderation queue pages", "Accessible label for moderation queue pagination."),
