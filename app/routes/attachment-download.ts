@@ -2,10 +2,10 @@ import type { RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import {
-  AttachmentBucketUnavailableError,
-  attachmentBucketForRequest,
+  privateAttachmentBucketContext,
   attachmentStoreForRequest,
 } from "../forum/attachment-request-context";
+import { AttachmentReadUnavailableError } from "../forum/attachment-r2";
 import { ForumAttachmentDraftConflictError, InvalidForumAttachmentError, isForumAttachmentUuid,
   type ForumAttachmentMetadata } from "../../db/forum-attachments";
 import { ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-forum-attachments";
@@ -63,7 +63,8 @@ export async function loader({ request, params, context }: {
 
 /** Shared download/inline/text policy for the public and independently authorized private path. */
 export async function deliverAttachment(
-  context: RouterContextProvider, attachment: ForumAttachmentMetadata, view: string | null,
+  context: RouterContextProvider, attachment: Pick<ForumAttachmentMetadata, "objectKey" | "byteSize" | "fileName" | "detectedType">,
+  view: string | null, delivery: "ordinary" | "protected" = "ordinary",
 ): Promise<Response> {
   try {
     // Restrict inline rendering to signatures verified by the upload gate.
@@ -75,10 +76,17 @@ export async function deliverAttachment(
     const textPreview = view === "text" && attachment.detectedType === "text"
       && attachment.byteSize <= 1_000_000;
     if (view && !raster && !textPreview) return failure(404);
-    const bucket = attachmentBucketForRequest(context);
-    const object = await bucket.get(attachment.objectKey, {
-      range: { offset: 0, length: attachment.byteSize },
-    });
+    const bucket = context.get(privateAttachmentBucketContext);
+    if (!bucket) return failure(503);
+    const key = attachment.objectKey;
+    const range = { offset: 0, length: attachment.byteSize };
+    let object;
+    try {
+      object = await bucket.get(key, { range });
+    } catch (error) {
+      if (error instanceof AttachmentReadUnavailableError) return failure(503);
+      throw error;
+    }
     if (!object?.body) return failure(503);
     if (object.size !== attachment.byteSize) {
       void object.body.cancel().catch(() => {});
@@ -94,8 +102,9 @@ export async function deliverAttachment(
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch (error) {
-    if (error instanceof AttachmentBucketUnavailableError) return failure(503);
-    return failure(503);
+  } catch {
+    if (delivery === "ordinary") return failure(503);
+    console.error("Unexpected protected attachment delivery failure");
+    return failure(500);
   }
 }
