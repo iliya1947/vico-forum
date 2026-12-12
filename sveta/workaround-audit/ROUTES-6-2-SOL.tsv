@@ -1,0 +1,87 @@
+path	snapshot	static_status	checked_entry_boundary	downstream_open	runtime_status
+app/routes/locale-negotiation.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–17 locale negotiation + 307	transport/cookie precedence	NOT_EXECUTED
+app/routes/auth-api.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	9–14 both handlers via request auth runtime	native Better Auth/provider hooks	NOT_EXECUTED
+app/routes/attachment-upload.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	103–154,156–313 context/active admission, bounded upload/cancel/result	full upload/retry/calculated length/real R2	NOT_EXECUTED
+app/routes/attachment-download.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	27–61,65–101 public current vs own draft; typed range/CD/no-store; bad size cancels	stream settlement/real R2	NOT_EXECUTED
+app/routes/api.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	1–7 404 both handlers	actual HTTP dispatch	NOT_EXECUTED
+app/routes/locale-boundary.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	33–68,72–189,193–208 safe degraded locale, no-store, optional actor/count, shell	SSR/hydration/data transport	NOT_EXECUTED
+app/routes/home.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	14–34 counts required, outage presence nullable/no-store	actual locks/counters/browser	NOT_EXECUTED
+app/routes/category.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	25–55,59–208,211–242 Help public/personal mode, rights, viewer snapshot, ordinary paging	all mode SQL and composition	NOT_EXECUTED
+app/routes/section.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	18–31,34–83,86–97 public title metadata, private read/create hints, 51→50	revalidation/authoring/overflow	NOT_EXECUTED
+app/routes/topic.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	39–56,59–337,340–370 window/visibility/language/account/actions	full routes-to-terminal writes, editor/attachments	NOT_EXECUTED
+app/routes/complaint-submit.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	16–85 same-origin/current actor, body limits, target/revision, receipt	parallel dedup/budget/evidence snapshot	NOT_EXECUTED
+app/routes/complaint-priority-settings.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	10–35 separate priority grant, atomic complete weights CAS	stale viewer/409 browser	NOT_EXECUTED
+app/routes/complaint-triage.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	10–29 reviewer/actor-bound priority case/version and view	lease and stale version	NOT_EXECUTED
+app/routes/complaint-activity.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–16 reviewer-and-actor POST, GET 405	browser timer/expiry	NOT_EXECUTED
+app/routes/complaint-review.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	14–74 scoped case, note/decision bounds, revalidation and viewer	note draft race/append concurrency	NOT_EXECUTED
+app/routes/complaint-history.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–18 reviewer/strict page/timeline; no mounted viewer check	all source types/cursors and actor transition	NOT_EXECUTED
+app/routes/complaint-result.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–90 fresh participant, initial/effective outcome, actor-bound appeal	quotas/receipt races	NOT_EXECUTED
+app/routes/complaint-appeal-review.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	13–52 independent reviewer case+appeal and scoped outcome	all ACL/transition/UI cases	NOT_EXECUTED
+app/routes/complaint-appeal-context.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–25 distinct appeal reviewer/case/post, source direction	all hidden/context membership combinations	NOT_EXECUTED
+app/routes/complaint-appeal-evidence.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–26 scoped appeal R2 result, sandbox/no-store, bad length not canceled	real stream/settlement	NOT_EXECUTED
+app/routes/complaint-review-context.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	9–23 fresh reviewer/case/post, source direction	all visible/hidden DTO cases	NOT_EXECUTED
+app/routes/complaint-review-evidence.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–30 fresh reviewer evidence, sandbox/no-store, bad length not canceled	real R2/stream	NOT_EXECUTED
+app/routes/post-edit.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	11–31 fresh own post + public topic/post lookup, redirect only	actual editor mount/restrictions	NOT_EXECUTED
+app/routes/search.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	17–68 NFKC/control/length/public SQL/known direction	runtime ranking/collation and RTL	NOT_EXECUTED
+app/routes/popular.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	15–51 3 bounded lists, subtitle lacks source metadata	future-clock cutoff and RTL browser	NOT_EXECUTED
+app/routes/unanswered.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	17–51 visible zero-reply path, 51→50, lang/dir	actual data consistency/keyboard	NOT_EXECUTED
+app/routes/unread.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	18–59 private actor, first unread anchor, 51→50	chronology/ties/window, RTL	NOT_EXECUTED
+app/routes/bookmarks.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	14–84 own list/strict cursor/redaction, missing mounted viewer binding in view	native/client/multi-tab/reset/stale removal	NOT_EXECUTED
+app/routes/filters.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–89 strict tab/cursor/private pairs, header-gated views	delayed receipt and concurrent re-add	NOT_EXECUTED
+app/routes/profile.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	46–99,102–176,182–253 public-safe profile, private sections, bound Block/save receipts	all section errors/paging/native cookie	NOT_EXECUTED
+app/routes/owner-deactivate.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	14–34,35–70,74–94 exact Owner, strict same-origin post, safe uncertainty	rollback/fresh sessions	NOT_EXECUTED
+app/routes/account-measures.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	10–33 own summary only	expired/overlap plus mounted actor	NOT_EXECUTED
+app/routes/account-measure.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	13–51 own exact detail and guarded appeal	runtime expiry/quota/Unicode	NOT_EXECUTED
+app/routes/credential-sign-in.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–22 private and safe return, delegated credential view	full Google/credential/session	NOT_EXECUTED
+app/routes/credential-sign-up.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–35 independent available/closed/outage policy DTO	email/challenge/mail/provider	NOT_EXECUTED
+app/routes/forgot-password.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	9–49 private client request, hydration gate, generic unavailable label issue	real endpoint/mail+provider	NOT_EXECUTED
+app/routes/reset-password.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	7–64 memory proof, explicit submit, late replacement preserved	expiration/authority/mail/session result	NOT_EXECUTED
+app/routes/verify-email.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–79 strip token from URL/loader; inspect then explicit confirm	all Browser/mail outcomes	NOT_EXECUTED
+app/routes/resend-verification.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	9–54 safe return + JS resend, SSR enabled form no server action	pre-hydration and live mail	NOT_EXECUTED
+app/routes/settings.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	13–43 authenticated shell; exact Owner link	actor transitions	NOT_EXECUTED
+app/routes/settings-forum.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	34–99,102–172 exact Owner, canonical writer, CAS/conflict/no-op	rollback/reload and concurrent owner data	NOT_EXECUTED
+app/routes/settings-user.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	30–95,101–215 viewer settings, registry gate, locale save receipt	hydration, browser storage, locale races	NOT_EXECUTED
+app/routes/settings-account.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	32–72,88–139,156–248 dual user/session guard, auth runtime, controlled DTO	all session/confirmation and mail branches	NOT_EXECUTED
+app/routes/settings-privacy.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	23–96,99–145 actor-bound native checkbox and true DB write	parallel sessions + lost commits	NOT_EXECUTED
+app/routes/settings-administrator.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	24–66,88–179 Admin or Attention projection/prefs; permissive signal group map	role transitions and browser storage	NOT_EXECUTED
+app/routes/presence.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	11–35 same-origin active heartbeat, privacy check	timers/cross-tab/visibility	NOT_EXECUTED
+app/routes/notifications.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	24–82,86–98,103–159 own notifications/edit+open anchors, redacted hidden targets and scoped page	back+revalidation and parallel writes	NOT_EXECUTED
+app/routes/mentions.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	7–31 current session/bounded search/user id+name DTO	debounce/collation/accessibility	NOT_EXECUTED
+app/routes/attention.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	49–218,221–311,314–320 mode-specific admission, actor-bound responses, no-store	all fault/permission/writes in real queues	NOT_EXECUTED
+app/routes/tags.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	15–38 visible tags/paging, no-store	actual tag normalization/topology	NOT_EXECUTED
+app/routes/tag.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	11–18,21–54 bounded visible topic discovery and 404; no original title locale	separate-read visibility and RTL	NOT_EXECUTED
+app/routes/admin-users.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	11–33 current distinct Users rights, bounded user DTO	exact search/aliases/cursor/role transition	NOT_EXECUTED
+app/routes/admin-measures.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	16–46,48–67 current manager, target xor queue, create→redirect	expiry fallback and actor/cursor	NOT_EXECUTED
+app/routes/admin-measure.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	15–30,32–66 fresh manager/issuer, versioned change/lift/resolve	no-op status/expiry/intents in browser	NOT_EXECUTED
+app/routes/admin-user.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	10–23 fresh Users permission, guarded canonical redirect only	deep-link/document	NOT_EXECUTED
+app/routes/admin-forum.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	5–13 guarded browse/create category	structure lock/full write path	NOT_EXECUTED
+app/routes/admin-forum-destinations.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	5–18 inline readId correlation, guarded bounded destinations	cancellation and stale reads	NOT_EXECUTED
+app/routes/admin-topic-move.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–25 dual authority and move-context loader; no direct writer	canonical mutation transport and visibility races	NOT_EXECUTED
+app/routes/admin-forum-content.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–81 fresh visibility grant, hidden queue bounded	retained cursor/account switch	NOT_EXECUTED
+app/routes/admin-category.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–15 fresh Admin Forum, exact category/sections and write binding	all rename/reorder SQL/browser	NOT_EXECUTED
+app/routes/admin-section.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–15 fresh Admin Forum, exact section/topics and write binding	move/reparent/rename SQL/browser	NOT_EXECUTED
+app/routes/admin-topic.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	19–143 fresh Admin Forum and individual capabilities, bounded visible topic, current translations/actor	all quick actions/paged UI	NOT_EXECUTED
+app/routes/admin-forum-inspect.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	18–63 protected hidden inspection + history grant, broad-503 finding	hidden immutable event ancestry and restore	NOT_EXECUTED
+app/routes/admin-forum-hidden-attachment.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	16–46 independent fresh visibility + exact resource read, shared download, broad-503 finding	actual body transport	NOT_EXECUTED
+app/routes/admin-history.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–36 independent History grant/bigint cursor/DTO/no-store	concurrent position allocation and stale actor shell	NOT_EXECUTED
+app/routes/admin.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	15–45 fresh access, measures-only no counts, unavailable≠empty	complete role/error matrix	NOT_EXECUTED
+app/routes/super-admin.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–24 exact Owner before query; viewer/current sources/coverage	all source timeout and recent coverage edge	NOT_EXECUTED
+app/routes/super-admin-monitoring.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–13 exact Owner navigation, no additional domain read	browser links	NOT_EXECUTED
+app/routes/super-admin-system.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	12–36 exact Owner typed outage, viewer and current/recorded values	real clocks/providers/recording	NOT_EXECUTED
+app/routes/super-admin-accounts.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–12 delegates exact Owner SA02 loader before read; accounts projection	session/clock/source runtime	NOT_EXECUTED
+app/routes/super-admin-security.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–12 delegates exact Owner SA02 loader before read; Security projection	retained evidence provenance	NOT_EXECUTED
+app/routes/super-admin-forum.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–10 delegates exact Owner native-area helper	native analytics source proof	NOT_EXECUTED
+app/routes/super-admin-background.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–21 exact Owner; private task and cleanup sources	dual-source sequential fault/recording	NOT_EXECUTED
+app/routes/super-admin-localization.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–20 exact Owner; private fixed localization DTO	stored versions/actual dedicated DB	NOT_EXECUTED
+app/routes/super-admin-integrations.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–15 exact Owner; bounded retained evidence, not live calls	external provider/config acceptance	NOT_EXECUTED
+app/routes/super-admin-data.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–15 exact Owner; current compatibility/retention DTO	real permissions/source and timestamps	NOT_EXECUTED
+app/routes/super-admin-files.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	8–19 exact Owner; metadata/history summaries, no actual GET R2 probe	storage measurement/retained timing	NOT_EXECUTED
+app/routes/super-admin-administration.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–10 delegates exact Owner native-area helper	hierarchy and expiry monitoring	NOT_EXECUTED
+app/routes/super-admin-moderation.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–10 delegates exact Owner native-area helper	actual eligible complaint/help cohorts	NOT_EXECUTED
+app/routes/super-admin-notifications.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	6–10 delegates exact Owner native-area helper	first-read clocks and missing target truth	NOT_EXECUTED
+app/routes/super-admin-monitor-history.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	20–56 exact Owner + area/monitor match + closed filters/cursor	all row tie/filter/paging variants	NOT_EXECUTED
+app/routes/super-admin-events.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	14–33 exact Owner + closed global filters/cursor	real history ordering/retention	NOT_EXECUTED
+app/routes/super-admin-infrastructure.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	7–21 exact Owner, intentional unmeasured Stage 6	not implemented, not an error/read claim	NOT_EXECUTED
+app/routes/authorization-admin.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	22–55,58–90,97–101 fresh read manager + exact Owner mutation and same-origin	all role/override/rollback and mounted form	NOT_EXECUTED
+app/routes/under-development.tsx	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	11–31 intentional pre-release links and guarded legacy Users redirect	public-release removal	NOT_EXECUTED
+app/routes/not-found.ts	00519eb6b26eee4fe212185142b5db96ca57b0f4	ENTRY_TRACE_ONLY	1–5 local catch-all 404 and existing error UI	browser/HTTP status	NOT_EXECUTED

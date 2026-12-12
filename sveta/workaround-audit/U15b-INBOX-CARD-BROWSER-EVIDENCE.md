@@ -1,0 +1,7 @@
+# U15b — layout and accessible names of Inbox cards
+
+Pin 00519eb6b26eee4fe212185142b5db96ca57b0f4. Real server-rendered Inbox markup and CSS, English, local off-network Chromium 158. Four widths by four ordinary/system projections. Synthetic neutral unavailable projection only; no hidden metadata.
+
+- At viewport 1280px, unavailable ordinary card width was 1200px, but the neutral message occupied the 52px avatar grid track; label client width 31px vs scroll width 149px with clipped overflow/ellipsis. Date wrapped over 5 rects/lines. At 833px also clips; 832px and 390px controls show label/date in full. Normal reply and system decision layouts fit at all tested widths; no date or state overlap observed.
+- Computed accessibility tree: reply and mention about the same topic both “Open reply: Ordinary topic” despite different actors/read states; unavailable “Open reply: Content unavailable”; complaint decision “Open reply: Complaint decision”. Distinct from layout: full neutral text included in accessible name despite visual clipping, but the action verb mislabels non-reply targets. This measures browser-accessible name, not actual screen-reader speech or conformance claim.
+- Sources: styles.css:3881–3902,3948–3975,3997–4039 and views.tsx:479–510. Matrix result SHA-256 8e9c2e4dbea67a965c960877f8dcf48bf48b6bc1ab1167420b6db10ee1577709. No hydration, production, CI, external or tracked writes.
