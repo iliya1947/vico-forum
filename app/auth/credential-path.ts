@@ -71,6 +71,20 @@ export function verificationReturnPath(locale: string, requested: string | null)
   return root;
 }
 
+/** Preserve only a single path already allowed for the recovery form. */
+export function recoveryLocaleSearch(locale: string, targetLocale: string, search: string): string {
+  const values = new URLSearchParams(search).getAll("returnTo");
+  if (values.length !== 1) return "";
+  const oldRoot = `/${encodeURIComponent(locale)}`;
+  const requested = values[0];
+  if (requested !== oldRoot && !requested.startsWith(oldRoot + "/")) return "";
+  const path = verificationReturnPath(locale, requested);
+  if (path === oldRoot && requested.split(/[?#]/, 1)[0] !== oldRoot) return "";
+  const newRoot = `/${encodeURIComponent(targetLocale)}`;
+  const remapped = verificationReturnPath(targetLocale, newRoot + path.slice(oldRoot.length));
+  return "?" + new URLSearchParams({ returnTo: remapped }).toString();
+}
+
 export function verificationPagePath(locale: string, mode: "resend-verification" | "verify-email", returnTo: string): string {
   return `/${encodeURIComponent(locale)}/${mode}?returnTo=${encodeURIComponent(verificationReturnPath(locale, returnTo))}`;
 }

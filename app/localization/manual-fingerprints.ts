@@ -1533,6 +1533,8 @@ export const reviewedCommonFingerprints = {
   attentionCaseNoLongerPending: "3442137e7d6210942788ebd4d3fb20052257fe3e15c5ec08bb6e4fc096152189",
   attentionCaseActionFailed: "e5f298c99fdda42cd3f5cba103680ecd16973e53b9ef3faaa45560a4d9998072",
   forumDiscoveryPages: "7f956bbd3185800f6ee2d7846045c7be57f2a5e8c4b9e0c45c936ad940db18c8",
+  forumDiscoveryEmptyPage: "0dcb9de593ac090380a44f2d78f999bfcf083020b82aeb2d6c6394ad05040c50",
+  forumDiscoveryFirstPage: "34b7738f27c9a8ef714daf17f38023b20c11020aaeff76aa96af9d4dbbfe1545",
   forumDiscoveryCap: "a084e0dd9350beb9b3e03819926f43010917e0da1c0d9a8f6ea18a63e9035997",
   forumDiscoverySearch: "b8d3499183989795839be6e0a86afcb17c474d53f0f49332420e6a430991b0e2",
   attentionCasePagination: "6b75fc094fd87397c8cc187336a69594b16a5fcd51e37017217c08ffa898d79d",
