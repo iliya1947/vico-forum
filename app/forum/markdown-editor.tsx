@@ -42,8 +42,9 @@ import {
   escapeVisualMarkdownText,
   restoreVisualDomSelection,
 } from "./visual-markdown-editor";
-import { addTableDimension, spreadsheetToMarkdown, type MarkdownTable } from "./technical-markdown";
-import { useHeaderAuthUser } from "../auth/auth-controls";
+import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
+import { TableCellSourceDialog } from "./visual-table-cell";
+import { useHeaderAuthUser, useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import { clipboardPlainToMarkdown } from "./clipboard-markdown";
 import { useEditorAttachments } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
@@ -204,6 +205,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const historyRef = useRef(createEditorHistory(defaultValue));
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
+    const sessionStamp = useHeaderAuthSessionStamp();
+    const [cellSource, setCellSource] = useState<{
+      markdown: string; address: TableCellAddress; origin: HTMLTableCellElement;
+    } | null>(null);
+    const cellFocus = useRef<HTMLTableCellElement | null>(null);
     const previousScopeRef = useRef(editorScope);
     const asyncGeneration = useRef(0);
     const clipboardGeneration = useRef(0);
@@ -290,6 +296,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
     function cancelEditing(afterPublication = false) {
+      setCellSource(null);
       clipboardGeneration.current++;
       asyncGeneration.current++;
       publicationPreparingRef.current = false;
@@ -472,6 +479,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    useLayoutEffect(() => {
+      setCellSource(null);
+      cellFocus.current = null;
+    }, [editorScope, sessionStamp, clipboardTargetKey, defaultValue, initialPublishedRevisionId, authoringMode, mode]);
     useLayoutEffect(() => () => { clipboardGeneration.current++; },
       [value, clipboardTargetKey, authoringMode, mode, fullScreen, codeLanguage]);
 
@@ -776,6 +787,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingVisualSelectionRef.current = null;
       restoreVisualSelection(pending);
     }, [value, authoringMode, mode]);
+
+    useLayoutEffect(() => {
+      if (!cellSource && cellFocus.current?.isConnected) {
+        cellFocus.current.querySelector<HTMLElement>("input, [data-edit-cell]")?.focus();
+      }
+      cellFocus.current = null;
+    }, [cellSource]);
 
     function replaceSelection(
       prefix: string,
@@ -1171,6 +1189,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               onBackspaceParagraph={backspaceVisualParagraph}
               onEditTechnical={(range) => switchAuthoring("advanced", range)}
               onReplaceRange={replaceSourceRange}
+              onOpenCellSource={(address, origin) => {
+                if (!disabled && !publicationPending && !publicationPreparingRef.current && !publicationPreparedRef.current
+                  && historyRef.current.current.markdown === value) setCellSource({ markdown: value, address, origin });
+              }}
               onTableDimension={extendTable}
               onPasteTable={pasteSpreadsheet}
               onPastePlain={(range, plain) => replaceSourceRange(range,
@@ -1290,6 +1312,21 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           {actions ? <div className="markdown-editor-actions">{actions}</div> : null}
         </div>
       </div>
+      {cellSource ? <TableCellSourceDialog
+        original={cellSource.markdown.slice(cellSource.address.range.start, cellSource.address.range.end)}
+        disabled={disabled || publicationPending}
+        onDismiss={() => {
+          cellFocus.current = cellSource.origin;
+          setCellSource(null);
+        }}
+        onApply={(draft) => {
+          if (disabledRef.current || publicationPending || publicationPreparingRef.current
+            || publicationPreparedRef.current || value !== cellSource.markdown || historyRef.current.current.markdown !== value) return "editorCellSourceStale";
+          if (!validTableCellSourceEdit(value, cellSource.address, draft)) return "editorCellSourceInvalid";
+          replaceSourceRange(cellSource.address.range, draft);
+          return null;
+        }}
+      /> : null}
       </ForumInlineAttachmentProvider>
     );
   },

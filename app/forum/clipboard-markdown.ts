@@ -68,7 +68,34 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     return element.textContent ?? "";
   }
   function children(node: Node): string {
-    return [...node.childNodes].map(convert).join("");
+    const parts: string[] = [];
+    let literal = "";
+    function flushText() {
+      if (!literal) return;
+      // Encode complete literal lines, never the Markdown emitted by elements.
+      // One reference preserves a code-width indent as prose and also keeps
+      // leading whitespace inside a real formatting delimiter representable.
+      parts.push(literal.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&")
+        .replace(/^(?: {4}| {0,3}\t)/gmu, indent => (indent[0] === "\t" ? "&#9;" : "&#32;") + indent.slice(1)));
+      literal = "";
+    }
+    function append(child: Node) {
+      if (child.nodeType === 3) { literal += child.nodeValue ?? ""; return; }
+      if (child.nodeType !== 1) return;
+      const element = child as Element;
+      const name = element.tagName.toLowerCase();
+      // These elements do not start a Markdown run. A literal indent may span
+      // any number of their children or following sibling text nodes.
+      if (["span", "li", "tbody", "thead"].includes(name)) {
+        for (const nested of element.childNodes) append(nested);
+        return;
+      }
+      flushText();
+      parts.push(convert(element, name));
+    }
+    for (const child of node.childNodes) append(child);
+    flushText();
+    return parts.join("");
   }
   function listItems(element: Element, ordered: boolean): string {
     const items = [...element.children].filter((child) => child.tagName.toLowerCase() === "li");
@@ -94,16 +121,7 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     }
     return "\n\n" + serializeTable(values[0]!, values.slice(1)) + "\n\n";
   }
-  function convert(node: Node): string {
-    // Encode HTML text nodes before adding structural Markdown from elements.
-    // Punctuation in a text node must stay literal at any composed line boundary.
-    if (node.nodeType === 3) {
-      return (node.nodeValue ?? "").replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&")
-        .replace(/^(?: {4}| {0,3}\t)/gmu, prefix => (prefix[0] === "\t" ? "&#9;" : "&#32;") + prefix.slice(1));
-    }
-    if (node.nodeType !== 1) return "";
-    const element = node as Element;
-    const name = element.tagName.toLowerCase();
+  function convert(element: Element, name: string): string {
     if (["script", "style", "svg", "iframe", "object", "embed", "form", "img"].includes(name)) {
       valid = false;
       return "";
@@ -131,9 +149,7 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     if (name === "blockquote") return "\n\n" + inner().trim().split("\n").map((line) => "> " + line).join("\n") + "\n\n";
     if (name === "ul") return listItems(element, false);
     if (name === "ol") return listItems(element, true);
-    if (name === "li") return inner();
     if (name === "table") return table(element);
-    if (["tbody", "thead", "span"].includes(name)) return inner();
     valid = false;
     return inner();
   }
