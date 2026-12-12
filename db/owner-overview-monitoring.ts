@@ -182,7 +182,7 @@ export class PostgresOwnerOverview {
       }catch{recording="unavailable";}
       if(system)for(const m of system.monitors)try{
         const recorded=await new PostgresOwnerSystemHistory(this.web).recordObservation({monitorKey:m.key,resourceScope:"global",source:m.source,schemaVersion:1,quality:"measured",value:m.values});
-        trackRecording(m.key,recorded.observedAt);
+        if(recorded.inserted)trackRecording(m.key,recorded.observedAt);
       }catch{recording="unavailable";}
     }else recording="unavailable";
     const areas:OverviewArea[]=Object.keys(OWNER_MONITORS).map(name=>{
