@@ -200,4 +200,5 @@
 - [Публичный профиль и онлайн](DISCOVERY-CANDIDATES-U16-2026-12-11.md)
 - [Обзор и журнал Owner](DISCOVERY-CANDIDATES-U29-2026-12-11.md)
 - [Вход, восстановление и языки интерфейса](DISCOVERY-CANDIDATES-U17-U30-2026-12-11.md)
+- [Настройки аккаунта](DISCOVERY-CANDIDATES-U18-2026-12-11.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
