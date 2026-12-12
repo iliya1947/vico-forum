@@ -23,17 +23,17 @@ import {
   longestBacktickRun,
   recordEditorEdit,
   removeAttachmentImages,
-  replaceAttachmentImageId,
+  replaceEditorAttachmentId,
   redoEditorEdit,
   rememberEditorSelection,
   sourceOffsetToTextareaOffset,
   setParagraphDirection,
   type ParagraphDirection,
-  type EditorHistory,
   textareaMarkdown,
   textareaOffsetToSourceOffset,
   undoEditorEdit,
   type EditorSelection,
+  type EditorSnapshot,
 } from "./editor-document";
 import { mentionTokenAtCaret, mentionProfileLink, type MentionToken } from "./mentions";
 import { forumProfilePath } from "./paths";
@@ -41,6 +41,7 @@ import {
   VisualMarkdownEditor,
   escapeVisualMarkdownText,
   restoreVisualDomSelection,
+  visualDomSelection,
 } from "./visual-markdown-editor";
 import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
 import { TableCellSourceDialog } from "./visual-table-cell";
@@ -84,9 +85,9 @@ export interface MarkdownEditorProps {
   }>;
 }
 
-interface PendingSelection {
-  start: number;
-  end: number;
+interface PendingSelection extends EditorSelection {
+  // Retry moves an existing range, not keyboard focus. Consume only on its own commit.
+  retry?: { snapshot: EditorSnapshot; owner: Element; direction?: HTMLTextAreaElement["selectionDirection"] };
 }
 
 type EditorMode = "write" | "preview" | "split";
@@ -203,6 +204,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const previewRef = useRef<HTMLElement>(null);
     const pendingSelectionRef = useRef<PendingSelection | null>(null);
     const historyRef = useRef(createEditorHistory(defaultValue));
+    const [excludedAttachments, setExcludedAttachments] = useState<readonly string[] | undefined>(undefined);
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const sessionStamp = useHeaderAuthSessionStamp();
@@ -225,6 +227,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingVisualSelectionRef.current = null;
       pendingSelectionRef.current = null;
       historyRef.current = createEditorHistory(defaultValue);
+      setExcludedAttachments(undefined);
       setValue(defaultValue);
       setPasteNotice(null);
       setFindOpen(false);
@@ -256,15 +259,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setValue(next);
     }
 
-    function removeImage(id: string) {
+    function removeImage(id: string, recoverable: boolean) {
       const source = historyRef.current.current.markdown;
       const next = removeAttachmentImages(source, id);
 
-      if (next === source) return;
+      const oldExclusions = historyRef.current.current.excludedAttachments;
+      const exclusions = recoverable ? [...(oldExclusions ?? []), id] : oldExclusions;
+      if (next === source && !recoverable) return;
       const oldSelection = historyRef.current.current.selection;
       const pos = Math.min(oldSelection.start, next.length);
       const after = { start: pos, end: pos };
-      historyRef.current = recordEditorEdit(historyRef.current, next, oldSelection, after);
+      historyRef.current = recordEditorEdit(historyRef.current, next, oldSelection, after, exclusions);
+      setExcludedAttachments(exclusions);
       if (authoringMode === "simple") {
         visualSelectionRef.current = after;
         visualSelectionKnownRef.current = true;
@@ -276,11 +282,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     function replaceImage(oldId: string, newId: string) {
-      const rewrite = (snapshot: EditorHistory["current"]) => ({ ...snapshot,
-        markdown: replaceAttachmentImageId(snapshot.markdown, oldId, newId) });
       const history = historyRef.current;
-      historyRef.current = { current: rewrite(history.current), past: history.past.map(rewrite), future: history.future.map(rewrite) };
-      setValue(historyRef.current.current.markdown);
+      if (value !== history.current.markdown || authoringMode !== authoringModeRef.current) return false;
+      const textarea = textareaRef.current;
+      const simple = authoringMode === "simple";
+      const surface = simple ? editorRef.current?.querySelector<HTMLElement>('[data-authoring="simple"]') : null;
+      const selection = window.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      const inSurface = !!range && !!surface && (surface.contains(range.startContainer) || surface.contains(range.endContainer));
+      const known = inSurface || visualSelectionKnownRef.current;
+      // A toolbar can own focus while the editor still owns a previously reported range.
+      // Never turn an unmappable or never-observed Simple range into an invented caret.
+      let observed: EditorSelection | null = null;
+      if (simple) observed = inSurface ? visualDomSelection(surface, value) : known ? visualSelectionRef.current : null;
+      else if (textarea && textarea.value === textareaMarkdown(value)) observed = textareaSourceSelection(value);
+      const next = replaceEditorAttachmentId(observed ? rememberEditorSelection(history, observed) : history, oldId, newId);
+      if (!next) return false;
+      historyRef.current = next;
+      pendingSelectionRef.current = null;
+      pendingVisualSelectionRef.current = null;
+      const mapped = next.current.selection;
+      if (simple) {
+        // Retry changes source identity, not the user's visual focus or selection direction.
+        visualSelectionKnownRef.current = known;
+        visualSelectionRef.current = observed ? mapped : null;
+      } else if (textarea && observed && next.current.markdown !== value) {
+        pendingSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner: textarea, direction: textarea.selectionDirection } };
+      }
+      setExcludedAttachments(next.current.excludedAttachments);
+      setValue(next.current.markdown);
+      return true;
     }
 
     const attachments = useEditorAttachments({
@@ -289,6 +320,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       disabled: disabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
       publishedAttachments: existingInlineAttachments,
+      excludedAttachments,
       insertImage,
       removeImage,
       replaceImage,
@@ -305,6 +337,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
       });
       historyRef.current = createEditorHistory(defaultValue);
+      setExcludedAttachments(undefined);
       setValue(defaultValue);
       visualSelectionRef.current = null;
       visualSelectionKnownRef.current = false;
@@ -394,6 +427,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function textareaSourceSelection(source = value): EditorSelection {
       const textarea = textareaRef.current;
+      const pending = pendingSelectionRef.current;
+      if (pending?.retry && pending.retry.owner === textarea && document.activeElement !== textarea
+        && pending.retry.snapshot === historyRef.current.current && pending.retry.snapshot.markdown === source) {
+        return { start: pending.start, end: pending.end };
+      }
       const displayedLength = textareaMarkdown(source).length;
       const start = textarea?.selectionStart ?? displayedLength;
       const end = textarea?.selectionEnd ?? start;
@@ -475,6 +513,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         pendingVisualSelectionRef.current = null;
       }
       if (mode === "preview") setMode("write");
+      setExcludedAttachments(next.current.excludedAttachments);
       setValue(next.current.markdown);
     }
     const [codeLanguage, setCodeLanguage] = useState("");
@@ -757,15 +796,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     useLayoutEffect(() => {
       const pending = pendingSelectionRef.current;
       const textarea = textareaRef.current;
-      if (!pending || !textarea || mode === "preview" || authoringMode !== "advanced") return;
-
+      if (!pending) return;
+      if (pending.retry) {
+        const { snapshot, owner, direction } = pending.retry;
+        const focus = document.activeElement;
+        const apply = () => {
+          if (pendingSelectionRef.current !== pending) return;
+          pendingSelectionRef.current = null;
+          if (historyRef.current.current !== snapshot || owner !== textarea || !textarea?.isConnected
+            || textarea.value !== textareaMarkdown(snapshot.markdown) || authoringModeRef.current !== "advanced"
+            || document.activeElement !== focus) return;
+          textarea.setSelectionRange(sourceOffsetToTextareaOffset(value, pending.start),
+            sourceOffsetToTextareaOffset(value, pending.end), direction);
+        };
+        if (focus === textarea) { apply(); return; }
+        // Removing Retry's focused row can reset a blurred textarea's selection at the
+        // end of this click. Apply once after that, without taking focus or replaying stale work.
+        const timer = window.setTimeout(apply, 0);
+        return () => {
+          window.clearTimeout(timer);
+          if (pendingSelectionRef.current === pending) pendingSelectionRef.current = null;
+        };
+      }
+      if (!textarea || mode === "preview" || authoringMode !== "advanced") return;
       textarea.focus();
       textarea.setSelectionRange(
         sourceOffsetToTextareaOffset(value, pending.start),
         sourceOffsetToTextareaOffset(value, pending.end),
       );
       pendingSelectionRef.current = null;
-    }, [mode, value, authoringMode]);
+    }, [mode, value, authoringMode, editorScope, sessionStamp, defaultValue, initialPublishedRevisionId, disabled, publicationPending]);
 
     function restoreVisualSelection(selection: EditorSelection) {
       const editor = editorRef.current;
