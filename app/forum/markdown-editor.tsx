@@ -281,9 +281,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function replaceImage(oldId: string, newId: string) {
       const next = replaceEditorAttachmentId(historyRef.current, oldId, newId);
+      if (!next) return false;
       historyRef.current = next;
       setExcludedAttachments(next.current.excludedAttachments);
       setValue(next.current.markdown);
+      return true;
     }
 
     const attachments = useEditorAttachments({

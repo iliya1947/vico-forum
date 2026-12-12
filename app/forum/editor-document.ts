@@ -34,12 +34,23 @@ type PositionedNode = {
   type: string;
   url?: string;
   identifier?: string;
+  alt?: string | null;
+  title?: string | null;
   data?: { hProperties?: Record<string, unknown> };
   position?: { start: { offset?: number }; end: { offset?: number } };
   children?: PositionedNode[];
 };
 
-/** Walk the same independent prose, spoiler-body and table-cell scopes as the renderer. */
+/** Preview parses each of these scopes independently; definitions do not cross their boundaries. */
+function visitAttachmentScopes(source: string, visit: (source: string, offset: number, cell: boolean) => void, offset = 0) {
+  for (const segment of segmentTechnicalMarkdown(source)) {
+    if (segment.kind === "spoiler") visitAttachmentScopes(segment.body, visit, offset + segment.bodyStart);
+    else if (segment.kind === "table") {
+      for (const cell of [...segment.headers, ...segment.rows.flat()]) visit(cell.text, offset + cell.span.start, true);
+    } else visit(segment.source, offset + segment.span.start, false);
+  }
+}
+
 export function removeAttachmentImages(markdown: string, attachmentId: string): string {
   const ranges: EditorSelection[] = [];
   function collect(root: PositionedNode, offset: number) {
@@ -61,17 +72,9 @@ export function removeAttachmentImages(markdown: string, attachmentId: string): 
       }
     }
   }
-  function rendered(source: string, offset: number) {
-    for (const segment of segmentTechnicalMarkdown(source)) {
-      if (segment.kind === "spoiler") rendered(segment.body, offset + segment.bodyStart);
-      else if (segment.kind === "table") {
-        for (const cell of [...segment.headers, ...segment.rows.flat()]) {
-          collect(parseTableCellMarkdown(cell.text) as PositionedNode, offset + cell.span.start);
-        }
-      } else collect(parseForumMarkdown(segment.source) as PositionedNode, offset + segment.span.start);
-    }
-  }
-  rendered(markdown, 0);
+  visitAttachmentScopes(markdown, (source, offset, cell) => {
+    collect(cell ? parseTableCellMarkdown(source) : parseForumMarkdown(source), offset);
+  });
   for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) {
     markdown = markdown.slice(0, start) + markdown.slice(end);
   }
@@ -79,62 +82,117 @@ export function removeAttachmentImages(markdown: string, attachmentId: string): 
 }
 
 
-/** Re-key only active image destinations (including reference definitions), never code/labels. */
-export function replaceAttachmentImageId(markdown: string, oldId: string, newId: string): string {
-  if (!/^[0-9a-f-]{36}$/iu.test(oldId) || !/^[0-9a-f-]{36}$/iu.test(newId)) return markdown;
-  const destinations = new WeakMap<object, EditorSelection>();
-  // Keep the parser's normal destination buffering/decoding, recording its exact
-  // source token instead of searching labels/titles for destination-like text.
-  const captureDestination: Handle = function (token) {
-    const node = this.stack.at(-1);
-    if (node?.type === "image" || node?.type === "definition") {
-      destinations.set(node, { start: token.start.offset, end: token.end.offset });
-    }
-    return this.buffer();
-  };
-  const root = fromMarkdown(markdown, {
-    ...forumMarkdownFromOptions,
-    mdastExtensions: [...(forumMarkdownFromOptions.mdastExtensions ?? []), {
-      enter: { resourceDestinationString: captureDestination, definitionDestinationString: captureDestination },
-    }],
-  });
-  const oldUrl = "vico-attachment:" + oldId;
-  const ranges: EditorSelection[] = [];
-  const definitions = new Map<string, PositionedNode>();
-  const referencedImages = new Set<string>();
-  function visit(node: PositionedNode) {
-    if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) {
-      definitions.set(node.identifier, node);
-    }
-    if (node.type === "imageReference" && node.identifier) referencedImages.add(node.identifier);
-    if (node.type === "image" && node.url === oldUrl) {
-      const range = destinations.get(node);
-      if (range) ranges.push(range);
-    }
-    node.children?.forEach(visit);
+type RetryEdit = EditorSelection & { text: string };
+
+function applyRetryEdits(source: string, edits: RetryEdit[]): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (const { start, end, text } of edits) {
+    parts.push(source.slice(from, start), text);
+    from = end;
   }
-  visit(root);
-  for (const identifier of referencedImages) {
-    const definition = definitions.get(identifier);
-    const range = definition?.url === oldUrl ? destinations.get(definition) : undefined;
-    if (range) ranges.push(range);
-  }
-  for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) {
-    markdown = markdown.slice(0, start) + "vico-attachment:" + newId + markdown.slice(end);
-  }
-  return markdown;
+  return parts.join("") + source.slice(from);
 }
 
-
-/** An explicit Retry re-keys one asset, without adding an edit or discarding Redo. */
-export function replaceEditorAttachmentId(history: EditorHistory, oldId: string, newId: string): EditorHistory {
-  const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
-    const excluded = snapshot.excludedAttachments;
-    return {
-      ...snapshot,
-      markdown: replaceAttachmentImageId(snapshot.markdown, oldId, newId),
-      excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded,
+/** Only an explicit Retry uses this plan. Do not mutate a shared definition: its ordinary
+ * links must continue resolving to their authored destination. Keep each image's raw label. */
+function attachmentRetryPlan(markdown: string, oldId: string, newId: string) {
+  const edits: RetryEdit[] = [];
+  let valid = true;
+  visitAttachmentScopes(markdown, (source, offset) => {
+    if (!valid) return;
+    const destinations = new WeakMap<object, EditorSelection>();
+    const labelEnds = new WeakMap<object, number>();
+    const capture: Handle = function (token) {
+      const node = this.stack.at(-1);
+      if (node?.type === "image") {
+        if (token.type === "label") labelEnds.set(node, token.end.offset);
+        else destinations.set(node, { start: token.start.offset, end: token.end.offset });
+      }
+      return this.buffer(); // preserve the parser's native label/destination decoding
     };
+    const root = fromMarkdown(source, { ...forumMarkdownFromOptions,
+      mdastExtensions: [...(forumMarkdownFromOptions.mdastExtensions ?? []), {
+        enter: { resourceDestinationString: capture, label: capture },
+      }],
+    });
+    const definitions = new Map<string, PositionedNode>();
+    const images: PositionedNode[] = [];
+    function visit(node: PositionedNode) {
+      if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) definitions.set(node.identifier, node);
+      if (node.type === "image" || node.type === "imageReference") images.push(node);
+      node.children?.forEach(visit);
+    }
+    visit(root);
+    const local: RetryEdit[] = [];
+    const expected = new Map<PositionedNode, PositionedNode>();
+    for (const image of images) {
+      const target = image.type === "image" ? image : definitions.get(image.identifier ?? "");
+      if (!target?.url || inlineAttachmentId(target.url) !== oldId) continue;
+      let url = "vico-attachment:" + newId;
+      if (image.type === "image") {
+        const span = destinations.get(image);
+        if (!span) { valid = false; return; }
+        // Preserve authored scheme/escapes when the UUID itself is literal.
+        if (source.slice(span.start, span.end).endsWith(oldId)) {
+          local.push({ start: span.end - oldId.length, end: span.end, text: newId });
+          url = target.url.slice(0, -oldId.length) + newId;
+        } else local.push({ ...span, text: url });
+      } else {
+        const start = labelEnds.get(image), end = image.position?.end.offset;
+        if (start === undefined || end === undefined || start > end
+          || /[\r\n|]/u.test(source.slice(start, end))) {
+          // Never erase authored line/container or table separators inside a reference suffix.
+          valid = false; return;
+        }
+        const title = target.title == null ? "" : ' "' + target.title.replace(/[&"\\|\r\n]/gu,
+          c => "&#" + c.charCodeAt(0) + ";") + '"';
+        local.push({ start, end, text: "(" + url + title + ")" });
+      }
+      expected.set(image, { type: "image", url, alt: image.alt, title: target.title ?? null });
+    }
+    if (!local.length) return;
+    // Compare the whole affected parse (ignoring only positions). Besides the expected
+    // image destinations/representation, labels, titles, links and adjacent nodes must match.
+    const semantics = (tree: PositionedNode, replacements?: Map<PositionedNode, PositionedNode>) =>
+      JSON.stringify(tree, (key, value) => {
+        if (key === "position") return undefined;
+        const node = replacements?.get(value) ?? value;
+        return node?.type === "image" ? { type: "image", url: node.url, alt: node.alt, title: node.title ?? null } : node;
+      });
+    const next = applyRetryEdits(source, local);
+    if (semantics(root, expected) !== semantics(fromMarkdown(next, forumMarkdownFromOptions))) { valid = false; return; }
+    for (const edit of local) edits.push({ ...edit, start: edit.start + offset, end: edit.end + offset });
+  });
+  if (!valid) return null;
+  const position = (at: number) => {
+    let delta = 0;
+    for (const {start, end, text} of edits) {
+      if (at < start) break;
+      if (at >= end) delta += text.length - (end - start);
+      else return start + delta + Math.min(at - start, text.length);
+    }
+    return at + delta;
+  };
+  return { markdown: applyRetryEdits(markdown, edits), position };
+}
+
+/** Re-key text, caret and exclusions together, or leave the entire history untouched. */
+export function replaceEditorAttachmentId(history: EditorHistory, oldId: string, newId: string): EditorHistory | null {
+  if (inlineAttachmentId("vico-attachment:" + oldId) !== oldId || inlineAttachmentId("vico-attachment:" + newId) !== newId) return null;
+  const plans = new Map<string, NonNullable<ReturnType<typeof attachmentRetryPlan>>>();
+  for (const { markdown } of [history.current, ...history.past, ...history.future]) {
+    if (plans.has(markdown)) continue;
+    const plan = attachmentRetryPlan(markdown, oldId, newId);
+    if (!plan) return null;
+    plans.set(markdown, plan);
+  }
+  const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
+    const plan = plans.get(snapshot.markdown)!;
+    const excluded = snapshot.excludedAttachments;
+    return { markdown: plan.markdown,
+      selection: { start: plan.position(snapshot.selection.start), end: plan.position(snapshot.selection.end) },
+      excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded };
   };
   return { current: rewrite(history.current), past: history.past.map(rewrite), future: history.future.map(rewrite) };
 }

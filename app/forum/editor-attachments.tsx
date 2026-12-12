@@ -23,6 +23,7 @@ type UploadEntry = {
     error: string | null;
     retryAfterSeconds?: number;
     removeError: boolean;
+    retrySourceBlocked?: boolean;
     publishedUrl: string | null;
 };
 interface Props {
@@ -40,7 +41,7 @@ interface Props {
     insertImage(id: string, name: string): void;
     excludedAttachments?: readonly string[];
     removeImage(id: string, recoverable: boolean): void;
-    replaceImage?(oldId: string, newId: string): void;
+    replaceImage(oldId: string, newId: string): boolean;
 }
 function encoded(value: string): string {
     return encodeURIComponent(value);
@@ -273,7 +274,6 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
             status: "uploading", progress: 0, file: namedFile, attachment: null, error: null, removeError: false, publishedUrl: null };
         if (replaceId) {
             setEntry(replaceId, () => entry);
-            if (replaceId !== stableId) callbacksRef.current.replaceImage?.(replaceId, stableId);
         } else {
             setEntries((current) => [...current, entry]);
         }
@@ -332,10 +332,14 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     }
     function retry(entry: UploadEntry) {
         if (!entry.file || !canAdd) return;
-        const operationId = retiredOperationRef.current === draftId ? freshOperation() : draftId;
-        // A different operation cannot claim the previous operation's asset ID.
-        const nextId = entry.draftId === operationId ? entry.id : crypto.randomUUID();
-        startUpload(entry.file, nextId, entry.id, operationId);
+        const restart = retiredOperationRef.current === draftId;
+        const nextId = restart || entry.draftId !== draftId ? crypto.randomUUID() : entry.id;
+        // Check all history before rotating an operation, replacing a file row or sending bytes.
+        if (nextId !== entry.id && !callbacksRef.current.replaceImage(entry.id, nextId)) {
+            setEntry(entry.id, current => ({ ...current, retrySourceBlocked: true }));
+            return;
+        }
+        startUpload(entry.file, nextId, entry.id, restart ? freshOperation() : draftId);
     }
     function remove(entry: UploadEntry) {
         if (disabled) return;
@@ -401,7 +405,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
                     {entry.progress === null
                         ? t("editorAttachmentUploading")
                         : t("editorAttachmentUploadingProgress", { progress: entry.progress })}
-                  </span>) : entry.status === "stored" ? (<span>{t("editorAttachmentUploaded")}</span>) : entry.status === "removing" ? (<span>{t("editorAttachmentRemoving")}</span>) : (<span className="is-error">{entry.error === "rateLimited" && entry.retryAfterSeconds !== undefined
+                  </span>) : entry.status === "stored" ? (<span>{t("editorAttachmentUploaded")}</span>) : entry.status === "removing" ? (<span>{t("editorAttachmentRemoving")}</span>) : (<span className="is-error">{entry.retrySourceBlocked ? t("editorAttachmentRetrySourceBlocked") : entry.error === "rateLimited" && entry.retryAfterSeconds !== undefined
                     ? t("editorAttachmentErrorRateLimitedTimed", { seconds: entry.retryAfterSeconds })
                     : t(uploadErrorKey(entry.error))}</span>)}
                 {entry.removeError ? (<span className="is-error">{t("editorAttachmentRemoveError")}</span>) : null}
