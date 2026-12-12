@@ -2,10 +2,10 @@ import type { RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import {
-  AttachmentBucketUnavailableError,
-  attachmentBucketForRequest,
+  privateAttachmentBucketContext,
   attachmentStoreForRequest,
 } from "../forum/attachment-request-context";
+import { AttachmentReadUnavailableError } from "../forum/attachment-r2";
 import { ForumAttachmentDraftConflictError, InvalidForumAttachmentError, isForumAttachmentUuid,
   type ForumAttachmentMetadata } from "../../db/forum-attachments";
 import { ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-forum-attachments";
@@ -76,14 +76,16 @@ export async function deliverAttachment(
     const textPreview = view === "text" && attachment.detectedType === "text"
       && attachment.byteSize <= 1_000_000;
     if (view && !raster && !textPreview) return failure(404);
-    const bucket = attachmentBucketForRequest(context);
+    const bucket = context.get(privateAttachmentBucketContext);
+    if (!bucket) return failure(503);
+    const key = attachment.objectKey;
     const range = { offset: 0, length: attachment.byteSize };
     let object;
     try {
-      object = await bucket.get(attachment.objectKey, { range });
-    } catch {
-      // A failure of the actual storage read is a dependency failure.
-      return failure(503);
+      object = await bucket.get(key, { range });
+    } catch (error) {
+      if (error instanceof AttachmentReadUnavailableError) return failure(503);
+      throw error;
     }
     if (!object?.body) return failure(503);
     if (object.size !== attachment.byteSize) {
@@ -100,8 +102,8 @@ export async function deliverAttachment(
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch (error) {
-    if (error instanceof AttachmentBucketUnavailableError || delivery === "ordinary") return failure(503);
+  } catch {
+    if (delivery === "ordinary") return failure(503);
     console.error("Unexpected protected attachment delivery failure");
     return failure(500);
   }

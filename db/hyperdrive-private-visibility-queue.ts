@@ -1,12 +1,9 @@
 import { AuthorizationUnavailableError, type AuthorizationCapability } from "./authorization-service";
 import { AccountStateUnavailableError } from "./account-state";
-import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 import {
   HiddenQueueUnavailableError, PostgresHiddenQueueReader, type HiddenQueueReader,
 } from "./private-visibility-queue";
-import {
-  createWebPool, bestEffortDiscardClient, isPostgresConnectionTimeout, isPostgresQueryTimeout,
-} from "./postgres-deadlines";
+import { createWebPool, bestEffortDiscardClient } from "./postgres-deadlines";
 
 /** Each privileged read retains independent authority and a bounded PostgreSQL connection. */
 export function createHyperdriveHiddenQueue(
@@ -17,8 +14,7 @@ export function createHyperdriveHiddenQueue(
     try {
       return await operation(new PostgresHiddenQueueReader(pool, authorization));
     } catch (error) {
-      if (error instanceof AuthorizationUnavailableError || error instanceof AccountStateUnavailableError ||
-          isPostgresAvailabilityFailure(error) || isPostgresConnectionTimeout(error) || isPostgresQueryTimeout(error)) {
+      if (error instanceof AuthorizationUnavailableError || error instanceof AccountStateUnavailableError) {
         throw new HiddenQueueUnavailableError();
       }
       throw error;
