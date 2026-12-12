@@ -41,7 +41,7 @@ function ExpandPost({locale,id,post}:{locale:string;id:string;post:ReviewContext
 }
 function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string;accountId:string}){
  const p=item.permissions,q=item.topic;
- const ordinary=q.ordinaryTopicActionsAvailable;
+ const ordinary=q.ordinaryTopicActionsAvailable===true;
  const posts:Array<{id:string;solutionModerationStatus:"needs-review"|"outdated"|null;solutionOutdatedReason:string|null}>=
   item.context.items.map(x=>x.id===q.bestAnswer?.id?q.bestAnswer:
     ({id:x.id,solutionModerationStatus:null,solutionOutdatedReason:null}));
@@ -54,7 +54,8 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
    section:{id:q.sectionId},posts}}
   postCandidates={item.context.items.filter(x=>x.eligibleForBestAnswer===true).map(x=>({id:x.id,number:x.number}))}
   canManagePin={ordinary&&p.pin} canManageAnySolution={ordinary&&p.solution} canManageHelpDuplicate={p.duplicate}
-  canCorrectAnySourceLocale={ordinary&&p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
+  ordinaryHelpDuplicateActionsAvailable={ordinary}
+  canCorrectAnySourceLocale={ordinary&&p.sourceLocale} canModerateHelpSolution={ordinary&&p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
 export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){

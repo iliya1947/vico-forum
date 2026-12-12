@@ -70,24 +70,29 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
   const {revalidate}=useRevalidator();
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
-    let stopped=false,busy=false;
+    let stopped=false,activePending=false,attempt=0;
     const send=(active:boolean)=>fetch(url,{method:"POST",credentials:"same-origin",keepalive:!active,
       headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({expectedUserId:accountId,active:String(active)})});
-    const ping=()=>{
-      if(stopped||busy||document.visibilityState!=="visible")return;
-      busy=true;
-      void send(true).then(r=>{
-        if(stopped)return;
+    const report=(active:boolean)=>{
+      if(stopped||(active&&(activePending||document.visibilityState!=="visible")))return;
+      // A visibility transition supersedes the previous lease request, even if
+      // its response is still in flight. Only the current mounted attempt owns UI.
+      const current=++attempt;
+      activePending=active;
+      void send(active).then(r=>{
+        if(stopped||current!==attempt)return;
         if(r.status===401||r.status===403||r.status===409){
           stopped=true;
           onDenied(true);
           return;
         }
         if(r.status===404){stopped=true;void revalidate();return;}
-        if(r.ok)void revalidate();
-      }).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
+        if(active&&r.ok)void revalidate();
+      }).catch(()=>{/* Supplemental presence expires without renewal. */})
+        .finally(()=>{if(current===attempt)activePending=false;});
     };
-    const visibility=()=>{if(stopped)return;if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
+    const ping=()=>report(true);
+    const visibility=()=>report(document.visibilityState==="visible");
     const timer=window.setInterval(ping,30_000);ping();document.addEventListener("visibilitychange",visibility);
     return()=>{const wasStopped=stopped;stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);if(!wasStopped)void send(false).catch(()=>{});};
   },[accountId,locale,caseId,onDenied,revalidate]);
