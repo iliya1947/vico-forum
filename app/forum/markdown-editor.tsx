@@ -33,6 +33,7 @@ import {
   textareaOffsetToSourceOffset,
   undoEditorEdit,
   type EditorSelection,
+  type EditorSnapshot,
 } from "./editor-document";
 import { mentionTokenAtCaret, mentionProfileLink, type MentionToken } from "./mentions";
 import { forumProfilePath } from "./paths";
@@ -40,6 +41,7 @@ import {
   VisualMarkdownEditor,
   escapeVisualMarkdownText,
   restoreVisualDomSelection,
+  visualDomSelection,
 } from "./visual-markdown-editor";
 import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
 import { TableCellSourceDialog } from "./visual-table-cell";
@@ -83,9 +85,9 @@ export interface MarkdownEditorProps {
   }>;
 }
 
-interface PendingSelection {
-  start: number;
-  end: number;
+interface PendingSelection extends EditorSelection {
+  // Retry moves an existing range, not keyboard focus. Consume only on its own commit.
+  retry?: { snapshot: EditorSnapshot; owner: Element; direction?: HTMLTextAreaElement["selectionDirection"] };
 }
 
 type EditorMode = "write" | "preview" | "split";
@@ -193,7 +195,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     });
 
     const editorRef = useRef<HTMLDivElement>(null);
-    const pendingVisualSelectionRef = useRef<EditorSelection | null>(null);
+    const pendingVisualSelectionRef = useRef<PendingSelection | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const publicationReplayRef = useRef(false);
     const publicationPreparingRef = useRef(false);
@@ -280,9 +282,38 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     function replaceImage(oldId: string, newId: string) {
-      const next = replaceEditorAttachmentId(historyRef.current, oldId, newId);
+      const history = historyRef.current;
+      if (value !== history.current.markdown || authoringMode !== authoringModeRef.current) return false;
+      const textarea = textareaRef.current;
+      const simple = authoringMode === "simple";
+      const surface = simple ? editorRef.current?.querySelector<HTMLElement>('[data-authoring="simple"]') : null;
+      const selection = window.getSelection();
+      const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+      const inSurface = !!range && !!surface && (surface.contains(range.startContainer) || surface.contains(range.endContainer));
+      const known = inSurface || visualSelectionKnownRef.current;
+      // A toolbar can own focus while the editor still owns a previously reported range.
+      // Never turn an unmappable or never-observed Simple range into an invented caret.
+      let observed: EditorSelection | null = null;
+      if (simple) observed = inSurface ? visualDomSelection(surface, value) : known ? visualSelectionRef.current : null;
+      else if (textarea && textarea.value === textareaMarkdown(value)) observed = textareaSourceSelection(value);
+      const next = replaceEditorAttachmentId(observed ? rememberEditorSelection(history, observed) : history, oldId, newId);
       if (!next) return false;
       historyRef.current = next;
+      pendingSelectionRef.current = null;
+      pendingVisualSelectionRef.current = null;
+      const mapped = next.current.selection;
+      if (simple) {
+        visualSelectionKnownRef.current = known;
+        visualSelectionRef.current = observed ? mapped : null;
+      }
+      if (observed && next.current.markdown !== value) {
+        const owner = document.activeElement;
+        if (simple && owner?.matches('[data-visual-text="true"]') && surface?.contains(owner)) {
+          pendingVisualSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner } };
+        } else if (!simple && textarea) {
+          pendingSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner: textarea, direction: textarea.selectionDirection } };
+        }
+      }
       setExcludedAttachments(next.current.excludedAttachments);
       setValue(next.current.markdown);
       return true;
@@ -401,6 +432,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function textareaSourceSelection(source = value): EditorSelection {
       const textarea = textareaRef.current;
+      const pending = pendingSelectionRef.current;
+      if (pending?.retry && pending.retry.owner === textarea && document.activeElement !== textarea
+        && pending.retry.snapshot === historyRef.current.current && pending.retry.snapshot.markdown === source) {
+        return { start: pending.start, end: pending.end };
+      }
       const displayedLength = textareaMarkdown(source).length;
       const start = textarea?.selectionStart ?? displayedLength;
       const end = textarea?.selectionEnd ?? start;
@@ -765,15 +801,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     useLayoutEffect(() => {
       const pending = pendingSelectionRef.current;
       const textarea = textareaRef.current;
-      if (!pending || !textarea || mode === "preview" || authoringMode !== "advanced") return;
-
+      if (!pending) return;
+      if (pending.retry) {
+        const { snapshot, owner, direction } = pending.retry;
+        const focus = document.activeElement;
+        const apply = () => {
+          if (pendingSelectionRef.current !== pending) return;
+          pendingSelectionRef.current = null;
+          if (historyRef.current.current !== snapshot || owner !== textarea || !textarea?.isConnected
+            || textarea.value !== textareaMarkdown(snapshot.markdown) || authoringModeRef.current !== "advanced"
+            || document.activeElement !== focus) return;
+          textarea.setSelectionRange(sourceOffsetToTextareaOffset(value, pending.start),
+            sourceOffsetToTextareaOffset(value, pending.end), direction);
+        };
+        if (focus === textarea) { apply(); return; }
+        // Removing Retry's focused row can reset a blurred textarea's selection at the
+        // end of this click. Apply once after that, without taking focus or replaying stale work.
+        const timer = window.setTimeout(apply, 0);
+        return () => {
+          window.clearTimeout(timer);
+          if (pendingSelectionRef.current === pending) pendingSelectionRef.current = null;
+        };
+      }
+      if (!textarea || mode === "preview" || authoringMode !== "advanced") return;
       textarea.focus();
       textarea.setSelectionRange(
         sourceOffsetToTextareaOffset(value, pending.start),
         sourceOffsetToTextareaOffset(value, pending.end),
       );
       pendingSelectionRef.current = null;
-    }, [mode, value, authoringMode]);
+    }, [mode, value, authoringMode, editorScope, sessionStamp, defaultValue, initialPublishedRevisionId, disabled, publicationPending]);
 
     function restoreVisualSelection(selection: EditorSelection) {
       const editor = editorRef.current;
@@ -791,9 +848,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     useLayoutEffect(() => {
       const pending = pendingVisualSelectionRef.current;
-      if (!pending || authoringMode !== "simple" || mode !== "write") return;
+      if (!pending) return;
+      if (pending.retry) {
+        pendingVisualSelectionRef.current = null;
+        if (historyRef.current.current !== pending.retry.snapshot || document.activeElement !== pending.retry.owner) return;
+      }
+      if (authoringMode !== "simple" || mode !== "write") return;
       pendingVisualSelectionRef.current = null;
-      restoreVisualSelection(pending);
+      restoreVisualSelection({ start: pending.start, end: pending.end });
     }, [value, authoringMode, mode]);
 
     useLayoutEffect(() => {
