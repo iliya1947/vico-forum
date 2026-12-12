@@ -3,6 +3,7 @@ import { useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { settingsAccountPath } from "../settings/paths";
 import { takeCredentialProof } from "./credential-recovery-client";
+import { accountCommandRefusal, type AccountCommand, type AccountCommandRefusal } from "./account-command-refusal";
 
 export function AccountLifecycleView({ locale, userId, sessionId, email, verified, enabled, googleAccountId, canUnlinkGoogle,
   pending }: {
@@ -13,11 +14,11 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
   const revalidator = useRevalidator();
   const proof = useRef<string | null | undefined>(undefined);
   const busy = useRef(false);
-  const uncertain = useRef(false);
+  const needsFreshRead = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pendingRequest, setPendingRequest] = useState(false);
-  const [result, setResult] = useState<"ok" | "failed" | "rate-limited" | "unconfirmed" | null>(null);
+  const [result, setResult] = useState<"ok" | "rate-limited" | "unconfirmed" | AccountCommandRefusal | null>(null);
   useEffect(() => {
     const capture = () => {
       const candidate = takeCredentialProof("email-change");
@@ -30,8 +31,8 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
     return () => window.removeEventListener("hashchange", capture);
   }, [enabled]);
 
-  async function command(endpoint: string, body: Record<string, string>) {
-    if (busy.current || uncertain.current || !enabled) return;
+  async function command(endpoint: AccountCommand, body: Record<string, string>) {
+    if (busy.current || needsFreshRead.current || !enabled) return;
     busy.current = true;
     setPendingRequest(true);
     setResult(null);
@@ -45,20 +46,19 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
         setResult("rate-limited");
       } else {
         const value: unknown = await response.json();
-        const code = value && typeof value === "object" && "code" in value ? value.code : null;
         if (response.ok && value && typeof value === "object" && "status" in value && value.status === true) {
           setResult("ok");
           void revalidator.revalidate();
-        } else if ((response.status === 401 && code === "UNAUTHORIZED")
-          || (endpoint === "unlink-account" && response.status === 409 && code === "CONFLICT")) {
-          setResult("failed");
         } else {
-          uncertain.current = true;
-          setResult("unconfirmed");
+          const refusal = accountCommandRefusal(endpoint, response.status, value);
+          // A missing/changed session proves this command was refused, not
+          // that the currently displayed actor can issue another command.
+          needsFreshRead.current = refusal !== "unlink-refused";
+          setResult(refusal ?? "unconfirmed");
         }
       }
     } catch {
-      uncertain.current = true;
+      needsFreshRead.current = true;
       setResult("unconfirmed");
     }
     busy.current = false;
@@ -71,13 +71,14 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
   }
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!proof.current || busy.current || uncertain.current) return;
+    if (!proof.current || busy.current || needsFreshRead.current) return;
     const token = proof.current;
     proof.current = null;
     setConfirming(false);
     void command("confirm-email-change", { token, callbackURL: `/${encodeURIComponent(locale)}` });
   }
-  const disabled = !hydrated || !enabled || pendingRequest || result === "unconfirmed";
+  const needsCheck = result === "unconfirmed" || result === "session-required" || result === "account-changed";
+  const disabled = !hydrated || !enabled || pendingRequest || needsCheck;
   return <section className="settings-account-section" aria-labelledby="account-email-heading">
     <h3 id="account-email-heading">{t("authAccountEmail")}</h3>
     <p><bdi>{email}</bdi> · {t(verified ? "authAccountVerified" : "authAccountUnverified")}</p>
@@ -85,8 +86,9 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
       {" "}<time dateTime={pending.expiresAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(pending.expiresAt))}</time></p> : null}
     {result ? <p role={result === "ok" ? "status" : "alert"}>
       {t(result === "ok" ? "authAccountRequestDone" : result === "rate-limited" ? "authVerificationRateLimited"
-        : result === "unconfirmed" ? "authAccountOutcomeUnconfirmed" : "authAccountConflict")}
-      {result === "unconfirmed" ? <>{" "}
+        : result === "unconfirmed" ? "authAccountOutcomeUnconfirmed" : result === "session-required" ? "settingsSecurityUnauthenticated"
+        : result === "account-changed" ? "settingsLocaleConflict" : "authAccountConflict")}
+      {needsCheck ? <>{" "}
         <a href={settingsAccountPath(locale)}>{t("authAccountCheckCurrent")}</a>
       </> : null}
     </p> : null}
