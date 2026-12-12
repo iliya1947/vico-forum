@@ -9,7 +9,12 @@ export function parseOwnerHistoryQuery(url:string,scope:OwnerHistoryOptions={}):
   if([...params.keys()].some(key=>!allowed.has(key)||params.getAll(key).length!==1))
     throw new Error("Invalid Owner History query");
   for(const [name,value] of params){
-    if(!value)throw new Error("Empty Owner History filter");
+    if(value===""){
+      const nativeOptional=name==="origin"||name==="kind"||name==="from"||name==="until"
+        || ((name==="area"||name==="monitor")&&scope.area===undefined&&scope.monitorKey===undefined);
+      if(nativeOptional)continue;
+      throw new Error("Empty Owner History filter");
+    }
     switch(name){
       case "area":
         if(scope.area!==undefined&&scope.area!==value)throw new Error("Owner History route/area mismatch");
