@@ -243,6 +243,7 @@ export function setParagraphDirection(
   markdown: string,
   selection: EditorSelection,
   direction: ParagraphDirection,
+  spoilerInput?: EditorSelection,
 ): EditorSnapshot | null {
   const bounded = validSelection(selection, markdown.length);
   const scope = spoilerEditScope(markdown, bounded);
@@ -250,9 +251,9 @@ export function setParagraphDirection(
   if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
   const changed = setProseParagraphDirection(scope.source, {
     start: bounded.start - scope.start, end: bounded.end - scope.start,
-  }, direction, true);
+  }, direction, { base: scope.start, input: spoilerInput });
   if (!changed) return null;
-  return { markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
+  return { ...changed, markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
     selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
 }
 
@@ -273,11 +274,12 @@ function selectedProseBlock(root: PositionedNode, bounded: EditorSelection) {
 }
 
 function setProseParagraphDirection(
-  markdown: string, bounded: EditorSelection, direction: ParagraphDirection, exactSpoiler = false,
+  markdown: string, bounded: EditorSelection, direction: ParagraphDirection,
+  spoiler?: { base: number; input?: EditorSelection },
 ): EditorSnapshot | null {
   const target = selectedProseBlock(parseForumMarkdown(markdown) as PositionedNode, bounded);
   if (!target?.position) return null;
-  if (exactSpoiler) {
+  if (spoiler) {
     const current = target.data?.hProperties?.dir;
     const hasMarker = current === "ltr" || current === "rtl";
     if (!hasMarker && direction === "auto") return { markdown, selection: bounded };
@@ -285,8 +287,19 @@ function setProseParagraphDirection(
     // that text node, so recover its original end from the identical raw parse.
     const rawBlock = hasMarker
       ? selectedProseBlock(fromMarkdown(markdown, forumMarkdownFromOptions) as PositionedNode, bounded) : target;
-    const to = rawBlock?.children?.at(-1)?.position?.end.offset;
-    if (to === undefined) return null;
+    const rawEnd = rawBlock?.children?.at(-1)?.position?.end.offset;
+    if (rawEnd === undefined) return null;
+    // The Simple leaf may own native trailing spaces which CommonMark omits.
+    // Keep them on the visible side of the marker, separate from its one
+    // separator and from pre-existing untouched whitespace after it.
+    const last = target.children?.at(-1);
+    const start = last?.position?.start.offset, end = last?.position?.end.offset;
+    const input = spoiler.input;
+    const leaf = input && last?.type === "text" && start !== undefined && end !== undefined
+      ? includeVisualWhitespace(markdown, { start, end }, input, spoiler.base) : null;
+    const authored = input && leaf && leaf.start + spoiler.base === input.start
+      && leaf.end + spoiler.base === input.end ? input : undefined;
+    const to = !hasMarker && authored ? Math.max(rawEnd, authored.end - spoiler.base) : rawEnd;
     const oldToken = "{:vico-dir=" + current + "}";
     const tokenStart = hasMarker ? to - oldToken.length : to;
     if (hasMarker && (!markdown.endsWith(oldToken, to) || !/[ \t]/u.test(markdown.charAt(tokenStart - 1)))) return null;
@@ -297,6 +310,7 @@ function setProseParagraphDirection(
     const map = (at: number) => at <= from ? at : at >= to ? at + token.length - (to - from)
       : from + Math.min(at - from, token.length);
     return { markdown: markdown.slice(0, from) + token + markdown.slice(to),
+      ...(authored ? { spoilerInput: authored } : {}),
       selection: { start: map(bounded.start), end: map(bounded.end) } };
   }
   const start = target.position.start.offset!;
@@ -408,6 +422,7 @@ export function recordEditorEdit(
   before: EditorSelection,
   after: EditorSelection,
   excludedAttachments = history.current.excludedAttachments,
+  spoilerInput?: EditorSelection,
 ): EditorHistory {
   const previous = {
     ...history.current,
@@ -417,7 +432,8 @@ export function recordEditorEdit(
     return rememberEditorSelection(history, after);
   }
   return {
-    current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments },
+    current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments,
+      ...(spoilerInput ? { spoilerInput } : {}) },
     past: [...history.past.slice(-(MAX_UNDO_STEPS - 1)), previous],
     future: [],
   };
@@ -1063,12 +1079,6 @@ export function editVisualText(
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
     : range;
-  const nextHistory = recordEditorEdit(
-    history,
-    next,
-    before,
-    selectionAfter ?? { start: cursor, end: cursor },
-  );
-  if (spoilerInput) return { ...nextHistory, current: { ...nextHistory.current, spoilerInput } };
-  return nextHistory;
+  return recordEditorEdit(history, next, before, selectionAfter ?? { start: cursor, end: cursor },
+    history.current.excludedAttachments, spoilerInput);
 }

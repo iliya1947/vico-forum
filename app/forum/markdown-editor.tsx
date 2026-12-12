@@ -459,10 +459,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       nextValue: string,
       beforeOverride?: EditorSelection | null,
       afterOverride?: EditorSelection,
+      spoilerInput?: EditorSelection,
     ) {
       const before = beforeOverride ?? sourceSelection() ?? historyRef.current.current.selection;
       const after = afterOverride ?? pendingSelectionRef.current ?? before;
-      historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after);
+      historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after,
+        historyRef.current.current.excludedAttachments, spoilerInput);
       if (authoringMode === "simple") {
         pendingVisualSelectionRef.current = after;
         pendingSelectionRef.current = null;
@@ -477,9 +479,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     function changeParagraphDirection(direction: ParagraphDirection) {
       const selection = sourceSelection();
       if (!selection) return;
-      const changed = setParagraphDirection(value, selection, direction);
+      const input = authoringMode === "simple" && visualSelectionKnownRef.current
+        ? snapshot.spoilerInput : undefined;
+      const changed = setParagraphDirection(value, selection, direction, input);
       if (changed && changed.markdown !== value) {
-        commitSource(changed.markdown, selection, changed.selection);
+        commitSource(changed.markdown, selection, changed.selection, changed.spoilerInput);
       }
     }
 
