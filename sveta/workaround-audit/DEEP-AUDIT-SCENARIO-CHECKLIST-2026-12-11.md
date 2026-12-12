@@ -204,4 +204,7 @@
 - [Маршруты и выбор локали: сверка контракта](DISCOVERY-CROSSWALK-U01-U02-2026-12-12.md)
 - [Локальные настройки](DISCOVERY-CANDIDATES-U19-2026-12-12.md)
 - [Представление ролей](DISCOVERY-CANDIDATES-U20-2026-12-12.md)
+- [Шапка, публичные списки, окна и Help](DISCOVERY-CANDIDATES-U03-2026-12-12.md): [U04](DISCOVERY-CROSSWALK-U04-2026-12-12.md) · [U05](DISCOVERY-CANDIDATES-U05-2026-12-12.md) · [U06](DISCOVERY-CROSSWALK-U06-2026-12-12.md) · [U07](DISCOVERY-CANDIDATES-U07-2026-12-12.md)
+- [Отображение перевода](DISCOVERY-CROSSWALK-U31-2026-12-12.md) и [публикация перевода](DISCOVERY-CROSSWALK-U32-2026-12-12.md)
+- [Старые адреса и заглушки](DISCOVERY-CROSSWALK-U34-2026-12-12.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
