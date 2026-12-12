@@ -1,4 +1,4 @@
-import {Link,useParams} from "react-router";
+import {Link,useLocation,useParams} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {ForumDiscoveryWindow} from "../../db/forum-repository";
 
@@ -27,4 +27,17 @@ export function DiscoveryPager({page,more}: {page:number;more:boolean}) {
     {more && page === MAX_DISCOVERY_PAGE && <p role="status">{t("forumDiscoveryCap", { limit: new Intl.NumberFormat(locale).format((MAX_DISCOVERY_PAGE + 1) * DISCOVERY_PAGE_SIZE) })}
       {" "}<Link to={`/${encodeURIComponent(locale)}/search`}>{t("forumDiscoverySearch")}</Link></p>}
   </nav>:null;
+}
+
+
+export function DiscoveryEmptyState({page, emptyCollection}: {page:number; emptyCollection:string}) {
+  const { t } = useTranslation("common");
+  const { search } = useLocation();
+  if (page === 0) return <p className="empty-state">{emptyCollection}</p>;
+  const query = new URLSearchParams(search);
+  query.delete("page");
+  return <p className="empty-state">
+    {t("forumDiscoveryEmptyPage")}{" "}
+    <Link to={{ search: query.toString() }}>{t("forumDiscoveryFirstPage")}</Link>
+  </p>;
 }

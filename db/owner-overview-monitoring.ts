@@ -169,19 +169,20 @@ export class PostgresOwnerOverview {
     values["integrations.translation"]={...values["integrations.translation"],actualPending:values["background.translation"]?.pending??null,actualFailed:values["background.translation"]?.failed??null};
     sources.set("configuration",{id:"configuration",connection:"application",status:"measured",observedAt:new Date().toISOString(),code:"none"});
     // Both source transactions have closed before any observation is attempted.
+    // A newly recorded observation is not evidence of the bounds of retained history.
+    const trackRecording=(key:OwnerMonitorKey,at:string)=>{
+      const sample=samples.find(candidate=>candidate.key===key);
+      if(!sample)samples.push({key,first:null,last:null,recordedAt:at});
+      else if(sample.recordedAt===undefined||at>sample.recordedAt)sample.recordedAt=at;
+    };
     if(webReadable){
       try{
         const recorded=await recordOwnerSnapshotBatch(this.web,candidates);
-        for(const sample of recorded){const existing=samples.find(s=>s.key===sample.key);if(existing){existing.first??=sample.at;existing.last=sample.at;}else samples.push({key:sample.key,first:sample.at,last:sample.at});}
+        for(const sample of recorded)trackRecording(sample.key,sample.at);
       }catch{recording="unavailable";}
       if(system)for(const m of system.monitors)try{
         const recorded=await new PostgresOwnerSystemHistory(this.web).recordObservation({monitorKey:m.key,resourceScope:"global",source:m.source,schemaVersion:1,quality:"measured",value:m.values});
-        const at=recorded.observedAt;
-        const sample=samples.find(s=>s.key===m.key);
-        if(sample){
-          if(sample.first===null||at<sample.first)sample.first=at;
-          if(sample.last===null||at>sample.last)sample.last=at;
-        }else samples.push({key:m.key,first:at,last:at});
+        if(recorded.inserted)trackRecording(m.key,recorded.observedAt);
       }catch{recording="unavailable";}
     }else recording="unavailable";
     const areas:OverviewArea[]=Object.keys(OWNER_MONITORS).map(name=>{

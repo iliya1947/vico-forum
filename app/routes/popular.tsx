@@ -1,9 +1,11 @@
 import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
+import { discoveryTitleLocale } from "../forum/discovery-title-locale";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 
 import { forumReaderForRequest } from "../forum/request-context";
+import { registryForRequest } from "../localization/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { PopularView } from "../forum/views";
 
@@ -23,14 +25,17 @@ export const loader = forumReadLoader(async function loader({ params, context }:
   context: RouterContextProvider;
 }) {
   const popular = await forumReaderForRequest(context).readPopular();
+  const registry = Object.values(popular).some(topics => topics.length > 0)
+    ? (await registryForRequest(context)).registry : null;
   const present = (topics: typeof popular["24h"]) => topics.map(({
     id,
     title,
+    sourceLocale,
     authorName,
     authorIdentityKind,
     activityCount,
   }) => ({
-    id, title,
+    id, title, ...discoveryTitleLocale(sourceLocale, registry),
     authorName: authorIdentityKind === "deleted" ? DELETED_USER_NAME : authorName,
     ...(authorIdentityKind === "deleted" ? { authorIdentityKind } : {}),
     activityCount,

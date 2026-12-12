@@ -65,8 +65,9 @@ export function SuperAdminOverview({locale,state,viewerId}:{locale:string;state:
           <ul>{OWNER_MONITORS[area.area as OwnerMonitorArea].map(key=>{
             const sample=state.samples.find(s=>s.key===key);
             return <li key={key}><Link to={routing.superAdmin.monitorAreaHistory(locale,{area:area.area,monitorKey:key} as SuperAdminMonitorScope)}><bdi>{key}</bdi></Link>
-              {sample?.first?<p>{t("superAdminCoverage")}: <time dateTime={sample.first}>{formatTime(sample.first,locale)} · <bdi>{sample.first}</bdi></time></p>:<p>{t("superAdminNotRecorded")}</p>}
+              {sample?.first?<p>{t("superAdminCoverage")}: <time dateTime={sample.first}>{formatTime(sample.first,locale)} · <bdi>{sample.first}</bdi></time></p>:!state.sampleCoverageUnavailable?<p>{t("superAdminNotRecorded")}</p>:null}
               {sample?.last?<p>{t("superAdminSa02LastSample")}: <time dateTime={sample.last}>{formatTime(sample.last,locale)} · <bdi>{sample.last}</bdi></time></p>:null}
+              {sample?.recordedAt?<p>{t("sa08SampleRecordedNow")}: <time dateTime={sample.recordedAt}>{formatTime(sample.recordedAt,locale)} · <bdi>{sample.recordedAt}</bdi></time></p>:null}
             </li>;
           })}</ul>
         </details>
