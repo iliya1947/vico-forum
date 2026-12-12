@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { includeVisualWhitespace, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, encodeTableCell, decodeTableCell, type MarkdownTable } from "./technical-markdown";
+import { parseTableCellMarkdown } from "./table-code";
 import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
@@ -513,25 +514,43 @@ VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBacks
 }
 
 function VisualTable({
-  table, offset, disabled, onReplaceRange, onTableDimension,
+  table, offset, disabled, onReplaceRange, onTableDimension, onEditTechnical,
 }: {
   table: MarkdownTable;
   offset: number;
   disabled: boolean;
   onReplaceRange: VisualEditorProps["onReplaceRange"];
   onTableDimension: VisualEditorProps["onTableDimension"];
+  onEditTechnical: VisualEditorProps["onEditTechnical"];
 }) {
   const { t } = useTranslation("common");
   const cells = (cell: MarkdownTable["headers"][number], key: number, heading: boolean) => {
     const value = decodeTableCell(cell.text);
+    const tree = parseTableCellMarkdown(cell.text);
+    const paragraph = tree.children.length === 1 ? tree.children[0] : null;
+    const leaf = paragraph?.type === "paragraph" && paragraph.children.length === 1 ? paragraph.children[0] : null;
+    const literalCell = cell.text === "" || (leaf?.type === "text" && leaf.value === value
+      && !(paragraph?.type === "paragraph" && paragraph.data?.hProperties));
+    const range = { start: cell.span.start + offset, end: cell.span.end + offset };
+    // Only round-trippable literal cells may be rewritten by the literal input.
+    if (!literalCell) {
+      const sourceEditor = <>
+        <code dir="auto">{cell.text}</code>{" "}
+        <button type="button" disabled={disabled} onClick={() => onEditTechnical(range)}>
+          {t("editorEditInMarkdown")}
+        </button>
+      </>;
+      return heading ? <th key={key} scope="col">{sourceEditor}</th> : <td key={key}>{sourceEditor}</td>;
+    }
+    // The input edits the Markdown draft; it never submits the surrounding form.
     const edit = <input
+      form=""
       aria-label={t(heading ? "editorTableHeader" : "editorTableCell")}
       dir="auto"
       disabled={disabled}
       value={value}
       onChange={(event) => onReplaceRange(
-        { start: cell.span.start + offset, end: cell.span.end + offset },
-        encodeTableCell(event.currentTarget.value),
+        range, encodeTableCell(event.currentTarget.value),
       )}
     />;
     return heading ? <th key={key} scope="col">{edit}</th> : <td key={key}>{edit}</td>;
@@ -621,7 +640,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
       {segments.map((segment, index) => {
         if (segment.kind === "table") return <VisualTable key={index} table={segment}
           offset={sourceBase} disabled={disabled} onReplaceRange={actions.onReplaceRange}
-          onTableDimension={actions.onTableDimension} />;
+          onTableDimension={actions.onTableDimension} onEditTechnical={actions.onEditTechnical} />;
         if (segment.kind === "spoiler") return (
           <details className="forum-markdown-spoiler" key={index}>
             <summary>{segment.title || t("editorSpoiler")}</summary>

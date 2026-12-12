@@ -95,7 +95,12 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     return "\n\n" + serializeTable(values[0]!, values.slice(1)) + "\n\n";
   }
   function convert(node: Node): string {
-    if (node.nodeType === 3) return escapeText(node.nodeValue ?? "");
+    // Encode HTML text nodes before adding structural Markdown from elements.
+    // Punctuation in a text node must stay literal at any composed line boundary.
+    if (node.nodeType === 3) {
+      return (node.nodeValue ?? "").replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&")
+        .replace(/^(?: {4}| {0,3}\t)/gmu, prefix => (prefix[0] === "\t" ? "&#9;" : "&#32;") + prefix.slice(1));
+    }
     if (node.nodeType !== 1) return "";
     const element = node as Element;
     const name = element.tagName.toLowerCase();

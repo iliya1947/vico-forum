@@ -1079,7 +1079,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                     <>
             <label className="markdown-editor-language">
               <span>{t("editorCodeLanguage")}</span>
+              {/* Toolbar inputs are not publication controls: opt out of the surrounding form. */}
               <input
+                form=""
                 type="text"
                 dir="ltr"
                 value={codeLanguage}
@@ -1146,8 +1148,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
         {authoringMode === "advanced" && findOpen ? (
           <div className="markdown-editor-find" role="group" aria-label={t("editorFindReplace")}>
-            <input disabled={disabled} aria-label={t("editorFind")} value={findText} onChange={(event) => setFindText(event.target.value)} />
-            <input disabled={disabled} aria-label={t("editorReplacement")} value={replaceText} onChange={(event) => setReplaceText(event.target.value)} />
+            <input form="" disabled={disabled} aria-label={t("editorFind")} value={findText} onChange={(event) => setFindText(event.target.value)} />
+            <input form="" disabled={disabled} aria-label={t("editorReplacement")} value={replaceText} onChange={(event) => setReplaceText(event.target.value)} />
             <button type="button" disabled={disabled} onClick={findNext}>{t("editorFindNext")}</button>
             <button type="button" disabled={disabled} onClick={replaceAllMatches}>{t("editorReplaceAll")}</button>
             <button type="button" onClick={() => setFindOpen(false)}>{t("profileCancel")}</button>
