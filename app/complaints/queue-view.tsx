@@ -70,23 +70,26 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
   const {revalidate}=useRevalidator();
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
-    let stopped=false,activePending=false,attempt=0;
+    let phase:"live"|"readback"|"denied"|"disposed"="live";
+    let activePending=false,attempt=0;
     const send=(active:boolean)=>fetch(url,{method:"POST",credentials:"same-origin",keepalive:!active,
       headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({expectedUserId:accountId,active:String(active)})});
     const report=(active:boolean)=>{
-      if(stopped||(active&&(activePending||document.visibilityState!=="visible")))return;
-      // A visibility transition supersedes the previous lease request, even if
-      // its response is still in flight. Only the current mounted attempt owns UI.
+      if(phase!=="live"||(active&&(activePending||document.visibilityState!=="visible")))return;
+      // Attempt order governs presence and refresh, not admission to this mounted scope.
       const current=++attempt;
       activePending=active;
       void send(active).then(r=>{
-        if(stopped||current!==attempt)return;
+        if(phase==="disposed"||phase==="denied")return;
         if(r.status===401||r.status===403||r.status===409){
-          stopped=true;
+          phase="denied";
           onDenied(true);
           return;
         }
-        if(r.status===404){stopped=true;void revalidate();return;}
+        if(phase!=="live"||current!==attempt)return;
+        // A 404 stops further lease requests while the canonical route rereads;
+        // this effect can still receive an explicit refusal until it is disposed.
+        if(r.status===404){phase="readback";void revalidate();return;}
         if(active&&r.ok)void revalidate();
       }).catch(()=>{/* Supplemental presence expires without renewal. */})
         .finally(()=>{if(current===attempt)activePending=false;});
@@ -94,7 +97,12 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
     const ping=()=>report(true);
     const visibility=()=>report(document.visibilityState==="visible");
     const timer=window.setInterval(ping,30_000);ping();document.addEventListener("visibilitychange",visibility);
-    return()=>{const wasStopped=stopped;stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);if(!wasStopped)void send(false).catch(()=>{});};
+    return()=>{
+      const release=phase==="live";
+      phase="disposed";
+      window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);
+      if(release)void send(false).catch(()=>{});
+    };
   },[accountId,locale,caseId,onDenied,revalidate]);
   return null;
 }
