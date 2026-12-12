@@ -201,4 +201,7 @@
 - [Обзор и журнал Owner](DISCOVERY-CANDIDATES-U29-2026-12-11.md)
 - [Вход, восстановление и языки интерфейса](DISCOVERY-CANDIDATES-U17-U30-2026-12-11.md)
 - [Настройки аккаунта](DISCOVERY-CANDIDATES-U18-2026-12-11.md)
+- [Маршруты и выбор локали: сверка контракта](DISCOVERY-CROSSWALK-U01-U02-2026-12-12.md)
+- [Локальные настройки](DISCOVERY-CANDIDATES-U19-2026-12-12.md)
+- [Представление ролей](DISCOVERY-CANDIDATES-U20-2026-12-12.md)
 - [Непроверенные условия и шаги для последующей сверки](CODEX-VERIFICATION-BACKLOG.md)
