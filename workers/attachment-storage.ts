@@ -1,4 +1,4 @@
-import { AttachmentWriteSettledError, type PrivateAttachmentBucket } from "../app/forum/attachment-r2";
+import { AttachmentReadUnavailableError, AttachmentWriteSettledError, type PrivateAttachmentBucket } from "../app/forum/attachment-r2";
 import { ATTACHMENT_RESERVATION_KIND, ATTACHMENT_UPLOAD_PREFIX, isFencedAttachmentKey } from "../app/forum/attachment-storage-protocol";
 import {captureStorageObservation,type StorageObservationCapture} from "../app/observability/storage-observations";
 
@@ -82,7 +82,12 @@ export function privateAttachmentBucket(bucket: R2Bucket,capture?:StorageObserva
     },
     async get(key,options){
       const started=performance.now();let object;
-      try{object=await bucket.get(key,options);}catch(error){captureStorageObservation(capture,"get","threw","get-error","rpc-error",started);throw error;}
+      try{object=await bucket.get(key,options);}catch(error){
+        captureStorageObservation(capture,"get","threw","get-error","rpc-error",started);
+        // Workers R2 appends its numeric service code to the end of the binding error message.
+        if(error instanceof Error && error.message.endsWith("(10043)"))throw new AttachmentReadUnavailableError();
+        throw error;
+      }
       captureStorageObservation(capture,"get",object?"returned":"declined",object?"object-returned":"not-found","rpc-return",started);return object;
     },
     async delete(key){

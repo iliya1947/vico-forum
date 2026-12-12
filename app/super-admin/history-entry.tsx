@@ -144,6 +144,7 @@ function fieldLabel(entry:HistoryItem,name:string):Label|undefined {
   if(entry.origin==="system-observation"){
     const monitors="monitorKeys" in entry?entry.monitorKeys:
       entry.monitorKey?[entry.monitorKey]:[];
+    if(name==="active"&&monitors.includes("administration.measures"))return "sa06Active";
     if(name==="total"){
       if(monitors.includes("security.attachments")) return "superAdminSa02TotalEvidence";
       if(monitors.includes("accounts.users")) return "superAdminSa02TotalUsers";

@@ -1,13 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
-import { Link, isRouteErrorResponse, useLocation, useNavigate, useParams, useRouteError } from "react-router";
+import { Link, isRouteErrorResponse, useLocation, useMatches, useNavigate, useParams, useRouteError } from "react-router";
 import { useTranslation } from "react-i18next";
 import { forumAttentionPath, forumBookmarksPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumSearchPath, forumTagsPath, forumUnansweredPath, forumUnreadPath, underDevelopmentPath } from "./paths";
 import { AuthControls, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, selectAttentionEntry } from "../settings/administrator-preferences";
 import { useThemePreference } from "../theme-preference";
 import { useLocaleNavigation } from "../localization/locale-navigation";
-import { credentialLocaleSearch, safeForumReturnPath } from "../auth/credential-path";
+import { credentialLocaleSearch, recoveryLocaleSearch, safeForumReturnPath } from "../auth/credential-path";
 import vicoForumLogoLight from "../assets/vico-forum-logo-light.webp";
 import vicoForumLogoDark from "../assets/vico-forum-logo-dark.webp";
 
@@ -46,6 +46,7 @@ function GlobeIcon() {
 export function LanguageSwitcher({ locale }: { locale: string }) {
   const { locales, onLocaleChange } = useLocaleNavigation();
   const location = useLocation();
+  const matches = useMatches();
   const navigate = useNavigate();
   const current = locales.find((candidate) => candidate.tag === locale);
 
@@ -61,6 +62,10 @@ export function LanguageSwitcher({ locale }: { locale: string }) {
     const segments = location.pathname.split("/");
     if (segments.length < 2) return;
     segments[1] = targetLocale;
+    if (matches.some(match => match.id === "routes/forgot-password")) {
+      navigate(segments.join("/") + recoveryLocaleSearch(locale, targetLocale, location.search));
+      return;
+    }
     const credentialPage = segments[2] === "sign-in" || segments[2] === "sign-up";
     const search = credentialPage ? credentialLocaleSearch(locale, targetLocale, location.search) : location.search;
     navigate(credentialPage ? `${segments.join("/")}${search}`

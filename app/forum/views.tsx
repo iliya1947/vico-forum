@@ -1,3 +1,4 @@
+import { DiscoveryEmptyState } from "./discovery-page";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
 import {appealReviewUrl} from "../complaints/appeal-review-view";
@@ -152,7 +153,8 @@ export function HomeView({
 
 type PopularPeriodPresentation = Record<
   ForumPopularPeriod,
-  readonly Pick<ForumPopularTopicSummary, "id" | "title" | "authorName" | "authorIdentityKind" | "activityCount">[]
+  readonly (Pick<ForumPopularTopicSummary, "id" | "title" | "sourceLocale" | "authorName" | "authorIdentityKind" | "activityCount">
+    & { titleDirection: "ltr" | "rtl" | "auto" })[]
 >;
 
 export function PopularView({
@@ -193,7 +195,7 @@ export function PopularView({
                     <Link className="popular-topic-card" to={forumTopicPath(locale, topic.id)}>
                       <span className="popular-topic-rank" aria-hidden="true">{index + 1}</span>
                       <span className="popular-topic-copy">
-                        <strong>{topic.title}</strong>
+                        <strong lang={topic.sourceLocale === "und" ? undefined : topic.sourceLocale} dir={topic.titleDirection}>{topic.title}</strong>
                         <small>{t("startedBy", { author: topic.authorIdentityKind === "deleted" ? t("deletedUser") : topic.authorName })}</small>
                       </span>
                       <span className="popular-topic-activity">
@@ -219,10 +221,12 @@ type UnansweredTopicPresentation = Pick<
 export function UnansweredView({
   locale,
   pagination,
+  routePage = 0,
   topics,
 }: {
   locale: string;
   pagination?: ReactNode;
+  routePage?: number;
   topics: readonly UnansweredTopicPresentation[];
 }) {
   const { t } = useTranslation("common");
@@ -239,7 +243,7 @@ export function UnansweredView({
 
       {topics.length === 0 ? (
         <div className="unanswered-empty">
-          <EmptyState>{t("unansweredEmpty")}</EmptyState>
+          <DiscoveryEmptyState page={routePage} emptyCollection={t("unansweredEmpty")} />
         </div>
       ) : (
         <section className="unanswered-topics" aria-label={t("unansweredHeading")}>
@@ -296,10 +300,12 @@ type UnreadTopicPresentation = Pick<
 export function UnreadView({
   locale,
   pagination,
+  routePage = 0,
   topics,
 }: {
   locale: string;
   pagination?: ReactNode;
+  routePage?: number;
   topics: readonly UnreadTopicPresentation[];
 }) {
   const { t } = useTranslation("common");
@@ -357,7 +363,7 @@ export function UnreadView({
 
       {topics.length === 0 ? (
         <div className="unanswered-empty">
-          <EmptyState>{t("unreadEmpty")}</EmptyState>
+          <DiscoveryEmptyState page={routePage} emptyCollection={t("unreadEmpty")} />
         </div>
       ) : (
         <div className="unread-topic-groups">
@@ -600,10 +606,12 @@ export function SearchView({
 export function TagsView({
   locale,
   pagination,
+  routePage = 0,
   tags,
 }: {
   locale: string;
   pagination?: ReactNode;
+  routePage?: number;
   tags: readonly ForumTagSummary[];
 }) {
   const { t } = useTranslation("common");
@@ -616,7 +624,7 @@ export function TagsView({
         <p>{t("tagsIntro")}</p>
       </header>
       {tags.length === 0 ? (
-        <div className="tags-empty"><EmptyState>{t("tagsEmpty")}</EmptyState></div>
+        <div className="tags-empty"><DiscoveryEmptyState page={routePage} emptyCollection={t("tagsEmpty")} /></div>
       ) : (
         <section className="tags-grid" aria-label={t("tagsHeading")}>
           {tags.map((tag) => (
@@ -635,11 +643,15 @@ export function TagsView({
 export function TagView({
   locale,
   pagination,
+  routePage = 0,
   page,
 }: {
   locale: string;
   pagination?: ReactNode;
-  page: ForumTagPage;
+  routePage?: number;
+  page: Omit<ForumTagPage, "topics"> & {
+    topics: readonly (ForumTagPage["topics"][number] & { titleDirection: "ltr" | "rtl" | "auto" })[];
+  };
 }) {
   const { t } = useTranslation("common");
   return (
@@ -654,7 +666,7 @@ export function TagView({
         <p>{t("tagTopicsIntro")}</p>
       </header>
       {page.topics.length === 0 ? (
-        <div className="tags-empty"><EmptyState>{t("tagTopicsEmpty")}</EmptyState></div>
+        <div className="tags-empty"><DiscoveryEmptyState page={routePage} emptyCollection={t("tagTopicsEmpty")} /></div>
       ) : (
         <section className="section-topics tag-topics" aria-label={t("tagTopicsHeading", { tag: page.tag.name })}>
           <ul className="section-topic-list">
@@ -669,7 +681,7 @@ export function TagView({
                       </svg>
                     </span>
                     <span className="section-topic-copy">
-                      <strong>{topic.title}</strong>
+                      <strong lang={topic.sourceLocale === "und" ? undefined : topic.sourceLocale} dir={topic.titleDirection}>{topic.title}</strong>
                       <small>{t("startedBy", { author: topic.authorIdentityKind === "deleted" ? t("deletedUser") : topic.authorName })}</small>
                       <span className="topic-tag-list" aria-label={t("topicTagsLabel")}>
                         {topic.tags.map((tag) => <span className="topic-tag" key={tag.key}>#{tag.name}</span>)}
@@ -1940,11 +1952,13 @@ function HelpQuestionCards({
 export function CategoryView({
   locale,
   pagination,
+  routePage = 0,
   category,
   referenceTime,
 }: {
   locale: string;
   pagination?: ReactNode;
+  routePage?: number;
   category: CategoryPagePresentation;
   referenceTime: string;
 }) {
@@ -1977,7 +1991,7 @@ export function CategoryView({
 
       {category.sections.length === 0 ? (
         <div className="category-empty">
-          <EmptyState>{t("sectionsEmpty")}</EmptyState>
+          <DiscoveryEmptyState page={routePage} emptyCollection={t("sectionsEmpty")} />
         </div>
       ) : (
         <section className="category-sections" aria-label={t("sectionCount", { count: category.sections.length })}>
@@ -2002,6 +2016,7 @@ export function CategoryView({
 export function SectionView({
   locale,
   pagination,
+  routePage = 0,
   section,
   referenceTime,
   canCreateTopic,
@@ -2012,6 +2027,7 @@ export function SectionView({
 }: {
   locale: string;
   pagination?: ReactNode;
+  routePage?: number;
   section: Omit<ForumSectionPage, "topics"> & {
     topics: Array<Omit<ForumSectionPage["topics"][number], "activityAt"> & {
       activityAt?: string;
@@ -2088,7 +2104,7 @@ export function SectionView({
 
       {section.topics.length === 0 ? (
         <div className="section-empty">
-          <EmptyState>{t("topicsEmpty")}</EmptyState>
+          <DiscoveryEmptyState page={routePage} emptyCollection={t("topicsEmpty")} />
         </div>
       ) : (
         <section className="section-topics" aria-label={t("topicsHeading")}>
