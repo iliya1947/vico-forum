@@ -85,6 +85,7 @@ export interface ForumPopularTopicSummary {
   authorIdentityKind?: "deleted";
   id: string;
   title: string;
+  sourceLocale: string;
   authorName: string;
   activityCount: number;
   latestActivityAt: Date;
@@ -116,6 +117,7 @@ export interface ForumTaggedTopicSummary {
   authorIdentityKind?: "deleted";
   id: string;
   title: string;
+  sourceLocale: string;
   authorName: string;
   postCount: number;
   createdAt: Date;
@@ -1384,6 +1386,7 @@ export class DrizzleForumRepository {
     );
     const rows = await this.database.with(activity, winners).select({
       period: winners.period, id: forumTopics.id, title: forumTopicTitleRevisions.originalContent,
+      sourceLocale: forumTopicTitleRevisions.sourceLocale,
       authorId: forumTopics.authorId, authorName: user.name,
       authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
       authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -1396,7 +1399,7 @@ export class DrizzleForumRepository {
     const result: ForumPopularPage = { "24h": [], "7d": [], "30d": [] };
     for (const row of rows) {
       const author = projectForumPublicAuthor(row);
-      result[row.period].push({ id: row.id, title: row.title, authorName: author.name,
+      result[row.period].push({ id: row.id, title: row.title, sourceLocale: row.sourceLocale, authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         activityCount: row.activityCount, latestActivityAt: row.latestActivityAt });
     }
@@ -1496,6 +1499,7 @@ export class DrizzleForumRepository {
       .select({
         id: forumTopics.id,
         title: forumTopicTitleRevisions.originalContent,
+        sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -1537,6 +1541,7 @@ export class DrizzleForumRepository {
         return {
           id: topic.id,
           title: topic.title,
+          sourceLocale: topic.sourceLocale,
           authorName: author.name,
           ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
           postCount: topic.postCount,

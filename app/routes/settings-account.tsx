@@ -139,6 +139,12 @@ export async function action({ request, context }: Args) {
   }
 }
 
+const successKeys = {
+  "change-password": "settingsSecurityPasswordSaved",
+  "revoke-one": "settingsSecuritySingleSessionSaved",
+  "revoke-others": "settingsSecuritySessionsSaved",
+} as const satisfies Record<Intent, UiKey<"common">>;
+
 const errorKeys: Record<ActionError, UiKey<"common">> = {
   invalid: "settingsSecurityInvalid",
   origin: "settingsLocaleForbidden",
@@ -182,8 +188,7 @@ export default function SettingsAccountRoute() {
       <h2>{t("settingsAccount")}</h2>
       {!currentAccount ? <p role="alert">{t("settingsLocaleConflict")}</p> : <>
         {result && "error" in result ? <p role="alert">{t(errorKeys[result.error])}</p> : null}
-        {result && "saved" in result ? <p role="status">{t(result.saved === "change-password"
-          ? "settingsSecurityPasswordSaved" : "settingsSecuritySessionsSaved")}</p> : null}
+        {result && "saved" in result ? <p role="status">{t(successKeys[result.saved])}</p> : null}
         <section className="settings-account-section" aria-labelledby="settings-account-methods">
           <h3 id="settings-account-methods">{t("settingsSecurityMethods")}</h3>
           <ul>{state.linkedMethods.map(method =>
@@ -198,7 +203,7 @@ export default function SettingsAccountRoute() {
         {state.email ? <AccountLifecycleView key={state.sessionId + ":account"} locale={state.locale}
           userId={state.accountId} sessionId={state.sessionId} email={state.email}
           verified={state.emailVerified === true} enabled={state.sessionAccess === "ready"}
-          googleAccountId={state.googleAccountId} pending={state.pendingEmailChange} /> : null}
+          googleAccountId={state.googleAccountId} canUnlinkGoogle={state.canUnlinkGoogle} pending={state.pendingEmailChange} /> : null}
         {state.hasPassword ? <section className="settings-account-section" aria-labelledby="settings-account-password">
           <h3 id="settings-account-password">{t("settingsSecurityPasswordHeading")}</h3>
           <Form method="post" className="settings-account-form" aria-busy={busy || undefined}>
