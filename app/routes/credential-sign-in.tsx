@@ -13,7 +13,10 @@ export function loader({ request, params, context }: {
   const returnTo = credentialReturnPath(locale, query.get("returnTo"));
   if (authSessionForRequest(context)) throw redirect(returnTo);
   // Better Auth may redirect here with arbitrary provider diagnostics. Never reflect them.
-  return data({ locale, returnTo, callbackError: query.has("error") ? "authentication" as const : null },
+  const errors = query.getAll("error");
+  const callbackError = errors.length === 1 && errors[0] === "vico_google_registration_closed" ? "google-closed" as const
+    : errors.length > 0 ? "authentication" as const : null;
+  return data({ locale, returnTo, callbackError },
     { headers: { "Cache-Control": "private, no-store" } });
 }
 

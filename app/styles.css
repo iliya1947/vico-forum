@@ -9579,6 +9579,19 @@ a.topic-tag:focus-visible {
   background: var(--color-surface);
   border-radius: .2rem;
 }
+/* Keep the per-cell source editor separate from the composer and its toolbar. */
+.markdown-editor-cell-dialog {
+  box-sizing: border-box;
+  inline-size: min(30rem, calc(100% - 2rem));
+  border: 1px solid var(--color-border);
+  border-radius: .5rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.markdown-editor-cell-dialog[open] { display: grid; gap: .65rem; }
+.markdown-editor-cell-dialog::backdrop { background: rgb(0 0 0 / .5); }
+.markdown-editor-cell-dialog textarea { box-sizing: border-box; inline-size: 100%; resize: vertical; }
+.markdown-editor-cell-dialog div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .home-shell .markdown-editor-table-actions { display: flex; gap: .45rem; padding-block: .3rem; }
 .home-shell .markdown-editor-table-actions button {
   min-block-size: 2.1rem;
