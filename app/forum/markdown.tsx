@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 import { useTranslation } from "react-i18next";
@@ -346,19 +346,23 @@ const markdownComponents: Components = {
   },
 };
 
+export const ForumTableCellMarkdown = memo(function ForumTableCellMarkdown({ source }: { source: string }) {
+  return <ReactMarkdown components={markdownComponents} remarkPlugins={[remarkForumStrikethrough, remarkForumParagraphDirection, remarkTableCellCode]} urlTransform={forumUrlTransform}>{source}</ReactMarkdown>;
+});
+
 function ForumTable({ table }: { table: MarkdownTable }) {
   return (
     <div className="forum-markdown-table-scroll" tabIndex={0}>
       <table className="forum-markdown-table">
         <thead><tr>{table.headers.map((cell, index) => (
           <th key={index} scope="col" style={{ textAlign: table.align[index] ?? undefined }}>
-            <ReactMarkdown components={markdownComponents} remarkPlugins={[remarkForumStrikethrough, remarkForumParagraphDirection, remarkTableCellCode]} urlTransform={forumUrlTransform}>{cell.text}</ReactMarkdown>
+            <ForumTableCellMarkdown source={cell.text} />
           </th>
         ))}</tr></thead>
         <tbody>{table.rows.map((row, index) => <tr key={index}>
           {row.map((cell, column) => (
             <td key={column} style={{ textAlign: table.align[column] ?? undefined }}>
-              <ReactMarkdown components={markdownComponents} remarkPlugins={[remarkForumStrikethrough, remarkForumParagraphDirection, remarkTableCellCode]} urlTransform={forumUrlTransform}>{cell.text}</ReactMarkdown>
+              <ForumTableCellMarkdown source={cell.text} />
             </td>
           ))}
         </tr>)}</tbody>

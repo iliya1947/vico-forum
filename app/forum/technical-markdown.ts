@@ -262,6 +262,50 @@ export function segmentTechnicalMarkdown(source: string): TechnicalSegment[] {
   return result.length ? result : [{ kind: "prose", span: { start: 0, end: source.length }, source }];
 }
 
+export interface TableCellAddress {
+  tableStart: number; row: number; column: number; range: SourceSpan;
+}
+
+/** Follow the same ordinary-table/spoiler segmentation used by the editor.
+ * The closing boundaries matter too: a fence introduced into a header must
+ * not capture a later spoiler closer, even if the table still looks valid.
+ */
+function locateTable(source: string, start: number) {
+  let base = 0;
+  const closers: number[] = [];
+  while (true) {
+    const part = segmentTechnicalMarkdown(source).find(({ span }) => span.start + base <= start && start < span.end + base);
+    if (part?.kind === "table" && part.span.start + base === start) return { table: part, base, closers };
+    if (part?.kind !== "spoiler" || part.bodyStart + base > start) return null;
+    closers.push(part.span.end + base);
+    base += part.bodyStart;
+    source = part.body;
+  }
+}
+
+/** Author only the trimmed cell's original source range, never serialize a
+ * decoded table. Re-lex on explicit Apply, not on every draft keystroke. */
+export function validTableCellSourceEdit(source: string, address: TableCellAddress, draft: string): boolean {
+  if (/[\r\n]/u.test(draft)) return false;
+  const { tableStart, row, column, range } = address;
+  const before = locateTable(source, tableStart);
+  if (!before) return false;
+  const original = (row === 0 ? before.table.headers : before.table.rows[row - 1])?.[column];
+  if (!original || original.span.start + before.base !== range.start || original.span.end + before.base !== range.end) return false;
+  const next = source.slice(0, range.start) + draft + source.slice(range.end);
+  const after = locateTable(next, tableStart);
+  const delta = draft.length - original.text.length;
+  if (!after || before.base !== after.base || before.closers.length !== after.closers.length
+    || !before.closers.every((end, i) => after.closers[i] === end + delta)
+    || after.table.span.end !== before.table.span.end + delta
+    || before.table.rows.length !== after.table.rows.length || before.table.headers.length !== after.table.headers.length) return false;
+  const changed = (row === 0 ? after.table.headers : after.table.rows[row - 1])?.[column];
+  // An unescaped divider or a swallowed neighboring divider isn't cell text.
+  // Padding may be newly typed; the user's exact bytes, not trim(), are saved.
+  return !!changed && changed.text === draft.trim() && (!changed.text
+    || changed.span.start + after.base === range.start + draft.length - draft.trimStart().length);
+}
+
 // Spreadsheet and visual table cells are literal input, not authored Markdown.
 // CommonMark permits backslash escaping any ASCII punctuation character.
 const tableLiteralPunctuation = /[!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~]/gu;
