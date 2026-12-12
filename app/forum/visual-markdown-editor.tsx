@@ -345,6 +345,7 @@ function VisualTextLeaf({
       suppressContentEditableWarning
       spellCheck={spellCheck}
       data-visual-text="true"
+      data-visual-blank={text === "" || undefined}
       data-source-start={range.start}
       data-source-end={range.end}
       onBeforeInput={reportSelection}
@@ -556,8 +557,8 @@ function VisualTable({
   </div>;
 }
 
-export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: number; spellCheck?: boolean }) {
-  const { markdown, disabled = false, sourceBase = 0, spellCheck, ...actions } = props;
+export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: number; spellCheck?: boolean; spoilerBody?: boolean }) {
+  const { markdown, disabled = false, sourceBase = 0, spellCheck, spoilerBody = false, ...actions } = props;
   const { t } = useTranslation("common");
   const inheritedSpellCheck = useContext(visualSpellcheckContext);
   const forcePlainPasteRef = useRef(false);
@@ -625,7 +626,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         if (segment.kind === "spoiler") return (
           <details className="forum-markdown-spoiler" key={index}>
             <summary>{segment.title || t("editorSpoiler")}</summary>
-            <VisualMarkdownEditor markdown={segment.body} disabled={disabled}
+            <VisualMarkdownEditor markdown={segment.body} disabled={disabled} spoilerBody
               sourceBase={sourceBase + segment.bodyStart} {...actions} />
           </details>
         );
@@ -645,8 +646,12 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
           && (!markdown || markdown.endsWith("\n\n"));
         const offset = segment.source.length;
         const emptySource = !(root.children?.length);
-        const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text", value: segment.source,
-          position: {start: {offset: 0}, end: {offset}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
+        // Blank spoiler source may contain the newline immediately before the
+        // closer. The editable placeholder is at body start; don't edit that separator.
+        const blankSpoiler = spoilerBody && /^[\t \r\n]*$/u.test(segment.source);
+        const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text",
+          value: blankSpoiler ? "" : segment.source,
+          position: {start: {offset: 0}, end: {offset: blankSpoiler ? 0 : offset}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
           ...(root.children ?? []), { type: "paragraph", children: [{ type: "text", value: "",
             position: { start: { offset }, end: { offset } } } as VisualNode] },
         ] } : root;

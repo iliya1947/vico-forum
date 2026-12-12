@@ -113,12 +113,40 @@ export type ParagraphDirection = "auto" | "ltr" | "rtl";
  * Change only the selected prose block's direction marker. The visible source
  * text and all other Markdown spans remain byte-for-byte unchanged.
  */
+type SpoilerEditScope = { start: number; body: string; eol: string };
+/** A recognized spoiler owns its body, never its title or closing delimiter. */
+function spoilerEditScope(markdown: string, selection: EditorSelection): SpoilerEditScope | false | null {
+  for (const segment of segmentTechnicalMarkdown(markdown)) {
+    if (segment.kind !== "spoiler" || selection.end < segment.span.start || selection.start >= segment.span.end) continue;
+    const start = segment.bodyStart, end = start + segment.body.length;
+    if (selection.start < start || selection.end > end) return false;
+    const eol = markdown.slice(segment.span.start, start).endsWith("\r\n") ? "\r\n" : "\n";
+    const nested = spoilerEditScope(segment.body, { start: selection.start - start, end: selection.end - start });
+    return nested === false ? false : nested ? { ...nested, start: start + nested.start } : { start, body: segment.body, eol };
+  }
+  return null;
+}
+
 export function setParagraphDirection(
   markdown: string,
   selection: EditorSelection,
   direction: ParagraphDirection,
 ): EditorSnapshot | null {
   const bounded = validSelection(selection, markdown.length);
+  const scope = spoilerEditScope(markdown, bounded);
+  if (scope === false) return null;
+  if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
+  const changed = setProseParagraphDirection(scope.body, {
+    start: bounded.start - scope.start, end: bounded.end - scope.start,
+  }, direction);
+  if (!changed) return null;
+  return { markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.body.length),
+    selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
+}
+
+function setProseParagraphDirection(
+  markdown: string, bounded: EditorSelection, direction: ParagraphDirection,
+): EditorSnapshot | null {
   const root = parseForumMarkdown(markdown) as PositionedNode;
   const candidates: PositionedNode[] = [];
   function visit(node: PositionedNode) {
@@ -871,9 +899,20 @@ export function editVisualText(
   const { start, end } = range;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
     start < 0 || end < start || end > markdown.length) return null;
-  if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
+  const scope = spoilerEditScope(markdown, range);
+  if (scope === false) return null;
+  let separator = "";
+  if (scope) {
+    const local = { start: start - scope.start, end: end - scope.start };
+    const emptySlot = /^[\t \r\n]*$/u.test(scope.body) && local.start === 0
+      && (local.end === 0 || local.end === scope.body.length);
+    if (!emptySlot && !editableVisualTextRanges(scope.body)
+      .some(span => local.start >= span.start && local.end <= span.end)) return null;
+    // A typed first character must not attach the closing fence to its text.
+    if (end === scope.start + scope.body.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
+  } else if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
     .some((span) => start >= span.start && end <= span.end)) return null;
-  const next = markdown.slice(0, start) + replacement + markdown.slice(end);
+  const next = markdown.slice(0, start) + replacement + separator + markdown.slice(end);
   const cursor = start + replacement.length;
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
