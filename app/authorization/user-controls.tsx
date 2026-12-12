@@ -9,7 +9,7 @@ export interface InlineAuthorizationSubmission {
   fetcherKey: string;
 }
 export function AuthorizationUserControls({
-  userId, authorization, roles, permissions, inline, pending = false,
+  userId, authorization, roles, permissions, inline, standaloneActorId, pending = false,
   canManageElevated = false, elevatedRoleIds = [], canMutateAuthorization,
 }: {
   userId: string;
@@ -17,6 +17,7 @@ export function AuthorizationUserControls({
   roles: readonly AuthorizationRole[];
   permissions: readonly PermissionKey[];
   inline?: InlineAuthorizationSubmission;
+  standaloneActorId?: string;
   pending?: boolean;
   canManageElevated?: boolean;
   canMutateAuthorization: boolean;
@@ -34,6 +35,7 @@ export function AuthorizationUserControls({
     <section className="admin-user-panel">
       <h5>{t("assignedRole")}</h5>
       {canMutateAuthorization ? <Form method="post" className="admin-role-assignment" key={authorization.role.id} {...submit}>
+        {!inline && standaloneActorId ? <input type="hidden" name="expectedActorId" value={standaloneActorId} /> : null}
         <input type="hidden" name="intent" value="assignRole" />
         <input type="hidden" name="userId" value={userId} />
         <label>
@@ -52,7 +54,8 @@ export function AuthorizationUserControls({
       <div className="admin-override-list">
         {displayedPermissions.map(permission => canMutateAuthorization ? <Form method="post" className="admin-override-row"
           key={permission + ":" + (authorization.overrides[permission] ?? "inherit")} {...submit}>
-          <input type="hidden" name="intent" value="override" />
+          {!inline && standaloneActorId ? <input type="hidden" name="expectedActorId" value={standaloneActorId} /> : null}
+        <input type="hidden" name="intent" value="override" />
           <input type="hidden" name="userId" value={userId} />
           <input type="hidden" name="permission" value={permission} />
           <code>{permission}</code>
