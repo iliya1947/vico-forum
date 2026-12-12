@@ -10,6 +10,8 @@ import { deliverLifecycleMail, type AuthMailRuntime } from "./auth-mail.server";
 import { verificationMailDestination } from "./auth-mail-urls.server";
 import type { OwnerOperationalFactSink } from "../observability/operational-facts";
 import { readOwnSession } from "./own-session.server";
+import { accountRefusalCodes, type AccountCommand } from "./account-command-refusal";
+import type { FreshCredentialSession } from "./credential-lifecycle.server";
 
 type EmailBody = ReturnType<typeof changeEmail.options.body.strict>;
 type UnlinkBody = ReturnType<typeof unlinkAccount.options.body.strict>;
@@ -48,13 +50,26 @@ export function accountSecurityEndpoints(service: AccountSecurityLifecycle, unav
       throw error;
     }
   }
-  async function actor(ctx: Parameters<typeof getSessionFromCtx>[0]) {
-    const current = await readOwnSession(ctx);
-    if (!current) throw new APIError("UNAUTHORIZED", { message: "Unauthorized" }, headers);
-    try { observeResolvedActor?.(current.user.id); } catch { /* Passive recording. */ }
-    if (ctx.headers?.get("x-vico-account-user") !== current.user.id ||
-      ctx.headers?.get("x-vico-account-session") !== current.session.id) throw new APIError("CONFLICT", { message: "Account changed" }, headers);
-    return { userId: current.user.id, sessionId: current.session.id, freshAgeSeconds: ctx.context.sessionConfig.freshAge };
+  // Only this boundary may attest to a refused domain command. Mail and
+  // other work after a successful transition must stay outside it.
+  async function domainCommand<T>(ctx: Parameters<typeof getSessionFromCtx>[0], operation: AccountCommand,
+    perform: (actor: FreshCredentialSession) => Promise<T>): Promise<T> {
+    const sessionRequired = () => new APIError("UNAUTHORIZED", { message: "Unauthorized",
+      code: accountRefusalCodes["session-required"], operation }, headers);
+    try {
+      const current = await readOwnSession(ctx);
+      if (!current) throw sessionRequired();
+      try { observeResolvedActor?.(current.user.id); } catch { /* Passive recording. */ }
+      if (ctx.headers?.get("x-vico-account-user") !== current.user.id ||
+        ctx.headers?.get("x-vico-account-session") !== current.session.id) throw new APIError("CONFLICT", {
+        message: "Account changed", code: accountRefusalCodes["account-changed"], operation }, headers);
+      return await perform({ userId: current.user.id, sessionId: current.session.id, freshAgeSeconds: ctx.context.sessionConfig.freshAge });
+    } catch (error) {
+      if (error instanceof AccountMissingError || error instanceof AccountInactiveError) throw sessionRequired();
+      if (operation === "unlink-account" && error instanceof AccountMethodConflictError) throw new APIError("CONFLICT", {
+        message: "Account operation unavailable", code: accountRefusalCodes["unlink-refused"], operation }, headers);
+      throw error;
+    }
   }
   function publish(transition: AccountLifecycleTransition) {
     try { observe?.(transition); } catch { /* Passive reporting after proven commit. */ }
@@ -63,9 +78,10 @@ export function accountSecurityEndpoints(service: AccountSecurityLifecycle, unav
     changeEmail: createAuthEndpoint<"/change-email", Post<EmailBody>, Ack>("/change-email", {
       method: "POST", operationId: "changeEmail", use: [formCsrfMiddleware], body: changeEmail.options.body.strict(),
     }, ctx => run(ctx, "email-change", async () => {
-      const current = await actor(ctx);
-      const destination = verificationMailDestination(ctx.body.callbackURL, new URL(ctx.context.baseURL).origin);
-      const proof = await service.requestEmailChange(current, ctx.body.newEmail);
+      const { destination, proof } = await domainCommand(ctx, "change-email", async current => {
+        const destination = verificationMailDestination(ctx.body.callbackURL, new URL(ctx.context.baseURL).origin);
+        return { destination, proof: await service.requestEmailChange(current, ctx.body.newEmail) };
+      });
       await deliverLifecycleMail(mail, sink, proof, "email-change-confirmation", destination);
       return ctx.json({ status: true });
     })),
@@ -74,7 +90,7 @@ export function accountSecurityEndpoints(service: AccountSecurityLifecycle, unav
       body: verifyEmail.options.query.pick({ token: true, callbackURL: true }).strict(),
     }, ctx => run(ctx, "email-change", async () => {
       const destination = verificationMailDestination(ctx.body.callbackURL, new URL(ctx.context.baseURL).origin);
-      const result = await service.confirmEmailChange(await actor(ctx), ctx.body.token);
+      const result = await domainCommand(ctx, "confirm-email-change", current => service.confirmEmailChange(current, ctx.body.token));
       if ("proof" in result) await deliverLifecycleMail(mail, sink, result.proof, "email-change-verification", destination);
       else publish(result.transition);
       return ctx.json({ status: true });
@@ -82,7 +98,7 @@ export function accountSecurityEndpoints(service: AccountSecurityLifecycle, unav
     unlinkAccount: createAuthEndpoint<"/unlink-account", Post<UnlinkBody>, Ack>("/unlink-account", {
       method: "POST", operationId: "unlinkAccount", use: [formCsrfMiddleware], body: unlinkAccount.options.body.strict(),
     }, ctx => run(ctx, "unlink-account", async () => {
-      publish(await service.unlinkGoogle(await actor(ctx), ctx.body.accountId));
+      publish(await domainCommand(ctx, "unlink-account", current => service.unlinkGoogle(current, ctx.body.accountId)));
       return ctx.json({ status: true });
     })),
   };

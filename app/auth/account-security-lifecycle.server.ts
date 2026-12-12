@@ -20,16 +20,24 @@ export async function assertFreshAccountSession(client: Pick<Client, "query">, a
   if (result.rowCount !== 1) throw new InvalidLifecycleProofError();
 }
 
-/** Called while the user row is locked, including native adapter deletes. */
-export async function assertRemainingAccountMethod(client: Pick<Client, "query">,
-  userId: string, deletingIds: readonly string[], googleEnabled: boolean): Promise<void> {
+/** Shared predicate. Mutations must still evaluate it while the user row is locked. */
+export async function hasRemainingAccountMethod(client: Pick<Client, "query">,
+  userId: string, deletingIds: readonly string[], googleEnabled: boolean): Promise<boolean> {
   const remaining = await client.query(`
     select 1 from account a join "user" u on u.id=a.user_id where a.user_id=$1
       and not (a.id=any($2::text[]))
       and ((a.provider_id='credential' and a.account_id=u.id and coalesce(a.password<>'',false) and u.email_verified)
         or (a.provider_id='google' and a.account_id<>'' and $3::boolean)) limit 1
   `, [userId, deletingIds, googleEnabled]);
-  if (remaining.rowCount !== 1) throw new AccountMethodConflictError();
+  return remaining.rowCount === 1;
+}
+
+/** Called while the user row is locked, including native adapter deletes. */
+export async function assertRemainingAccountMethod(client: Pick<Client, "query">,
+  userId: string, deletingIds: readonly string[], googleEnabled: boolean): Promise<void> {
+  if (!await hasRemainingAccountMethod(client, userId, deletingIds, googleEnabled)) {
+    throw new AccountMethodConflictError();
+  }
 }
 
 export type AccountLifecycleTransition =
