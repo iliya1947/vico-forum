@@ -1968,6 +1968,8 @@ export const canonicalEnglishCatalog = {
     editorAttachmentCancellationUnconfirmed: message("editorAttachmentCancellationUnconfirmed", "Attachment cancellation was not confirmed. Do not assume the uploads were discarded.", "Visible notice when explicit editor attachment cancellation was not confirmed."),
     editorAttachmentErrorUnavailable: message("editorAttachmentErrorUnavailable", "Attachment storage is temporarily unavailable. Try again.", "Attachment upload failure because storage or its durable metadata store is unavailable."),
     editorAttachmentErrorGeneric: message("editorAttachmentErrorGeneric", "The attachment could not be uploaded. Try again.", "Fallback attachment upload failure message."),
+    editorAttachmentErrorRateLimited: message("editorAttachmentErrorRateLimited", "Too many uploads. Try again shortly.", "Attachment upload rate limit feedback."),
+    editorAttachmentErrorRateLimitedTimed: message("editorAttachmentErrorRateLimitedTimed", "Too many uploads. Try again in about {{seconds}} s.", "Attachment upload rate limit feedback.", ["seconds"]),
     editorSimple: message("editorSimple", "Simple", "Switch editor to visual Simple mode."),
     editorAdvanced: message("editorAdvanced", "Advanced", "Switch editor to Markdown Advanced mode."),
     editorSpellcheck: message("editorSpellcheck", "Check spelling", "Toggle native browser spelling suggestions without changing the Markdown source."),

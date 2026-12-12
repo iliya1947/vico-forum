@@ -1,5 +1,6 @@
 import { fromMarkdown, type Handle } from "mdast-util-from-markdown";
 import { forumMarkdownFromOptions, parseForumMarkdown } from "../markdown-syntax";
+import { parseTableCellMarkdown } from "./table-code";
 import { segmentTechnicalMarkdown } from "./technical-markdown";
 
 /**
@@ -17,6 +18,7 @@ export { pastePlainTextIntoExistingCode } from "./code-plain-paste";
 export interface EditorSnapshot {
   markdown: string;
   selection: EditorSelection;
+  excludedAttachments?: readonly string[];
 }
 
 export interface EditorHistory {
@@ -36,23 +38,40 @@ type PositionedNode = {
   children?: PositionedNode[];
 };
 
-/** Remove only parsed image references, preserving code and escaped literals. */
+/** Walk the same independent prose, spoiler-body and table-cell scopes as the renderer. */
 export function removeAttachmentImages(markdown: string, attachmentId: string): string {
-  const root = parseForumMarkdown(markdown) as PositionedNode;
   const url = "vico-attachment:" + attachmentId;
-  const definitions = new Map((root.children ?? [])
-    .filter((node) => node.type === "definition" && node.identifier)
-    .map((node) => [node.identifier, node.url]));
   const ranges: EditorSelection[] = [];
-  function visit(node: PositionedNode) {
-    if ((node.type === "image" && node.url === url)
-      || (node.type === "imageReference" && definitions.get(node.identifier) === url)) {
-      const start = node.position?.start.offset, end = node.position?.end.offset;
-      if (start !== undefined && end !== undefined) ranges.push({ start, end });
+  function collect(root: PositionedNode, offset: number) {
+    const definitions = new Map<string, string | undefined>();
+    const images: PositionedNode[] = [];
+    function visit(node: PositionedNode) {
+      if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) {
+        definitions.set(node.identifier, node.url);
+      }
+      if (node.type === "image" || node.type === "imageReference") images.push(node);
+      node.children?.forEach(visit);
     }
-    node.children?.forEach(visit);
+    visit(root);
+    for (const node of images) {
+      const actual = node.type === "image" ? node.url : definitions.get(node.identifier ?? "");
+      const start = node.position?.start.offset, end = node.position?.end.offset;
+      if (actual === url && start !== undefined && end !== undefined) {
+        ranges.push({ start: start + offset, end: end + offset });
+      }
+    }
   }
-  visit(root);
+  function rendered(source: string, offset: number) {
+    for (const segment of segmentTechnicalMarkdown(source)) {
+      if (segment.kind === "spoiler") rendered(segment.body, offset + segment.bodyStart);
+      else if (segment.kind === "table") {
+        for (const cell of [...segment.headers, ...segment.rows.flat()]) {
+          collect(parseTableCellMarkdown(cell.text) as PositionedNode, offset + cell.span.start);
+        }
+      } else collect(parseForumMarkdown(segment.source) as PositionedNode, offset + segment.span.start);
+    }
+  }
+  rendered(markdown, 0);
   for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) {
     markdown = markdown.slice(0, start) + markdown.slice(end);
   }
@@ -242,16 +261,17 @@ export function recordEditorEdit(
   markdown: string,
   before: EditorSelection,
   after: EditorSelection,
+  excludedAttachments = history.current.excludedAttachments,
 ): EditorHistory {
   const previous = {
-    markdown: history.current.markdown,
+    ...history.current,
     selection: validSelection(before, history.current.markdown.length),
   };
-  if (markdown === previous.markdown) {
+  if (markdown === previous.markdown && excludedAttachments === previous.excludedAttachments) {
     return rememberEditorSelection(history, after);
   }
   return {
-    current: { markdown, selection: validSelection(after, markdown.length) },
+    current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments },
     past: [...history.past.slice(-(MAX_UNDO_STEPS - 1)), previous],
     future: [],
   };

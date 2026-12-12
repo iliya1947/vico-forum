@@ -202,6 +202,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const previewRef = useRef<HTMLElement>(null);
     const pendingSelectionRef = useRef<PendingSelection | null>(null);
     const historyRef = useRef(createEditorHistory(defaultValue));
+    const [excludedAttachments, setExcludedAttachments] = useState<readonly string[] | undefined>(undefined);
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
@@ -219,6 +220,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingVisualSelectionRef.current = null;
       pendingSelectionRef.current = null;
       historyRef.current = createEditorHistory(defaultValue);
+      setExcludedAttachments(undefined);
       setValue(defaultValue);
       setPasteNotice(null);
       setFindOpen(false);
@@ -250,15 +252,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setValue(next);
     }
 
-    function removeImage(id: string) {
+    function removeImage(id: string, recoverable: boolean) {
       const source = historyRef.current.current.markdown;
       const next = removeAttachmentImages(source, id);
 
-      if (next === source) return;
+      const oldExclusions = historyRef.current.current.excludedAttachments;
+      const exclusions = recoverable ? [...(oldExclusions ?? []), id] : oldExclusions;
+      if (next === source && !recoverable) return;
       const oldSelection = historyRef.current.current.selection;
       const pos = Math.min(oldSelection.start, next.length);
       const after = { start: pos, end: pos };
-      historyRef.current = recordEditorEdit(historyRef.current, next, oldSelection, after);
+      historyRef.current = recordEditorEdit(historyRef.current, next, oldSelection, after, exclusions);
+      setExcludedAttachments(exclusions);
       if (authoringMode === "simple") {
         visualSelectionRef.current = after;
         visualSelectionKnownRef.current = true;
@@ -283,6 +288,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       disabled: disabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
       publishedAttachments: existingInlineAttachments,
+      excludedAttachments,
       insertImage,
       removeImage,
       replaceImage,
@@ -298,6 +304,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
       });
       historyRef.current = createEditorHistory(defaultValue);
+      setExcludedAttachments(undefined);
       setValue(defaultValue);
       visualSelectionRef.current = null;
       visualSelectionKnownRef.current = false;
@@ -468,6 +475,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         pendingVisualSelectionRef.current = null;
       }
       if (mode === "preview") setMode("write");
+      setExcludedAttachments(next.current.excludedAttachments);
       setValue(next.current.markdown);
     }
     const [codeLanguage, setCodeLanguage] = useState("");
