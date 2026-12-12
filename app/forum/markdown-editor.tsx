@@ -195,7 +195,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     });
 
     const editorRef = useRef<HTMLDivElement>(null);
-    const pendingVisualSelectionRef = useRef<PendingSelection | null>(null);
+    const pendingVisualSelectionRef = useRef<EditorSelection | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const publicationReplayRef = useRef(false);
     const publicationPreparingRef = useRef(false);
@@ -303,16 +303,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       pendingVisualSelectionRef.current = null;
       const mapped = next.current.selection;
       if (simple) {
+        // Retry changes source identity, not the user's visual focus or selection direction.
         visualSelectionKnownRef.current = known;
         visualSelectionRef.current = observed ? mapped : null;
-      }
-      if (observed && next.current.markdown !== value) {
-        const owner = document.activeElement;
-        if (simple && owner?.matches('[data-visual-text="true"]') && surface?.contains(owner)) {
-          pendingVisualSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner } };
-        } else if (!simple && textarea) {
-          pendingSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner: textarea, direction: textarea.selectionDirection } };
-        }
+      } else if (textarea && observed && next.current.markdown !== value) {
+        pendingSelectionRef.current = { ...mapped, retry: { snapshot: next.current, owner: textarea, direction: textarea.selectionDirection } };
       }
       setExcludedAttachments(next.current.excludedAttachments);
       setValue(next.current.markdown);
@@ -848,14 +843,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     useLayoutEffect(() => {
       const pending = pendingVisualSelectionRef.current;
-      if (!pending) return;
-      if (pending.retry) {
-        pendingVisualSelectionRef.current = null;
-        if (historyRef.current.current !== pending.retry.snapshot || document.activeElement !== pending.retry.owner) return;
-      }
-      if (authoringMode !== "simple" || mode !== "write") return;
+      if (!pending || authoringMode !== "simple" || mode !== "write") return;
       pendingVisualSelectionRef.current = null;
-      restoreVisualSelection({ start: pending.start, end: pending.end });
+      restoreVisualSelection(pending);
     }, [value, authoringMode, mode]);
 
     useLayoutEffect(() => {
