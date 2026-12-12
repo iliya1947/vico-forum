@@ -396,6 +396,7 @@ export function NotificationsView({
   page=0,
   hasMore=false,
   openError,
+  pageError,
 }: {
   locale: string;
   notifications: readonly NotificationPresentation[];
@@ -403,8 +404,10 @@ export function NotificationsView({
   hasMore?:boolean;
   total?:number;
   openError?: NotificationOpenActionError;
+  pageError?: NotificationOpenActionError["error"];
 }) {
   const { t } = useTranslation("common");
+  const navigation = useNavigation();
   const formatter = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -418,6 +421,10 @@ export function NotificationsView({
       <header className="notifications-heading">
         <h1>{t("notifications")}</h1>
         <p>{t("notificationIntro")}</p>
+        {pageError && navigation.state === "idle" ? <p className="forum-write-alert" role="alert">
+          {t(pageError === "unauthenticated" ? "forumWriteError_unauthenticated"
+            : pageError === "origin" ? "forumWriteError_origin" : "notificationOpenFailed")}
+        </p> : null}
       </header>
 
       {notifications.length === 0 ? (
