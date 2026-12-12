@@ -23,13 +23,12 @@ import {
   longestBacktickRun,
   recordEditorEdit,
   removeAttachmentImages,
-  replaceAttachmentImageId,
+  replaceEditorAttachmentId,
   redoEditorEdit,
   rememberEditorSelection,
   sourceOffsetToTextareaOffset,
   setParagraphDirection,
   type ParagraphDirection,
-  type EditorHistory,
   textareaMarkdown,
   textareaOffsetToSourceOffset,
   undoEditorEdit,
@@ -281,11 +280,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     function replaceImage(oldId: string, newId: string) {
-      const rewrite = (snapshot: EditorHistory["current"]) => ({ ...snapshot,
-        markdown: replaceAttachmentImageId(snapshot.markdown, oldId, newId) });
-      const history = historyRef.current;
-      historyRef.current = { current: rewrite(history.current), past: history.past.map(rewrite), future: history.future.map(rewrite) };
-      setValue(historyRef.current.current.markdown);
+      const next = replaceEditorAttachmentId(historyRef.current, oldId, newId);
+      historyRef.current = next;
+      setExcludedAttachments(next.current.excludedAttachments);
+      setValue(next.current.markdown);
     }
 
     const attachments = useEditorAttachments({

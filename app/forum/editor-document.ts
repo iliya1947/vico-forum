@@ -1,6 +1,7 @@
 import { fromMarkdown, type Handle } from "mdast-util-from-markdown";
 import { forumMarkdownFromOptions, parseForumMarkdown } from "../markdown-syntax";
 import { parseTableCellMarkdown } from "./table-code";
+import { inlineAttachmentId } from "./inline-attachment-id";
 import { segmentTechnicalMarkdown } from "./technical-markdown";
 
 /**
@@ -40,7 +41,6 @@ type PositionedNode = {
 
 /** Walk the same independent prose, spoiler-body and table-cell scopes as the renderer. */
 export function removeAttachmentImages(markdown: string, attachmentId: string): string {
-  const url = "vico-attachment:" + attachmentId;
   const ranges: EditorSelection[] = [];
   function collect(root: PositionedNode, offset: number) {
     const definitions = new Map<string, string | undefined>();
@@ -56,7 +56,7 @@ export function removeAttachmentImages(markdown: string, attachmentId: string): 
     for (const node of images) {
       const actual = node.type === "image" ? node.url : definitions.get(node.identifier ?? "");
       const start = node.position?.start.offset, end = node.position?.end.offset;
-      if (actual === url && start !== undefined && end !== undefined) {
+      if (inlineAttachmentId(actual) === attachmentId && start !== undefined && end !== undefined) {
         ranges.push({ start: start + offset, end: end + offset });
       }
     }
@@ -125,6 +125,19 @@ export function replaceAttachmentImageId(markdown: string, oldId: string, newId:
   return markdown;
 }
 
+
+/** An explicit Retry re-keys one asset, without adding an edit or discarding Redo. */
+export function replaceEditorAttachmentId(history: EditorHistory, oldId: string, newId: string): EditorHistory {
+  const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
+    const excluded = snapshot.excludedAttachments;
+    return {
+      ...snapshot,
+      markdown: replaceAttachmentImageId(snapshot.markdown, oldId, newId),
+      excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded,
+    };
+  };
+  return { current: rewrite(history.current), past: history.past.map(rewrite), future: history.future.map(rewrite) };
+}
 
 export type ParagraphDirection = "auto" | "ltr" | "rtl";
 

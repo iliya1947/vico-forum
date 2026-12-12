@@ -8,6 +8,7 @@ import { remarkTableCellCode } from "./table-code";
 import { segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { isAttributedQuoteHeader } from "./quote-markdown";
 import { ForumQuotedBlock } from "./quote-presentation";
+import { inlineAttachmentId } from "./inline-attachment-id";
 
 export interface ForumInlineAttachment {
   id: string;
@@ -18,9 +19,6 @@ export interface ForumInlineAttachment {
 }
 
 const InlineAttachmentsContext = createContext<readonly ForumInlineAttachment[]>([]);
-// The only nonstandard Markdown URL is an opaque attachment reference, not a
-// network URL. Actual bytes resolve solely through an authorized attachment ref.
-const inlineImageId = /^vico-attachment:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/iu;
 const rasterTypes = new Set(["png", "jpeg", "gif", "webp"]);
 
 export function ForumInlineAttachmentProvider({ attachments, children }: {
@@ -31,14 +29,14 @@ export function ForumInlineAttachmentProvider({ attachments, children }: {
 }
 
 function forumUrlTransform(url: string, key: string): string {
-  return key === "src" && inlineImageId.test(url) ? url : defaultUrlTransform(url);
+  return key === "src" && inlineAttachmentId(url) !== undefined ? url : defaultUrlTransform(url);
 }
 
 export function ForumInlineImage({ src }: { src?: string }) {
   const attachments = useContext(InlineAttachmentsContext);
-  const match = src ? inlineImageId.exec(src) : null;
-  if (!match) return null;
-  const attachment = attachments.find((item) => item.id === match[1]);
+  const id = inlineAttachmentId(src);
+  if (id === undefined) return null;
+  const attachment = attachments.find((item) => item.id === id);
   if (!attachment || !rasterTypes.has(attachment.detectedType)) return null;
   const inlineUrl = attachment.url + "&view=inline";
   return <a href={inlineUrl} target="_blank" rel="noopener noreferrer"

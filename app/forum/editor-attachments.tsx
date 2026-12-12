@@ -140,8 +140,6 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     const [draftId, setOperationId] = useState("");
     const [entries, setEntries] = useState<UploadEntry[]>([]);
     const [publicationWarning, setPublicationWarning] = useState(false);
-    const entriesRef = useRef(entries);
-    entriesRef.current = entries;
     const callbacksRef = useRef({ insertImage, removeImage, replaceImage });
     callbacksRef.current = { insertImage, removeImage, replaceImage };
     const identity = JSON.stringify([ownerId, contextKey, draftId]);
@@ -348,8 +346,9 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         const recoverable = entry.status === "stored";
         callbacksRef.current.removeImage(entry.id, recoverable);
         if (recoverable) return;
-        if (retiredOperationRef.current === draftId
-            && !entriesRef.current.some(item => item.id !== entry.id && item.publishedUrl === null)) freshOperation();
+        // Excluded entries belong to Undo, not to the operation's current selection.
+        if (retiredOperationRef.current === draftId && !publicationOutcomeUnknownRef.current
+            && !selected.some(item => item.id !== entry.id && item.publishedUrl === null)) freshOperation();
         setEntries(current => current.filter(item => item.id !== entry.id));
     }
     function handleDrop(event: DragEvent<HTMLElement>) { if (event.dataTransfer.files.length) {
