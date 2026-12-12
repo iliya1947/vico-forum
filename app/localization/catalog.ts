@@ -50,6 +50,7 @@ export const canonicalEnglishCatalog = {
     sa08Measured: message("sa08Measured", "Selected sources measured", "SA08 compact Overview composition and final original-source History controls."),
     sa08Unavailable: message("sa08Unavailable", "Source unavailable", "SA08 compact Overview composition and final original-source History controls."),
     sa08SampleCoverage: message("sa08SampleCoverage", "Retained global observations at this read", "SA08 compact Overview composition and final original-source History controls."),
+    sa08SampleRecordedNow: message("sa08SampleRecordedNow", "Sample recorded during this refresh", "SA08 Overview confirmed recording, separate from prior retained coverage."),
     sa08SampleNote: message("sa08SampleNote", "Observation coverage is not continuous collection. Original facts can start earlier; open the corresponding History for source and attribution details.", "SA08 compact Overview composition and final original-source History controls."),
     sa08SourceClocks: message("sa08SourceClocks", "Actual source read times, UTC", "SA08 compact Overview composition and final original-source History controls."),
     sa08SourceDetails: message("sa08SourceDetails", "Sources and adjacent History", "SA08 compact Overview composition and final original-source History controls."),

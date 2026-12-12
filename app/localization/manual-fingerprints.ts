@@ -88,6 +88,7 @@ export const reviewedCommonFingerprints = {
   sa08Measured: "0eefa3938cd7864d92a4b1a30fe3d774d5f3935f7c37bc12c025125ebf918968",
   sa08Unavailable: "267a2e6bc5f26f95cd479947c55c64732a387a9518f95dd253f370703f85c244",
   sa08SampleCoverage: "8e82b61fc335ae6fbaeaaf80068c247893e3ca6fdbfe98386f5d16d6bf2a33b6",
+  sa08SampleRecordedNow: "3317fda84533759b99ddbf92d5e2303aaf7bdf7ba9d6a080d15bc8af0c3cc924",
   sa08SampleNote: "ab121e57952eba2d7d38b70612f2aed5e1f296ac423536806a5280664dded238",
   sa08SourceClocks: "014e217fd521fcfc8f2d0b090bd25e8fee75c64d2bdf34e7f24717f0ed647ac5",
   sa08SourceDetails: "e887e37b1d9c37a63d6ff738aa44fa38194666fa9242b47caa4dbafeca664266",
