@@ -1,62 +1,32 @@
-import type { AuthorizationCapability } from "./authorization-service";
+import { AuthorizationUnavailableError, type AuthorizationCapability } from "./authorization-service";
+import { AccountStateUnavailableError } from "./account-state";
 import {
-  HiddenQueueForbiddenError, HiddenQueueUnavailableError,
-  PostgresHiddenQueueReader, type HiddenQueueReader,
+  HiddenQueueUnavailableError, PostgresHiddenQueueReader, type HiddenQueueReader,
 } from "./private-visibility-queue";
 import { createWebPool, bestEffortDiscardClient } from "./postgres-deadlines";
 
-/**
- * Every call obtains a fresh bounded PostgreSQL connection. The provided
- * authorization is already AP-10-filtered by the per-request Worker context.
- * Unexpected storage/auth failures never return raw private SQL or source.
- */
+/** Each privileged read retains independent authority and a bounded PostgreSQL connection. */
 export function createHyperdriveHiddenQueue(
   connectionString: string, authorization: AuthorizationCapability,
 ): HiddenQueueReader {
+  async function read<T>(operation: (reader: PostgresHiddenQueueReader) => Promise<T>) {
+    const pool = createWebPool(connectionString);
+    try {
+      return await operation(new PostgresHiddenQueueReader(pool, authorization));
+    } catch (error) {
+      if (error instanceof AuthorizationUnavailableError || error instanceof AccountStateUnavailableError) {
+        throw new HiddenQueueUnavailableError();
+      }
+      throw error;
+    } finally {
+      await bestEffortDiscardClient(pool);
+    }
+  }
   return {
-    async list(actorId, query) {
-      const pool = createWebPool(connectionString);
-      try {
-        return await new PostgresHiddenQueueReader(pool, authorization).list(actorId, query);
-      } catch (error) {
-        if (error instanceof HiddenQueueForbiddenError) throw error;
-        throw new HiddenQueueUnavailableError();
-      } finally {
-        await bestEffortDiscardClient(pool);
-      }
-    },
-    async inspect(actorId, target) {
-      const pool = createWebPool(connectionString);
-      try {
-        return await new PostgresHiddenQueueReader(pool, authorization).inspect(actorId, target);
-      } catch (error) {
-        if (error instanceof HiddenQueueForbiddenError) throw error;
-        throw new HiddenQueueUnavailableError();
-      } finally {
-        await bestEffortDiscardClient(pool);
-      }
-    },
-    async revisions(actorId, target, before) {
-      const pool = createWebPool(connectionString);
-      try {
-        return await new PostgresHiddenQueueReader(pool, authorization).revisions(actorId, target, before);
-      } catch (error) {
-        if (error instanceof HiddenQueueForbiddenError) throw error;
-        throw new HiddenQueueUnavailableError();
-      } finally {
-        await bestEffortDiscardClient(pool);
-      }
-    },
-    async attachment(actorId, topicId, postId, attachmentId) {
-      const pool = createWebPool(connectionString);
-      try {
-        return await new PostgresHiddenQueueReader(pool, authorization).attachment(actorId, topicId, postId, attachmentId);
-      } catch (error) {
-        if (error instanceof HiddenQueueForbiddenError) throw error;
-        throw new HiddenQueueUnavailableError();
-      } finally {
-        await bestEffortDiscardClient(pool);
-      }
-    },
+    list: (actorId, query) => read(reader => reader.list(actorId, query)),
+    inspect: (actorId, target) => read(reader => reader.inspect(actorId, target)),
+    revisions: (actorId, target, before) => read(reader => reader.revisions(actorId, target, before)),
+    attachment: (actorId, topicId, postId, attachmentId) =>
+      read(reader => reader.attachment(actorId, topicId, postId, attachmentId)),
   };
 }

@@ -1,3 +1,4 @@
+import { hasRemainingAccountMethod } from "./account-security-lifecycle.server";
 import type { CredentialTransition } from "./credential-lifecycle.server";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
@@ -675,9 +676,13 @@ export function createHyperdriveAuthRuntime(
         const change = pending.rows[0];
         const pendingEmailChange: AccountSecuritySnapshot["pendingEmailChange"] = change && (change.phase === "old-address" || change.phase === "new-address")
           ? { phase: change.phase, expiresAt: change.expires_at.toISOString() } : null;
+        const googleAccountId = accounts.find(link => link.providerId === "google")?.id;
+        const canUnlinkGoogle = googleAccountId && sessionAccess === "ready"
+          ? await hasRemainingAccountMethod(client, current.user.id, [googleAccountId],
+            Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET))
+          : undefined;
         return { linkedMethods, hasPassword, sessionAccess, sessions, email: current.user.email,
-          emailVerified: current.user.emailVerified, googleAccountId: accounts.find(link => link.providerId === "google")?.id,
-          pendingEmailChange };
+          emailVerified: current.user.emailVerified, googleAccountId, canUnlinkGoogle, pendingEmailChange };
       }, true)),
       changePassword: (headers, identity, currentPassword, newPassword) =>
         securityCall(() => useAuth(async (auth, database) => {

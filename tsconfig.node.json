@@ -14,6 +14,7 @@
     "app/auth/lifecycle-plugin.server.ts",
     "app/auth/account-security-lifecycle.server.ts",
     "app/auth/account-security-endpoints.server.ts",
+    "app/auth/account-command-refusal.ts",
     "app/auth/account-security-wire.server.ts",
     "app/auth/own-session.server.ts",
     "app/auth/credential-lifecycle.server.ts",

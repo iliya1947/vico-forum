@@ -1,9 +1,10 @@
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
 import { includeVisualWhitespace, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
-import { canAddTableDimension, segmentTechnicalMarkdown, encodeTableCell, decodeTableCell, type MarkdownTable } from "./technical-markdown";
+import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
+import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
 import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
@@ -33,6 +34,7 @@ interface VisualEditorProps {
   onBackspaceParagraph(selection: EditorSelection): boolean;
   onEditTechnical(range?: EditorSelection): void;
   onReplaceRange(range: EditorSelection, source: string): void;
+  onOpenCellSource: OpenCellSource;
   onTableDimension(table: MarkdownTable, dimension: "row" | "column"): void;
   onPasteTable(range: EditorSelection, plain: string): void;
   onPastePlain(range: EditorSelection, plain: string): void;
@@ -514,35 +516,21 @@ VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBacks
 }
 
 function VisualTable({
-  table, offset, disabled, onReplaceRange, onTableDimension,
-}: {
-  table: MarkdownTable;
-  offset: number;
-  disabled: boolean;
-  onReplaceRange: VisualEditorProps["onReplaceRange"];
-  onTableDimension: VisualEditorProps["onTableDimension"];
+  table, offset, disabled, onReplaceRange, onTableDimension, onOpenCellSource,
+}: Pick<VisualEditorProps, "onReplaceRange" | "onTableDimension" | "onOpenCellSource"> & {
+  table: MarkdownTable; offset: number; disabled: boolean;
 }) {
   const { t } = useTranslation("common");
-  const cells = (cell: MarkdownTable["headers"][number], key: number, heading: boolean) => {
-    const value = decodeTableCell(cell.text);
-    const edit = <input
-      aria-label={t(heading ? "editorTableHeader" : "editorTableCell")}
-      dir="auto"
-      disabled={disabled}
-      value={value}
-      onChange={(event) => onReplaceRange(
-        { start: cell.span.start + offset, end: cell.span.end + offset },
-        encodeTableCell(event.currentTarget.value),
-      )}
-    />;
-    return heading ? <th key={key} scope="col">{edit}</th> : <td key={key}>{edit}</td>;
-  };
+  const cells = (row: MarkdownTable["headers"], rowIndex: number) => row.map((cell, column) => (
+    <VisualTableCell key={column} cell={cell} offset={offset} tableStart={table.span.start + offset}
+      row={rowIndex} column={column} align={table.align[column]!} disabled={disabled} onReplaceRange={onReplaceRange} onOpen={onOpenCellSource} />
+  ));
   return <div className="markdown-editor-visual-table">
     <div className="forum-markdown-table-scroll" tabIndex={0}>
       <table className="forum-markdown-table">
-        <thead><tr>{table.headers.map((cell, index) => cells(cell, index, true))}</tr></thead>
+        <thead><tr>{cells(table.headers, 0)}</tr></thead>
         <tbody>{table.rows.map((row, index) => <tr key={index}>
-          {row.map((cell, column) => cells(cell, column, false))}
+          {cells(row, index + 1)}
         </tr>)}</tbody>
       </table>
     </div>
@@ -563,7 +551,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
   const inheritedSpellCheck = useContext(visualSpellcheckContext);
   const forcePlainPasteRef = useRef(false);
   const surfaceRef = useRef<HTMLElement>(null);
-  const segments = segmentTechnicalMarkdown(markdown);
+  const segments = useMemo(() => segmentTechnicalMarkdown(markdown), [markdown]);
   const resolveSurfaceSelection = () => surfaceRef.current
     ? visualDomSelection(surfaceRef.current, markdown, sourceBase)
     : null;
@@ -622,7 +610,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
       {segments.map((segment, index) => {
         if (segment.kind === "table") return <VisualTable key={index} table={segment}
           offset={sourceBase} disabled={disabled} onReplaceRange={actions.onReplaceRange}
-          onTableDimension={actions.onTableDimension} />;
+          onTableDimension={actions.onTableDimension} onOpenCellSource={actions.onOpenCellSource} />;
         if (segment.kind === "spoiler") return (
           <details className="forum-markdown-spoiler" key={index}>
             <summary>{segment.title || t("editorSpoiler")}</summary>

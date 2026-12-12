@@ -69,6 +69,7 @@ export class InMemoryLocaleRegistry implements LocaleRegistry {
     for (const input of definitions) {
       const tag = canonicalTag(input.tag, "Locale tag");
       assertNotReserved(tag, "Locale tag");
+      if (tag === "und") throw new LocaleRegistryValidationError("Unknown content language cannot be a UI locale");
       if (this.#locales.has(tag)) throw new LocaleRegistryValidationError(`Duplicate locale: ${tag}`);
 
       const fallbackChain = input.fallbackChain.map((fallback) => canonicalTag(fallback, "Fallback"));
