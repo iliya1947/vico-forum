@@ -154,9 +154,12 @@ export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
   const outcome = useActionData<typeof action>();
   if (!useOwnerSnapshot(data, data.accountId)) return null;
-  const openError = outcome && "operation" in outcome && outcome.operation === "notificationOpen"
+  const rowOutcome = outcome && "operation" in outcome && outcome.operation === "notificationOpen"
     ? outcome : undefined;
-  return <NotificationsView key={data.accountId} {...data} openError={openError} />;
+  const openError = rowOutcome && data.notifications.some(row => row.id === rowOutcome.notificationId)
+    ? rowOutcome : undefined;
+  return <NotificationsView key={data.accountId} {...data} openError={openError}
+    pageError={outcome && !openError ? outcome.error : undefined} />;
 }
 
 export const ErrorBoundary = ForumRouteError;
