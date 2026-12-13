@@ -68,9 +68,14 @@ export function measureFormText(form: FormData, key: string): string {
   if (value.length !== 1 || typeof value[0] !== "string") throw new InvalidUserMeasureInputError("invalid form");
   return value[0];
 }
-export function measureOptionalInstant(form: FormData) {
-  const value = measureFormText(form,"expiresAt");
-  return value.trim() === "" ? null : value;
+/** Only an explicit permanent selection becomes domain null. The service validates
+ * the calendar and the repository owns its existing future/replay rules. */
+export function measureFormExpiry(form: FormData): string | null {
+  const wire = measureFormText(form,"expiresAt");
+  if (wire === "permanent") return null;
+  const instant = /^instant:(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)$/.exec(wire);
+  if (!instant || instant[0] !== wire) throw new InvalidUserMeasureInputError("invalid expiry selection");
+  return instant[1];
 }
 export async function readMeasureForm(request: Request, allowed: readonly string[]): Promise<FormData> {
   if (request.method !== "POST") throw new Response("Method not allowed", { status:405,
