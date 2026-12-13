@@ -156,7 +156,7 @@ export default function NotificationsRoute() {
   if (!useOwnerSnapshot(data, data.accountId)) return null;
   const rowOutcome = outcome && "operation" in outcome && outcome.operation === "notificationOpen"
     ? outcome : undefined;
-  const openError = rowOutcome && data.notifications.some(row => row.id === rowOutcome.notificationId && !row.unavailable)
+  const openError = rowOutcome && data.notifications.some(row => row.id === rowOutcome.notificationId)
     ? rowOutcome : undefined;
   return <NotificationsView key={data.accountId} {...data} openError={openError}
     pageError={outcome && !openError ? outcome.error : undefined} />;
