@@ -1949,6 +1949,7 @@ export const canonicalEnglishCatalog = {
     editorAddTableColumn: message("editorAddTableColumn", "Add column", "Insert a column in an ordinary Markdown table."),
     editorPasteTableWarning: message("editorPasteTableWarning", "This content could not be pasted without losing data. Edit the Markdown and try again.", "Warning when clipboard content cannot be inserted losslessly."),
     editorPastePlainFallback: message("editorPastePlainFallback", "Pasted as plain text without the original formatting.", "Confirmation that clipboard text was inserted after formatted conversion was declined."),
+    editorPasteCaptionAboveTable: message("editorPasteCaptionAboveTable", "The caption was kept as text above the table.", "Shown when a pasted HTML table caption is represented as separate Markdown text above its table."),
     editorLineNumbers: message("editorLineNumbers", "Line numbers", "Toggle visible code block line numbers without changing the source."),
     editorAttachments: message("editorAttachments", "Attachments", "Accessible label for the editor attachment area."),
     editorAttachmentOpenOriginal: message("editorAttachmentOpenOriginal", "Open original {{file}}", "Accessible action to open an attachment's original image.", ["file"]),

@@ -16,6 +16,7 @@ interface VisualNode {
   value?: string;
   depth?: number;
   ordered?: boolean;
+  start?: number | null;
   url?: string;
   alt?: string;
   children?: VisualNode[];
@@ -41,6 +42,7 @@ interface VisualEditorProps {
   onTableDimension(table: MarkdownTable, dimension: "row" | "column"): void;
   onPasteTable(range: EditorSelection, plain: string): void;
   onPastePlain(range: EditorSelection, plain: string, fallback?: boolean): void;
+  onPasteRich(range: EditorSelection, source: string, captionAsText: boolean): void;
   onPasteFallback(): void;
 }
 
@@ -444,7 +446,7 @@ VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagr
       >{children}</del>;
     }
     case "blockquote": return <blockquote>{children}</blockquote>;
-    case "list": return node.ordered ? <ol>{children}</ol> : <ul>{children}</ul>;
+    case "list": return node.ordered ? <ol start={node.start ?? undefined}>{children}</ol> : <ul>{children}</ul>;
     case "listItem": return <li dir={node.data?.hProperties?.dir ?? "auto"}>{children}</li>;
     case "thematicBreak": return <hr />;
     case "break": return <br />;
@@ -603,7 +605,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
           case "blocked": actions.onPasteFallback(); return;
           case "plain": actions.onPastePlain(selected, plan.text, plan.fallback); return;
           case "spreadsheet": actions.onPasteTable(selected, plan.text); return;
-          case "rich": actions.onReplaceRange(selected, plan.source); return;
+          case "rich": actions.onPasteRich(selected, plan.source, plan.captionAsText); return;
         }
       }}
       onSelect={(event) => reportSurfaceSelection(event.currentTarget)}

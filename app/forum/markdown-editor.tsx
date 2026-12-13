@@ -143,7 +143,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       query.addEventListener("change", update);
       return () => query.removeEventListener("change", update);
     }, []);
-    const [pasteNotice, setPasteNotice] = useState<"error" | "fallback" | null>(null);
+    const [pasteNotice, setPasteNotice] = useState<"error" | "fallback" | "caption" | null>(null);
     const disabledRef = useRef(disabled);
     useLayoutEffect(() => { disabledRef.current = disabled; }, [disabled]);
     const [findOpen, setFindOpen] = useState(false);
@@ -1283,6 +1283,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 if (!source) { setPasteNotice("error"); return; }
                 if (replaceSourceRange(range, source) && fallback) setPasteNotice("fallback");
               }}
+              onPasteRich={(range, source, captionAsText) => {
+                if (replaceSourceRange(range, source) && captionAsText) setPasteNotice("caption");
+              }}
               onPasteFallback={() => setPasteNotice("error")}
             />
           ) : null}
@@ -1365,7 +1368,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           </div>
 
           {pasteNotice ? <p className="markdown-editor-paste-warning" role="alert">
-            {t(pasteNotice === "fallback" ? "editorPastePlainFallback" : "editorPasteTableWarning")}
+            {t(pasteNotice === "caption" ? "editorPasteCaptionAboveTable"
+              : pasteNotice === "fallback" ? "editorPastePlainFallback" : "editorPasteTableWarning")}
           </p> : null}
           {mode !== "write" && (
             <section ref={previewRef} id={id + "-preview"} className="markdown-editor-preview" aria-label={t("editorPreviewHeading")}
