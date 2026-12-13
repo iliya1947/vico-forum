@@ -653,7 +653,7 @@ function planGapEnter(markdown: string, selection: EditorSelection, owned?: Edit
         // Keep ordinary Markdown splitting byte-for-byte when this action does
         // not involve a directed paragraph or an already-visible Auto slot.
         if (!collapsed || !gap || (!node.data?.hProperties?.dir && !gap.leaves.length)
-          || local !== paragraphTextEdge(surface.source, node, "end", owned, base)) {
+          || local !== paragraphTextEdge(surface.source, node, "end", owned, base, true)) {
           if (intersectsDirected(node)) return null;
           continue;
         }
