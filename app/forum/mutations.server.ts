@@ -22,6 +22,10 @@ import { AuthorizationUnavailableError } from "../../db/authorization-service";
 
 export interface ForumMutationError { intent?: "editPost"; error: "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "conflict" | "topicClosed" | "rateLimited" | "unavailable" | "unexpected" }
 
+export type TopicReadCoverage = {
+  operation: "topicReadCoverage"; coveredPostId: string; sessionStamp: string;
+};
+
 export type TopicBookmarkActionResult = { operation: "topicBookmark" } & (
   | { ok: true; topicId: string; actorId: string; bookmarked: boolean }
   | { error: ForumMutationError["error"] }

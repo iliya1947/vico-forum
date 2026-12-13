@@ -1,5 +1,6 @@
 import { forumReadLoader } from "../forum/read-availability.server";
 import { data, replace, useActionData, useLoaderData, type ClientActionFunctionArgs, type RouterContextProvider, type HeadersArgs } from "react-router";
+import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { authSessionForRequest } from "../auth/request-context";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { authorizationForRequest } from "../authorization/request-context";
@@ -292,6 +293,9 @@ export const loader = forumReadLoader(async function loader({ params, context, r
   const page = {
     locale: resolvedLocale.translationLocale,
     watchActorId: session?.user.id ?? null,
+    readAdmission: session ? {
+      sessionStamp: await authSessionPresentationStamp(session.session.token),
+    } : null,
     topicWatchState,
     bookmarkActorId: session?.user.id ?? null,
     topicBookmarkState,

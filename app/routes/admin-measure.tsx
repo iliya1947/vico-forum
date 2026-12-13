@@ -2,7 +2,7 @@ import { data, useActionData, useLoaderData, type RouterContextProvider } from "
 import { userMeasuresForRequest } from "../measures/request-context";
 import {
   requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError, measureFailure,
-  measureFormText, measureFormRestrictions, measureOptionalInstant, measureUuid, readMeasureForm,
+  measureFormText, measureFormRestrictions, measureFormExpiry, measureUuid, readMeasureForm,
 } from "../measures/routes.server";
 import { AdminMeasureDetail } from "../measures/views";
 import { ForumRouteError } from "../forum/ui";
@@ -48,7 +48,7 @@ export async function action({request,params,context}:{
       if(measureFormText(form,"expectedActorId")!==actorId)return measureFailure("conflict",409);
       const result=await capability.change({measureId,operationId,actorId,expectedVersion,
         reason:measureFormText(form,"reason"),
-        restrictions:measureFormRestrictions(form),expiresAt:measureOptionalInstant(form)});
+        restrictions:measureFormRestrictions(form),expiresAt:measureFormExpiry(form)});
       return data({ok:true as const,intent:"change" as const,changed:result.changed},{headers:measurePrivateHeaders});
     } else if(intent==="lift"){
       await capability.lift({measureId,operationId,actorId,expectedVersion,
@@ -60,7 +60,7 @@ export async function action({request,params,context}:{
         appealId:measureFormText(form,"appealId"),outcome,explanation:measureFormText(form,"explanation"),
         remedy:remedy===""?null:remedy,
         restrictions:remedy==="change"?measureFormRestrictions(form):null,
-        expiresAt:remedy==="change"?measureOptionalInstant(form):null});
+        expiresAt:remedy==="change"?measureFormExpiry(form):null});
     } else return data({error:"invalid" as const},{status:400,headers:measurePrivateHeaders});
     return data({ok:true as const},{headers:measurePrivateHeaders});
   } catch(error) { return measureActionError(error); }
