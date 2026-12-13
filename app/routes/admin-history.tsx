@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -15,13 +17,16 @@ export async function loader({request,params,context}: {request: Request; params
   const cursor = parseHistoryCursor(request.url);
   try {
     const page = presentAdminHistoryPage(await historyForRequest(context).read(cursor));
-    return data({ locale: params.locale ?? "en", access, page, paged: !!cursor }, {headers:{"Cache-Control":"private, no-store"}});
+    return data({owner:await presentationOwner(context,access.actorId,"admin-history",params,new URL(request.url).searchParams), locale: params.locale ?? "en", access, page, paged: !!cursor }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     if (error instanceof AdminHistoryUnavailableError) throw new Response("Unavailable", {status:503,headers:{"Cache-Control":"private, no-store"}});
     throw error;
   }
 }
 export default function AdminHistoryRoute() {
+  return <PrivateDocument kind="admin-history"><AdminHistoryRouteContent/></PrivateDocument>;
+}
+function AdminHistoryRouteContent() {
   const {locale,access,page,paged} = useLoaderData<typeof loader>();
   const {t} = useTranslation("common");
   const routing = useAdministrativeRouting();

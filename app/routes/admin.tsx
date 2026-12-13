@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { requireAdminAccess } from "../admin/access.server";
 import { AdminOverview } from "../admin/overview";
@@ -40,7 +42,10 @@ export async function loader({params,context}: {params: {locale?: string}; conte
     try { recent = presentAdminHistoryPage(await historyForRequest(context).read(undefined, 5)); }
     catch (error) { if (!(error instanceof AdminHistoryUnavailableError)) throw error; }
   }
-  return data({locale:params.locale ?? "en",access,...(counts === undefined ? {} : {counts}),...(access.canReadHistory ? {recent} : {})},{headers:{"Cache-Control":"private, no-store"}});
+  return data({owner:await presentationOwner(context,access.actorId,"admin",params),locale:params.locale ?? "en",access,...(counts === undefined ? {} : {counts}),...(access.canReadHistory ? {recent} : {})},{headers:{"Cache-Control":"private, no-store"}});
 }
-export default function AdminRoute() { return <AdminOverview {...useLoaderData<typeof loader>()} />; }
+export default function AdminRoute() {
+  return <PrivateDocument kind="admin"><AdminRouteContent/></PrivateDocument>;
+}
+function AdminRouteContent() { return <AdminOverview {...useLoaderData<typeof loader>()} />; }
 export const ErrorBoundary=ForumRouteError;

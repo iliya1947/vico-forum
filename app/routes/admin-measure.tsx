@@ -1,3 +1,6 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { documentFeedback } from "../auth/private-document";
+import { presentationOwner, presentationScope, withDocumentFeedback } from "../auth/private-document.server";
 import { data, useActionData, useLoaderData, type RouterContextProvider } from "react-router";
 import { userMeasuresForRequest } from "../measures/request-context";
 import {
@@ -19,7 +22,7 @@ export async function loader({params,context}:{
   try {
     const measure=await userMeasuresForRequest(context).adminDetail(actorId,measureUuid(params.measureId));
     const permissions=await authorizationForRequest(context).forUser(actorId).resolve();
-    return data({locale:params.locale??"en",measure,
+    return data({owner:await presentationOwner(context,actorId,"admin-measure",params),locale:params.locale??"en",measure,
       changeId:crypto.randomUUID(),liftId:crypto.randomUUID(),
       reviewIds:measure.appeals.map(item=>({appealId:item.id,operationId:crypto.randomUUID()})),
       access:{...adminAccess(new Set(permissions.effectivePermissions)),actorId},
@@ -33,6 +36,7 @@ export async function action({request,params,context}:{
   request:Request;params:{locale?:string;measureId?:string};context:RouterContextProvider;
 }) {
   const actorId=await requireMeasureManager(context);
+  const scope=await presentationScope(context,actorId,"admin-measure",params);
   try {
     const measureId=measureUuid(params.measureId);
     const form=await readMeasureForm(request,[
@@ -43,13 +47,13 @@ export async function action({request,params,context}:{
     const operationId=measureFormText(form,"operationId");
     const expectedVersion=Number(measureFormText(form,"expectedVersion"));
     const capability=userMeasuresForRequest(context);
-    if(intent!=="change"&&form.has("expectedActorId"))return measureFailure("invalid",400);
+    if(intent!=="change"&&form.has("expectedActorId"))return withDocumentFeedback(measureFailure("invalid",400),scope);
     if(intent==="change"){
-      if(measureFormText(form,"expectedActorId")!==actorId)return measureFailure("conflict",409);
+      if(measureFormText(form,"expectedActorId")!==actorId)return withDocumentFeedback(measureFailure("conflict",409),scope);
       const result=await capability.change({measureId,operationId,actorId,expectedVersion,
         reason:measureFormText(form,"reason"),
         restrictions:measureFormRestrictions(form),expiresAt:measureOptionalInstant(form)});
-      return data({ok:true as const,intent:"change" as const,changed:result.changed},{headers:measurePrivateHeaders});
+      return data({scope,ok:true as const,intent:"change" as const,changed:result.changed},{headers:measurePrivateHeaders});
     } else if(intent==="lift"){
       await capability.lift({measureId,operationId,actorId,expectedVersion,
         reason:measureFormText(form,"reason")});
@@ -61,12 +65,17 @@ export async function action({request,params,context}:{
         remedy:remedy===""?null:remedy,
         restrictions:remedy==="change"?measureFormRestrictions(form):null,
         expiresAt:remedy==="change"?measureOptionalInstant(form):null});
-    } else return data({error:"invalid" as const},{status:400,headers:measurePrivateHeaders});
-    return data({ok:true as const},{headers:measurePrivateHeaders});
-  } catch(error) { return measureActionError(error); }
+    } else return data({scope,error:"invalid" as const},{status:400,headers:measurePrivateHeaders});
+    return data({scope,ok:true as const},{headers:measurePrivateHeaders});
+  } catch(error) { return withDocumentFeedback(measureActionError(error),scope); }
 }
 export default function AdminMeasureRoute() {
-  return <AdminMeasureDetail {...useLoaderData<typeof loader>()} feedback={useActionData<typeof action>()}/>;
+  return <PrivateDocument kind="admin-measure"><AdminMeasureRouteContent/></PrivateDocument>;
+}
+function AdminMeasureRouteContent() {
+  const snapshot=useLoaderData<typeof loader>();
+  const feedback=documentFeedback(useActionData<typeof action>(),snapshot.owner);
+  return <AdminMeasureDetail {...snapshot} feedback={feedback}/>;
 }
 export const ErrorBoundary=ForumRouteError;
 

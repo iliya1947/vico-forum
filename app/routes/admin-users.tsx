@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { requireAdminUsersAccess, adminBrowseQuery, readAdminUsers, adminPrivateHeaders } from "../admin/users.server";
 import { AdminUsersIndex } from "../admin/users";
@@ -17,7 +19,7 @@ export async function loader({ request, params, context }: {
     ? createTranslationRuntime(await commonTranslationSnapshot(context, context.get(localeContext))).t("deletedUser")
     : DELETED_USER_NAME;
   const page = await readAdminUsers(context, reader => reader.listUsers(query, deletedUserLabel));
-  return data({
+  return data({owner:await presentationOwner(context,access.actorId,"admin-users",params,new URL(request.url).searchParams),
     locale: params.locale ?? "en", access, query,
     page: {
       items: page.items.map(({ id, name, image, joinedAt, identityKind }) => ({
@@ -30,6 +32,9 @@ export async function loader({ request, params, context }: {
   }, { headers: adminPrivateHeaders });
 }
 export default function AdminUsersRoute() {
+  return <PrivateDocument kind="admin-users"><AdminUsersRouteContent/></PrivateDocument>;
+}
+function AdminUsersRouteContent() {
   return <AdminUsersIndex {...useLoaderData<typeof loader>()} />;
 }
 export const ErrorBoundary = ForumRouteError;

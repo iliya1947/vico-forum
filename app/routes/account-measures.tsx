@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { requireMeasureSession, measurePrivateHeaders, measureResponseError } from "../measures/routes.server";
 import { userMeasuresForRequest } from "../measures/request-context";
@@ -24,10 +26,13 @@ export async function loader({ params, context }: {
   const subjectId=requireMeasureSession(context);
   try {
     const measures=await userMeasuresForRequest(context).ownList(subjectId);
-    return data({locale:params.locale??"en",measures},{headers:measurePrivateHeaders});
+    return data({owner:await presentationOwner(context,subjectId,"account-measures",params),locale:params.locale??"en",measures},{headers:measurePrivateHeaders});
   } catch(error) { throw measureResponseError(error); }
 }
 export default function AccountMeasuresRoute() {
+  return <PrivateDocument kind="account-measures"><AccountMeasuresRouteContent/></PrivateDocument>;
+}
+function AccountMeasuresRouteContent() {
   return <OwnMeasuresIndex {...useLoaderData<typeof loader>()}/>;
 }
 export const ErrorBoundary=ForumRouteError;
