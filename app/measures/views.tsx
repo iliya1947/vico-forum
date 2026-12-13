@@ -114,19 +114,19 @@ function RestrictionChoices({selected=[],allowAdministration=false}:{
       <RestrictionGroupChoices key={group.id} group={group} chosen={chosen} onToggle={onToggle}/>)}
   </div>;
 }
-type MeasureExpiryMode = "permanent" | "hour" | "day" | "week" | "month" | "duration" | "date";
+type MeasureExpiryMode = "" | "permanent" | "hour" | "day" | "week" | "month" | "duration" | "date";
 type MeasureExpiryUnit = "hours" | "days" | "weeks";
 
 /**
  * Presentation-only duration shortcut. The server continues to receive one
- * authoritative UTC expiresAt instant (or blank for permanent); no preset IDs.
+ * explicit permanent choice or a tagged UTC instant; no preset IDs.
  */
 export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): string | undefined {
   const mode = (form.querySelector("[data-measure-expiry-mode]") as (Element & {value:string})|null)?.value as MeasureExpiryMode|undefined;
   const presetHours: Partial<Record<MeasureExpiryMode,number>> = {
     hour:1,day:24,week:7*24,month:30*24,
   };
-  if(mode==="permanent")return "";
+  if(mode==="permanent")return "permanent";
   let hours = mode ? presetHours[mode] : undefined;
   if(mode==="duration") {
     const amount=form.querySelector<HTMLInputElement>("[data-measure-expiry-amount]")?.valueAsNumber;
@@ -153,13 +153,21 @@ export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): 
     date=new Date(now+hours*60*60*1000);
   }
   if(!Number.isFinite(date.getTime()) || date.getTime()<=now || date.getUTCFullYear()>9999)return;
-  return date.toISOString();
+  return `instant:${date.toISOString()}`;
 }
 
-function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>, feedback:{date:string;duration:string}) {
+function useExpiryReady() {
+  const [ready,setReady]=useState(false);
+  useEffect(()=>{ setReady(true); },[]);
+  return ready;
+}
+
+function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>, ready:boolean, feedback:{date:string;duration:string}) {
   const form=event.currentTarget;
   const input=form.querySelector<HTMLInputElement>('input[name="expiresAt"]');
-  if(!input)return; // Rejected/lift decisions have no expiry field.
+  if(!ready || !input) { event.preventDefault(); return; }
+  // Never leave an earlier serialized value available after an invalid selection.
+  input.value="";
   const expiresAt=selectedMeasureExpiry(form);
   if(expiresAt===undefined) {
     event.preventDefault();
@@ -175,9 +183,9 @@ function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>, feedback:{date:st
   input.value=expiresAt;
 }
 
-function MeasureExpiryField({initial=null}: {initial?:string|null}) {
+function MeasureExpiryField({initial,ready}: {initial?:string|null;ready:boolean}) {
   const {t}=useTranslation("common");
-  const [mode,setMode]=useState<MeasureExpiryMode>(initial?"date":"permanent");
+  const [mode,setMode]=useState<MeasureExpiryMode>(initial===undefined?"":initial?"date":"permanent");
   const choices:readonly {value:MeasureExpiryMode;label:string}[]=[
     {value:"permanent",label:t("measuresPermanent")},
     {value:"hour",label:t("measuresDurationHour")},
@@ -187,11 +195,12 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
     {value:"duration",label:t("measuresDurationCustom")},
     {value:"date",label:t("measuresDurationEnd")},
   ];
-  return <fieldset className="profile-form">
+  return <fieldset className="profile-form" disabled={!ready}>
     <legend>{t("measuresDurationMode")}</legend>
     <label>{t("measuresDurationMode")}
-      <select data-measure-expiry-mode value={mode}
+      <select data-measure-expiry-mode required value={mode}
         onChange={event=>setMode(event.target.value as MeasureExpiryMode)}>
+        {initial===undefined&&<option value="" disabled>{t("measuresChooseDuration")}</option>}
         {choices.map(choice=><option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>
     </label>
@@ -215,7 +224,8 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
         defaultValue={initial?new Date(initial).toISOString().slice(0,19):""}
         onInput={event=>event.currentTarget.setCustomValidity("")} dir="ltr"/>
     </label>}
-    <input type="hidden" name="expiresAt" defaultValue={initial??""}/>
+    <input type="hidden" name="expiresAt" defaultValue=""/>
+    {!ready&&<p role="status">{t("measuresExpiryPreparing")}</p>}
   </fieldset>;
 }
 
@@ -345,6 +355,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
   const {t}=useTranslation("common");
   const routing = useAdministrativeRouting();
   const {pending,refresh}=useMeasurePageState();
+  const expiryReady=useExpiryReady();
   return <AdminShell locale={locale} access={access} current="measures">
     <section className="admin-forum">
       <h2>{t("measuresAdmin")}</h2>
@@ -379,7 +390,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
         {target.measures.length?<GroupedMeasures measures={target.measures} locale={locale} admin/>
           :<p>{t("measuresNone")}</p>}
         <Form method="post" key={createId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={event=>encodeMeasureExpiry(event,{
+          onSubmitCapture={event=>encodeMeasureExpiry(event,expiryReady,{
             date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
           })}>
           <h3>{t("measuresCreate")}</h3>
@@ -389,9 +400,9 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
           <input type="hidden" name="targetId" value={target.id}/>
           <label htmlFor="measure-create-reason">{t("measuresReason")}</label>
           <textarea id="measure-create-reason" name="reason" required rows={4} maxLength={2000} dir="auto"/>
-          <MeasureExpiryField/>
+          <MeasureExpiryField ready={expiryReady}/>
           <RestrictionChoices allowAdministration={maySelectAdministrativeRestrictions}/>
-          <button type="submit" disabled={pending}>{t("measuresCreate")}</button>
+          <button type="submit" disabled={pending||!expiryReady}>{t("measuresCreate")}</button>
         </Form>
       </>}
     </section>
@@ -407,10 +418,11 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
   const [remedy,setRemedy]=useState<""|"change"|"lift">("");
   const accepting=outcome==="accepted";
   const changing=accepting&&remedy==="change";
+  const expiryReady=useExpiryReady();
   return <Form method="post" id={"measure-review-"+appealId} className="profile-form" aria-busy={pending}
-    onSubmitCapture={event=>encodeMeasureExpiry(event,{
-            date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
-          })}>
+    onSubmitCapture={event=>{ if(changing) encodeMeasureExpiry(event,expiryReady,{
+      date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
+    }); }}>
     <h3>{t("measuresReview")} #{ordinal}</h3>
     <input type="hidden" name="intent" value="review"/>
     <input type="hidden" name="appealId" value={appealId}/>
@@ -437,10 +449,10 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
       <textarea name="explanation" required rows={3} maxLength={2000} dir="auto"/>
     </label>
     {changing&&<>
-      <MeasureExpiryField initial={measure.expiresAt}/>
+      <MeasureExpiryField initial={measure.expiresAt} ready={expiryReady}/>
       <RestrictionChoices selected={measure.restrictions} allowAdministration={allowAdministration}/>
     </>}
-    <button type="submit" disabled={pending}>{t("measuresReview")}</button>
+    <button type="submit" disabled={pending||(changing&&!expiryReady)}>{t("measuresReview")}</button>
   </Form>;
 }
 
@@ -454,6 +466,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
   const routing = useAdministrativeRouting();
   const {pending,refresh}=useMeasurePageState();
   const isActive=measure.status==="active";
+  const expiryReady=useExpiryReady();
   return <AdminShell locale={locale} access={access} current="measures">
     <section className="admin-forum">
       <nav><Link to={adminMeasuresPath(locale,routing)+"?target="+encodeURIComponent(measure.targetUserId)}>
@@ -464,7 +477,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
       <MeasureInfo measure={measure} locale={locale}/>
       {isActive&&measure.canMutate&&<>
         <Form method="post" key={changeId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={event=>encodeMeasureExpiry(event,{
+          onSubmitCapture={event=>encodeMeasureExpiry(event,expiryReady,{
             date:t("measuresExpiryMustBeFuture"),duration:t("measuresExpiryDurationInvalid"),
           })}>
           <h3>{t("measuresChange")}</h3>
@@ -474,10 +487,10 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
           <input type="hidden" name="expectedVersion" value={measure.version}/>
           <label htmlFor="measure-change-reason">{t("measuresExplanation")}</label>
           <textarea id="measure-change-reason" name="reason" required maxLength={2000} rows={3} dir="auto"/>
-          <MeasureExpiryField initial={measure.expiresAt}/>
+          <MeasureExpiryField initial={measure.expiresAt} ready={expiryReady}/>
           <RestrictionChoices selected={measure.restrictions}
             allowAdministration={maySelectAdministrativeRestrictions}/>
-          <button type="submit" disabled={pending}>{t("measuresChange")}</button>
+          <button type="submit" disabled={pending||!expiryReady}>{t("measuresChange")}</button>
         </Form>
         <Form method="post" key={liftId} className="profile-form" aria-busy={pending}>
           <h3>{t("measuresLift")}</h3>
