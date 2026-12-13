@@ -295,7 +295,6 @@ export const loader = forumReadLoader(async function loader({ params, context, r
     watchActorId: session?.user.id ?? null,
     readAdmission: session ? {
       sessionStamp: await authSessionPresentationStamp(session.session.token),
-      windowKey: JSON.stringify(anchor ? [cursor === "after" || cursor === "before" ? cursor : "at", anchor] : ["first"]),
     } : null,
     topicWatchState,
     bookmarkActorId: session?.user.id ?? null,

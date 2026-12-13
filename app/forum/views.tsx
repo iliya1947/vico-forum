@@ -2404,7 +2404,7 @@ export function TopicView({
   canMoveTopic?: boolean;
   canUseAdminPanel?: boolean;
   topicReadState: ForumTopicReadState | null;
-  readAdmission?: { sessionStamp: string; windowKey: string } | null;
+  readAdmission?: { sessionStamp: string } | null;
   actionData?: TopicViewActionData;
 }) {
   const [editRecovery, setEditRecovery] = useState<{
@@ -2797,10 +2797,13 @@ export function TopicView({
     }
   }, [legacyTarget, location.pathname, location.search, location.hash, navigate]);
 
-  const visiblePagePostIds = new Set(topic.posts.filter(post => post.kind !== "hidden").map(post => post.id));
+  const visiblePostIds = new Set(topic.posts.filter(post => post.kind !== "hidden").map(post => post.id));
+  // Use the actually delivered main range, not the URL that selected it.
+  // Anchors, pinned answers and extra direct replies can sit outside the page.
+  const visibleReadRange = threadWindow?.pagePostIds.filter(id => visiblePostIds.has(id));
   const deliveredLatestPostId = canShowTopicPrivateSnapshot && topicReadState && !legacyTarget ? (threadWindow
     ? (topicReadState.firstUnreadPostId && threadWindow.pagePostIds.includes(topicReadState.firstUnreadPostId)
-      ? threadWindow.pagePostIds.slice().reverse().find(id => visiblePagePostIds.has(id)) : undefined)
+      ? visibleReadRange?.at(-1) : undefined)
     : topic.posts.at(-1)?.id) : undefined;
 
   const completedEditOperationId = editRecovery?.topicId === topic.id && editRecovery.post.id === editingPostId
@@ -2922,8 +2925,8 @@ export function TopicView({
         {canShowTopicPrivateSnapshot && watchActorId && headerSessionStamp
           && readAdmission?.sessionStamp === headerSessionStamp &&
           <TopicReadMarker key={JSON.stringify([watchActorId, headerSessionStamp, topic.id])}
-            actorId={watchActorId} sessionStamp={headerSessionStamp} windowKey={readAdmission.windowKey}
-            postId={deliveredLatestPostId && visiblePagePostIds.has(deliveredLatestPostId) ? deliveredLatestPostId : undefined} />}
+            actorId={watchActorId} sessionStamp={headerSessionStamp} windowKey={JSON.stringify(visibleReadRange ?? null)}
+            postId={deliveredLatestPostId && visiblePostIds.has(deliveredLatestPostId) ? deliveredLatestPostId : undefined} />}
       {topicCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
         <div className="topic-breadcrumb-row">
           <Breadcrumbs
