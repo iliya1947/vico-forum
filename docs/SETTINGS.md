@@ -417,6 +417,10 @@ remain classified for the unavailable response, while schema,
 authentication/configuration and programming failures retain the
 normal unexpected-error path. The UI does not claim a save when the
 server result is unavailable and never automatically retries a POST.
+Each new checkbox edit retires the previous success or error, even when
+the choice is changed back. An enhanced Save waits for its own result in the
+current account/session and edit; a loader refresh is not a Save receipt.
+Native form submissions still show the result in their response document.
 Unsaved form state is isolated by account and refreshed persisted
 state; a mounted route cannot expose or submit another account's draft.
 
