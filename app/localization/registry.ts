@@ -76,6 +76,10 @@ export class InMemoryLocaleRegistry implements LocaleRegistry {
       if (new Set(fallbackChain).size !== fallbackChain.length) {
         throw new LocaleRegistryValidationError(`Duplicate fallback in locale: ${tag}`);
       }
+      const bootstrapIndex = fallbackChain.indexOf(BOOTSTRAP_ENGLISH.tag);
+      if (bootstrapIndex !== -1 && bootstrapIndex !== fallbackChain.length - 1) {
+        throw new LocaleRegistryValidationError(`Bootstrap English must be the last fallback in locale: ${tag}`);
+      }
       if (fallbackChain.includes(tag)) throw new LocaleRegistryValidationError(`Locale cannot fall back to itself: ${tag}`);
 
       this.#locales.set(tag, localeSnapshot(input, tag, fallbackChain));
