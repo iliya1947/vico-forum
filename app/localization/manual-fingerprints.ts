@@ -1014,6 +1014,8 @@ export const reviewedCommonFingerprints = {
   measuresPendingFirst: "d3ecf27cdd90b825d30a83ad3c664b7e23f83fb0e88b00be69242523c098322d",
   measuresPendingOpen: "690061ff4ee929c98d0c0a6a8021a37ecb368b47d1a01a4633a2682c43e2d2f4",
   measuresPendingMore: "527e54fd04845a8af76a2800a097ee51ac67ff3ad54557011e89c7aee924f38f",
+  measuresChooseDuration: "605867246edd1b626e9e6620a30c2f4ab0c658fd7826c8355e2fc14c60cb161d",
+  measuresExpiryPreparing: "f5cb09475c7573f5aacc300418a24427f11680a6e10568d2be3befb0e452f4ba",
   measuresDurationMode: "e358bfd69d96a5447df3f0f25e76eafed1c17378640f4c442c42fc74fc3644d0",
   measuresDurationHour: "e0823aef779f742b1fcd79353ff392ae68916f8e00a9110943294e6c37d055ff",
   measuresDurationDay: "5e60a1a1ed192d001bb7453e55a119e53eaf9fac5e21fe70e22a1b7befc11dd5",
