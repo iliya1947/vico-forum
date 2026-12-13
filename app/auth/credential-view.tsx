@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useRevalidator } from "react-router";
+import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { authClientActions, emailAuthClientActions, type AuthClientActions, type EmailAuthActions } from "./auth-client";
 import { credentialPagePath, verificationPagePath, verificationReturnPath, type CredentialMode } from "./credential-path";
 
-export function CredentialView({
-  locale, mode, returnTo, registrationFlags, callbackError, emailActions = emailAuthClientActions, googleActions = authClientActions,
-}: {
+type CredentialProps = {
   locale: string;
   mode: CredentialMode;
   returnTo: string;
@@ -15,20 +13,58 @@ export function CredentialView({
   callbackError?: "email-closed" | "google-closed" | "authentication" | null;
   emailActions?: EmailAuthActions;
   googleActions?: AuthClientActions;
-}) {
+};
+
+// Router revalidation retains the history entry. A new callback landing gets
+// its own entry, even when its localized error is identical.
+const dismissedCallbacks = new WeakMap<Document, Set<string>>();
+
+export function CredentialView(props: CredentialProps) {
+  const entry = useLocation().key;
+  return <CredentialForm key={entry} {...props} entry={entry} />;
+}
+
+function CredentialForm({
+  locale, mode, returnTo, registrationFlags, callbackError, entry,
+  emailActions = emailAuthClientActions, googleActions = authClientActions,
+}: CredentialProps & { entry: string }) {
   const { t } = useTranslation("common");
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const [hydrated, setHydrated] = useState(false);
-  const inFlight = useRef(false);
-  useEffect(() => { setHydrated(true); }, []);
-  const [pending, setPending] = useState(false);
+  const inFlight = useRef<symbol | null>(null);
+  useEffect(() => {
+    setHydrated(true);
+    return () => { inFlight.current = null; };
+  }, []);
+  const [method, setMethod] = useState<"email" | "google" | null>(null);
+  const pending = method !== null;
+  const callbackVisible = callbackError && !(typeof document !== "undefined" && dismissedCallbacks.get(document)?.has(entry));
   const [error, setError] = useState<"email" | "google" | "email-closed" | "rate-limited" | "unavailable" | null>(null);
   const [awaitingVerification, setAwaitingVerification] = useState(false);
   const registration = mode === "sign-up";
   const registrationUnavailable = registration && registrationFlags === null;
   const emailAllowed = !registration || registrationFlags?.emailRegistrationEnabled === true;
   const googleAllowed = !registration || registrationFlags?.googleRegistrationEnabled === true;
+
+  function begin(method: "email" | "google") {
+    const attempt = Symbol();
+    inFlight.current = attempt;
+    if (callbackError) {
+      const dismissed = dismissedCallbacks.get(document) ?? new Set<string>();
+      dismissed.add(entry);
+      dismissedCallbacks.set(document, dismissed);
+    }
+    setError(null);
+    setMethod(method);
+    return attempt;
+  }
+
+  function finish(attempt: symbol) {
+    if (inFlight.current !== attempt) return;
+    inFlight.current = null;
+    setMethod(null);
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,13 +77,12 @@ export function CredentialView({
       setError("email");
       return;
     }
-    inFlight.current = true;
-    setPending(true);
-    setError(null);
+    const attempt = begin("email");
     try {
       const succeeded = registration
         ? await emailActions.signUpWithEmail(name, email, password, verificationReturnPath(locale, returnTo))
         : await emailActions.signInWithEmail(email, password);
+      if (inFlight.current !== attempt) return;
       if (succeeded === "closed") { setError("email-closed"); return; }
       if (succeeded === "rate-limited" || succeeded === "unavailable") { setError(succeeded); return; }
       if (succeeded === true) {
@@ -58,28 +93,24 @@ export function CredentialView({
       }
       setError("email");
     } catch {
-      setError("email");
+      if (inFlight.current === attempt) setError("email");
     } finally {
-      inFlight.current = false;
-      setPending(false);
+      finish(attempt);
     }
   }
 
   async function googleSignIn() {
     if (!hydrated || inFlight.current || !googleAllowed) return;
-    inFlight.current = true;
-    setPending(true);
-    setError(null);
+    const attempt = begin("google");
     try {
       await googleActions.signInWithGoogle(returnTo, {
         onSuccess() { /* Better Auth handles the provider redirect. */ },
-        onError() { setError("google"); },
+        onError() { if (inFlight.current === attempt) setError("google"); },
       }, credentialPagePath(locale, mode, returnTo));
     } catch {
-      setError("google");
+      if (inFlight.current === attempt) setError("google");
     } finally {
-      inFlight.current = false;
-      setPending(false);
+      finish(attempt);
     }
   }
 
@@ -118,11 +149,11 @@ export function CredentialView({
           </label>
           {registration ? <p className="credential-hint">{t("authEmailPasswordHint")}</p> : null}
           <button className="auth-action auth-sign-in credential-submit" type="submit" disabled={!hydrated || pending}>
-            {pending ? t("authPending") : t(registration ? "authRegisterSubmit" : "authEmailSubmit")}
+            {method === "email" ? t("authPending") : t(registration ? "authRegisterSubmit" : "authEmailSubmit")}
           </button>
         </form> : null}
         {registration && !registrationUnavailable && !googleAllowed ? <p className="credential-hint">{t("authGoogleRegistrationClosed")}</p> : null}
-        {callbackError && (!registrationUnavailable || callbackError === "authentication") ? <p role="alert" className="auth-feedback credential-error">
+        {!error && callbackVisible && (!registrationUnavailable || callbackError === "authentication") ? <p role="alert" className="auth-feedback credential-error">
           {t(callbackError === "google-closed" ? "authGoogleRegistrationClosed"
             : callbackError === "email-closed" ? "authEmailRegistrationClosed" : "authError")}
         </p> : null}
@@ -131,7 +162,7 @@ export function CredentialView({
         </p> : null}
         <div className="credential-alternatives">
           {googleAllowed ? <button type="button" className="auth-action credential-google" onClick={googleSignIn} disabled={!hydrated || pending}>
-            {t("authGoogleOption")}
+            {t(method === "google" ? "authPending" : "authGoogleOption")}
           </button> : null}
           <Link to={credentialPagePath(locale, registration ? "sign-in" : "sign-up", returnTo)}>
             {t(registration ? "authSwitchToSignIn" : "authSwitchToRegister")}
