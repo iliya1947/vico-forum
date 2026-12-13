@@ -28,7 +28,7 @@ function textAsMarkdown(value: string, rawCodeLines?: ReadonlySet<number>): stri
       .replace(/^:::spoiler(?=[ \t]|$)/u, "\\:::spoiler")
       .replace(/^:::[ \t]*$/u, "\\$&");
     // Neutralize marker punctuation, not the digits of an ordered marker.
-    return literal.replace(/^([ \t]{0,3})([#>+\-=]|\d+[.)])(?=\s|$)/u,
+    return literal.replace(/^([ \t]{0,3})(#{1,6}|[>+\-=]|\d+[.)])(?=\s|$)/u,
       (_, indent: string, marker: string) => indent + marker.slice(0, -1) + "\\" + marker.slice(-1))
       .replace(/^([ \t]{0,3})(-{2,}|={2,})(?=\s|$)/u,
         (_, indent: string, rule: string) => indent + "\\" + rule);
@@ -58,12 +58,14 @@ function normalizeClipboardProse(source: string): string {
  * executable content are never transferred. Unsupported structures return
  * null so the caller can use a labelled plain-text fallback.
  */
-export function clipboardHtmlToMarkdown(html: string): string | null {
+function decodeClipboardHtml(html: string): { markdown: string; explicitCode: boolean; hasPre: boolean } | null {
   if (html.length > 100_000 || typeof DOMParser === "undefined") return null;
   // DOMParser may relocate <script> into the document head before traversal.
   if (/<\s*\/?\s*(?:script|style|svg|iframe|object|embed|form|img)\b/iu.test(html)) return null;
   const doc = new DOMParser().parseFromString(html, "text/html");
   let valid = true;
+  let explicitCode = false;
+  let hasPre = false;
   function plain(element: Node): string {
     return element.textContent ?? "";
   }
@@ -131,9 +133,12 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     if (["em", "i"].includes(name)) return "_" + inner() + "_";
     if (name === "s" || name === "del") return "~~" + inner() + "~~";
     if (name === "code") {
+      explicitCode = true;
       return inlineCodeMarkdown(plain(element));
     }
     if (name === "pre") {
+      explicitCode = true;
+      hasPre = true;
       const value = plain(element).replace(/\r\n/gu, "\n");
       return "\n\n" + tick.repeat(3 + Math.max(0, ...[...value.matchAll(/\x60+/gu)].map((m) => m[0].length - 2)))
         + "\n" + value + "\n" + tick.repeat(3 + Math.max(0, ...[...value.matchAll(/\x60+/gu)].map((m) => m[0].length - 2))) + "\n\n";
@@ -154,7 +159,41 @@ export function clipboardHtmlToMarkdown(html: string): string | null {
     return inner();
   }
   const source = normalizeClipboardProse(children(doc.body));
-  return valid ? source : null;
+  return valid ? { markdown: source, explicitCode, hasPre } : null;
+}
+
+export type VisualClipboardPlan =
+  | { kind: "ignore" }
+  | { kind: "blocked" }
+  | { kind: "plain"; text: string; fallback: boolean }
+  | { kind: "spreadsheet"; text: string }
+  | { kind: "rich"; source: string };
+
+/** Select a representation before replacing anything in the document. */
+export function planVisualClipboard(
+  plain: string, html: string, forcePlain: boolean, { markdown, selection }: ClipboardPasteContext,
+): VisualClipboardPlan {
+  if (forcePlain) return plain ? { kind: "plain", text: plain, fallback: false } : { kind: "blocked" };
+  if (!plain && !html) return { kind: "ignore" };
+  const rich = html ? decodeClipboardHtml(html) : null;
+  const tabularPlain = plain.includes("\t");
+  // Real code structure wins over a heuristic based only on tabs.
+  if (rich?.markdown && (!tabularPlain || rich.explicitCode)) {
+    let source = rich.markdown;
+    if (rich.hasPre) {
+      // A generated fence at the splice must start and close on its own line.
+      // This does not trim existing text or add anything to the code body.
+      const before = markdown.slice(0, selection.start);
+      const after = markdown.slice(selection.end);
+      const leading = /^`{3,}\n/u.test(source) && before && !before.endsWith("\n")
+        ? "\n\n" : "";
+      const trailing = /\n`{3,}$/u.test(source) && after && !after.startsWith("\n") ? "\n\n" : "";
+      source = leading + source + trailing;
+    }
+    return { kind: "rich", source };
+  }
+  if (tabularPlain) return { kind: "spreadsheet", text: plain };
+  return plain ? { kind: "plain", text: plain, fallback: !!html } : { kind: "blocked" };
 }
 
 export interface ClipboardPasteContext {

@@ -5,7 +5,7 @@ import { visibleProseBlocks, includeVisualWhitespace, spoilerBlankLeaf, type Edi
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
-import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-markdown";
+import { clipboardPlainToMarkdown, planVisualClipboard } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
 
@@ -40,7 +40,7 @@ interface VisualEditorProps {
   onOpenCellSource: OpenCellSource;
   onTableDimension(table: MarkdownTable, dimension: "row" | "column"): void;
   onPasteTable(range: EditorSelection, plain: string): void;
-  onPastePlain(range: EditorSelection, plain: string): void;
+  onPastePlain(range: EditorSelection, plain: string, fallback?: boolean): void;
   onPasteFallback(): void;
 }
 
@@ -583,32 +583,28 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
         const plain = event.clipboardData.getData("text/plain");
         const html = event.clipboardData.getData("text/html");
-        if (!plain && !html) return;
+        const forcePlain = forcePlainPasteRef.current;
+        forcePlainPasteRef.current = false;
+        // The native plain-text shortcut can omit the HTML flavor before it
+        // dispatches paste. Still cancel its default action when text is absent.
+        if (!plain && !html && !forcePlain) return;
         const selected = visualDomSelection(event.currentTarget, markdown, sourceBase);
         event.preventDefault();
         event.stopPropagation();
-        const forcePlain = forcePlainPasteRef.current;
-        forcePlainPasteRef.current = false;
         if (!selected) {
           actions.onPasteFallback();
           return;
         }
-        if (forcePlain) {
-          actions.onPastePlain(selected, plain);
-          return;
+        const plan = planVisualClipboard(plain, html, forcePlain, {
+          markdown, selection: { start: selected.start - sourceBase, end: selected.end - sourceBase },
+        });
+        switch (plan.kind) {
+          case "ignore": return;
+          case "blocked": actions.onPasteFallback(); return;
+          case "plain": actions.onPastePlain(selected, plan.text, plan.fallback); return;
+          case "spreadsheet": actions.onPasteTable(selected, plan.text); return;
+          case "rich": actions.onReplaceRange(selected, plan.source); return;
         }
-        if (plain.includes("\t")) {
-          actions.onPasteTable(selected, plain);
-          return;
-        }
-        if (html || plain.includes("\n") || plain.includes("\r")) {
-          const converted = html ? clipboardHtmlToMarkdown(html) : null;
-          if (converted !== null) actions.onReplaceRange(selected, converted);
-          else if (plain) actions.onPastePlain(selected, plain);
-          if (html && converted === null) actions.onPasteFallback();
-          return;
-        }
-        actions.onPastePlain(selected, plain);
       }}
       onSelect={(event) => reportSurfaceSelection(event.currentTarget)}
       onMouseUp={(event) => reportSurfaceSelection(event.currentTarget)}

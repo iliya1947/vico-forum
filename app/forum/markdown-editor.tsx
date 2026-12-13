@@ -614,7 +614,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       replacement: string,
       historyBefore: EditorSelection = range,
     ) {
-      if (range.start < 0 || range.end > value.length || range.end < range.start) return;
+      if (range.start < 0 || range.end > value.length || range.end < range.start) return false;
       const next = value.slice(0, range.start) + replacement + value.slice(range.end);
       const after = { start: range.start + replacement.length, end: range.start + replacement.length };
       historyRef.current = recordEditorEdit(historyRef.current, next, historyBefore, after);
@@ -627,6 +627,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       }
       setSnapshot(historyRef.current.current);
       setPasteNotice(null);
+      return true;
     }
 
     function extendTable(table: MarkdownTable, dimension: "row" | "column") {
@@ -639,8 +640,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     function pasteSpreadsheet(range: EditorSelection, text: string) {
       const converted = spreadsheetToMarkdown(text);
       if (!converted) {
-        replaceSourceRange(range, clipboardPlainToMarkdown(text, { markdown: value, selection: range }));
-        setPasteNotice("fallback");
+        if (replaceSourceRange(range, clipboardPlainToMarkdown(text, { markdown: value, selection: range }))) {
+          setPasteNotice("fallback");
+        }
         return;
       }
       replaceSourceRange(range, "\n\n" + converted + "\n\n");
@@ -1276,8 +1278,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               }}
               onTableDimension={extendTable}
               onPasteTable={pasteSpreadsheet}
-              onPastePlain={(range, plain) => replaceSourceRange(range,
-                clipboardPlainToMarkdown(plain, { markdown: value, selection: range }))}
+              onPastePlain={(range, plain, fallback) => {
+                const source = clipboardPlainToMarkdown(plain, { markdown: value, selection: range });
+                if (!source) { setPasteNotice("error"); return; }
+                if (replaceSourceRange(range, source) && fallback) setPasteNotice("fallback");
+              }}
               onPasteFallback={() => setPasteNotice("error")}
             />
           ) : null}
