@@ -11,6 +11,8 @@ import { segmentTechnicalMarkdown } from "./technical-markdown";
 export interface EditorSelection {
   start: number;
   end: number;
+  /** Start and end remain ordered source offsets; an absent direction is forward. */
+  direction?: "backward";
 }
 
 export { longestBacktickRun, inlineCodeAffixes, inlineCodeMarkdown } from "./inline-code";
@@ -338,7 +340,7 @@ function setProseParagraphDirection(
 function validSelection(selection: EditorSelection, length: number): EditorSelection {
   const start = Math.min(Math.max(Math.trunc(selection.start), 0), length);
   const end = Math.min(Math.max(Math.trunc(selection.end), start), length);
-  return { start, end };
+  return { start, end, ...(start < end && selection.direction === "backward" ? { direction: selection.direction } : {}) };
 }
 
 export function textareaMarkdown(markdown: string): string {

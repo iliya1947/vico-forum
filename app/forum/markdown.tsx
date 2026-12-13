@@ -262,7 +262,7 @@ function ForumCodeBlock({
               setPreference("codeWrap", enabled);
             }}
           >
-            {t(wrap ? "codeNoWrap" : "codeWrap")}
+            {t("codeWrap")}
           </button>
           <button type="button" aria-pressed={lineNumbers} onClick={() => {
             const enabled = !lineNumbers;

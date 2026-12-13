@@ -221,7 +221,9 @@ export function visualDomSelection(
       end = Math.max(end, sourceEnd);
     }
   }
-  return { start, end };
+  const backward = !range.collapsed && selection.anchorNode === range.endContainer
+    && selection.anchorOffset === range.endOffset;
+  return { start, end, ...(start < end && backward ? { direction: "backward" as const } : {}) };
 }
 
 function domPointAtTextOffset(leaf: HTMLElement, target: number): { node: Node; offset: number } | null {
@@ -281,6 +283,17 @@ export function restoreVisualDomSelection(
     || typeof domSelection.removeAllRanges !== "function"
     || typeof domSelection.addRange !== "function") {
     return document.activeElement === startLeaf;
+  }
+  if (selection.direction === "backward" && !domRange.collapsed) {
+    if (typeof domSelection.setBaseAndExtent === "function") {
+      domSelection.setBaseAndExtent(end.node, end.offset, start.node, start.offset);
+      return true;
+    }
+    if (typeof domSelection.collapse === "function" && typeof domSelection.extend === "function") {
+      domSelection.collapse(end.node, end.offset);
+      domSelection.extend(start.node, start.offset);
+      return true;
+    }
   }
   domSelection.removeAllRanges();
   domSelection.addRange(domRange);
@@ -530,9 +543,11 @@ function VisualTable({
   table: MarkdownTable; offset: number; disabled: boolean;
 }) {
   const { t } = useTranslation("common");
+  const spellCheck = useContext(visualSpellcheckContext);
   const cells = (row: MarkdownTable["headers"], rowIndex: number) => row.map((cell, column) => (
     <VisualTableCell key={column} cell={cell} offset={offset} tableStart={table.span.start + offset}
-      row={rowIndex} column={column} align={table.align[column]!} disabled={disabled} onReplaceRange={onReplaceRange} onOpen={onOpenCellSource} />
+      row={rowIndex} column={column} align={table.align[column]!} disabled={disabled} spellCheck={spellCheck}
+      onReplaceRange={onReplaceRange} onOpen={onOpenCellSource} />
   ));
   return <div className="markdown-editor-visual-table">
     <div className="forum-markdown-table-scroll" tabIndex={0}>

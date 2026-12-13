@@ -18,8 +18,8 @@ function literalValue(source: string) {
   return leaf?.type === "text" && leaf.value === value ? value : null;
 }
 
-export function VisualTableCell({ cell, offset, tableStart, row, column, align, disabled, onReplaceRange, onOpen }: {
-  cell: TableCell; offset: number; tableStart: number; row: number; column: number; align: MarkdownTable["align"][number]; disabled: boolean;
+export function VisualTableCell({ cell, offset, tableStart, row, column, align, disabled, spellCheck, onReplaceRange, onOpen }: {
+  cell: TableCell; offset: number; tableStart: number; row: number; column: number; align: MarkdownTable["align"][number]; disabled: boolean; spellCheck: boolean;
   onReplaceRange: (range: SourceSpan, replacement: string) => void; onOpen: OpenCellSource;
 }) {
   const { t } = useTranslation("common");
@@ -28,7 +28,7 @@ export function VisualTableCell({ cell, offset, tableStart, row, column, align, 
   const Tag = row === 0 ? "th" : "td";
   return <Tag scope={row === 0 ? "col" : undefined} style={{ textAlign: align ?? undefined }}>
     {value !== null ? <input form="" aria-label={t(row === 0 ? "editorTableHeader" : "editorTableCell")}
-      dir="auto" disabled={disabled} value={value}
+      dir="auto" disabled={disabled} spellCheck={spellCheck} value={value}
       onChange={(event) => onReplaceRange(range, encodeTableCell(event.currentTarget.value))} />
       : <div data-visual-protected="table-cell">
         <ForumTableCellMarkdown source={cell.text} />
@@ -42,8 +42,8 @@ export function VisualTableCell({ cell, offset, tableStart, row, column, align, 
 }
 
 type CellEditError = "editorCellSourceInvalid" | "editorCellSourceStale";
-export function TableCellSourceDialog({ original, disabled, onApply, onDismiss }: {
-  original: string; disabled: boolean;
+export function TableCellSourceDialog({ original, disabled, spellCheck, onApply, onDismiss }: {
+  original: string; disabled: boolean; spellCheck: boolean;
   onApply: (draft: string) => CellEditError | null; onDismiss: () => void;
 }) {
   const { t } = useTranslation("common");
@@ -65,7 +65,7 @@ export function TableCellSourceDialog({ original, disabled, onApply, onDismiss }
   }}>
     <label id={id} htmlFor={id + "-source"}>{t("editorCellSource")}</label>
     <textarea ref={input} id={id + "-source"} form="" rows={3} dir="auto"
-      readOnly={disabled} aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
+      readOnly={disabled} spellCheck={spellCheck} aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined}
       value={draft} onChange={(event) => { setDraft(event.currentTarget.value); setError(null); }}
       onCompositionStart={() => { composing.current = true; }}
       onCompositionEnd={() => { composing.current = false; }} />
