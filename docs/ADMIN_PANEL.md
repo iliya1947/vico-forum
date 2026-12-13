@@ -824,6 +824,12 @@ Administrators select individual restrictions, optionally using UI group checkbo
 (including their indeterminate state). Only child keys are persisted; the group is
 a presentation shortcut and not a policy key. Expiry and restrictions are independent.
 
+Create, Change and an accepted appeal with the Change remedy submit exactly one
+explicit expiry: `permanent` or `instant:<UTC ISO timestamp with milliseconds>`.
+Until the browser can serialize the displayed selection, these submissions are
+unavailable; the previous expiry is displayed on Change but is never a wire
+fallback. Lift, rejection and submitting an appeal do not require an expiry.
+
 | Group | Exact child restriction keys | Fresh operation affected |
 | --- | --- | --- |
 | Publication | `topics.create`, `replies.create`, `attachments.upload` | New ordinary/Help topics, replies, attachments |
