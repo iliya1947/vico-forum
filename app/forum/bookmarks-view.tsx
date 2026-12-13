@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
@@ -7,8 +7,53 @@ import type { ForumMutationError, TopicBookmarkActionResult } from "./mutations.
 import { forumBookmarksPath, forumTopicPath } from "./paths";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 
-/** Tab-local presentation history, never a bookmark authorization or cursor authority. */
-const BOOKMARKS_ACTOR_TAB_KEY = "vico:bookmarks:actor";
+// Navigation state is client-only. Keep SSR and the first hydration render
+// identical: neither can assume a restored position from an older-page URL.
+const subscribeToDocument = () => () => {};
+const hasDocument = () => true;
+const noDocument = () => false;
+type PositionScope = Pick<BookmarkPagePresentation, "actorId" | "sessionStamp">;
+type PositionEntry = PositionScope & { key: string; href: string };
+// The last observed entry outlives list/session and route remounts in this
+// document. A different history entry, even at the same URL, is not this one.
+const lastPosition = new WeakMap<Document, PositionEntry>();
+
+function foreignBookmarkPosition(state: unknown, href: string, scope: PositionScope): boolean {
+  if (!state || typeof state !== "object" || !("vicoBookmarkPosition" in state)) return false;
+  const mark = state.vicoBookmarkPosition;
+  if (!mark || typeof mark !== "object" || !("href" in mark) || mark.href !== href) return false;
+  // A marker for this specific position proves app provenance, independently
+  // of whether its original scope is still available. It never admits rows.
+  return !("actorId" in mark) || !("sessionStamp" in mark)
+    || mark.actorId !== scope.actorId || mark.sessionStamp !== scope.sessionStamp;
+}
+
+function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const client = useSyncExternalStore(subscribeToDocument, hasDocument, noDocument);
+  const href = location.pathname + location.search;
+  const older = new URLSearchParams(location.search).has("beforeSavedAt");
+  const { actorId, sessionStamp, locale } = page;
+  const previous = client ? lastPosition.get(document) : undefined;
+  const changedInEntry = previous?.key === location.key && previous.href === href
+    && (previous.actorId !== actorId || previous.sessionStamp !== sessionStamp);
+  const reset = client && admitted && older && (changedInEntry || foreignBookmarkPosition(location.state, href, page));
+  const replacing = useRef<string | null>(null);
+  useEffect(() => {
+    if (!client || !admitted) return;
+    if (reset) {
+      if (replacing.current !== location.key) {
+        replacing.current = location.key;
+        void navigate(forumBookmarksPath(locale), { replace: true });
+      }
+      return;
+    }
+    replacing.current = null;
+    if (older) lastPosition.set(document, { key: location.key, href, actorId, sessionStamp });
+  }, [client, admitted, reset, location.key, older, href, actorId, sessionStamp, locale, navigate]);
+  return { older, reset };
+}
 
 export type BookmarkItemPresentation = { id: string; savedAt: string } & (
   | { unavailable: true }
@@ -116,36 +161,20 @@ export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
   const headerSessionStamp = useHeaderAuthSessionStamp();
   const showPage = matchesOwner && headerSessionStamp === page.sessionStamp;
 
+  const { older, reset } = useBookmarkPosition(page, showPage);
   return <ForumShell locale={page.locale} variant="bookmarks">
     <Breadcrumbs locale={page.locale} items={[{ label: t("bookmarksNav") }]} />
     <header className="unanswered-heading">
       <h1>{t("bookmarksHeading")}</h1>
       <p>{t("bookmarksIntro")}</p>
     </header>
-    {showPage && <BookmarkList key={page.sessionStamp} {...page} />}
+    {showPage && !reset && <BookmarkList key={page.sessionStamp} {...page} olderPage={older} />}
   </ForumShell>;
 }
 
-function BookmarkList({ locale, actorId, items, next }: BookmarkPagePresentation) {
+function BookmarkList({ locale, actorId, sessionStamp, items, next, olderPage }:
+  BookmarkPagePresentation & { olderPage: boolean }) {
   const { t } = useTranslation("common");
-  const location = useLocation();
-  const navigate = useNavigate();
-  const olderPage = new URLSearchParams(location.search).has("beforeSavedAt");
-
-  useEffect(() => {
-    // The URL can survive sign-out/sign-in through credential returnTo. Reset only
-    // on a real actor transition; an initial foreign/deleted cursor remains valid
-    // and is always filtered by the server for the authenticated actor.
-    try {
-      const previousActor = window.sessionStorage.getItem(BOOKMARKS_ACTOR_TAB_KEY);
-      window.sessionStorage.setItem(BOOKMARKS_ACTOR_TAB_KEY, actorId);
-      if (previousActor !== null && previousActor !== actorId && olderPage) {
-        void navigate(forumBookmarksPath(locale), { replace: true });
-      }
-    } catch {
-      // Blocked tab storage cannot grant access or alter server-side own filtering.
-    }
-  }, [actorId, locale, olderPage, navigate]);
   const formatDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   });
@@ -153,6 +182,7 @@ function BookmarkList({ locale, actorId, items, next }: BookmarkPagePresentation
     beforeSavedAt: next.beforeSavedAt, beforeTopicId: next.beforeTopicId,
   }).toString();
 
+  const nextHref = nextQuery && `${forumBookmarksPath(locale)}?${nextQuery}`;
   return <>
     {items.length === 0 ? (
       <div className="unanswered-empty">
@@ -168,7 +198,10 @@ function BookmarkList({ locale, actorId, items, next }: BookmarkPagePresentation
     )}
     {(olderPage || nextQuery) && <nav className="bookmarks-pagination" aria-label={t("bookmarksList")}>
       {olderPage && <Link to={forumBookmarksPath(locale)}>{t("bookmarksNewest")}</Link>}
-      {nextQuery && <Link to={`${forumBookmarksPath(locale)}?${nextQuery}`}>{t("bookmarksOlder")}</Link>}
+      {nextHref && <Link to={nextHref}
+        state={{ vicoBookmarkPosition: { href: nextHref, actorId, sessionStamp } }}>
+        {t("bookmarksOlder")}
+      </Link>}
     </nav>}
   </>;
 }
