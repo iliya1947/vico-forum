@@ -1,4 +1,5 @@
-import type { Pool } from "pg";
+import type { Pool, QueryResultRow } from "pg";
+import { isDirectPostgresReadUnavailable } from "./postgres-read-availability";
 import type { AuthorizationCapability } from "./authorization-service";
 import type { ForumAttachmentMetadata } from "./forum-attachments";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
@@ -34,6 +35,10 @@ export interface HiddenQueuePage {
 export class HiddenQueueForbiddenError extends Error {
   constructor() { super("Visibility management denied"); this.name = "HiddenQueueForbiddenError"; }
 }
+class HiddenQueueHistoryInvariantError extends Error {
+  constructor() { super("Invalid visibility History projection"); this.name = "HiddenQueueHistoryInvariantError"; }
+}
+
 export class HiddenQueueUnavailableError extends Error {
   constructor() { super("Private visibility queue unavailable"); this.name = "HiddenQueueUnavailableError"; }
 }
@@ -87,12 +92,12 @@ type PostInspectionRow = InspectionRow & {
 /** Missing audit for a committed visibility version is an invariant failure, not a synthetic reason. */
 function lastVisibilityEvent(row: InspectionRow, kind: HiddenQueueKind): HiddenVisibilityEvent | null {
   if (row.visibilityVersion === 0) {
-    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueUnavailableError();
+    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueHistoryInvariantError();
     return null;
   }
   const expected = (kind + (row.isHidden ? ".hidden" : ".restored")) as HiddenVisibilityAction;
   if (row.eventAction !== expected || !row.eventAt || !row.eventReason || !row.visibilityChangedAt) {
-    throw new HiddenQueueUnavailableError();
+    throw new HiddenQueueHistoryInvariantError();
   }
   return { action: expected, at: row.eventAt, reason: row.eventReason };
 }
@@ -108,11 +113,20 @@ type PostRow = TopicRow & {
 export class PostgresHiddenQueueReader implements HiddenQueueReader {
   constructor(private readonly pool: Pick<Pool, "query">, private readonly authorization: AuthorizationCapability) {}
 
+  private async query<Row extends QueryResultRow>(text: string, values: unknown[]) {
+    try {
+      return await this.pool.query<Row>(text, values);
+    } catch (error) {
+      if (isDirectPostgresReadUnavailable(error)) throw new HiddenQueueUnavailableError();
+      throw error;
+    }
+  }
+
   private async admit(actorId: string): Promise<void> {
     if (!actorId || !(await this.authorization.forUser(actorId).has("forum.content.visibility.manage"))) {
       throw new HiddenQueueForbiddenError();
     }
-    const active = await this.pool.query<{ id: string }>(
+    const active = await this.query<{ id: string }>(
       'select id from "user" where id=$1 and deactivated_at is null', [actorId],
     );
     if (active.rows.length !== 1) throw new HiddenQueueForbiddenError();
@@ -122,7 +136,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
     await this.admit(actorId);
     const args = [query.before?.changedAt ?? null, query.before?.id ?? null];
     if (query.kind === "topic") {
-      const { rows } = await this.pool.query<TopicRow>(`
+      const { rows } = await this.query<TopicRow>(`
         select t.id,
           to_char(t.visibility_changed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "changedAt",
           t.visibility_version as "visibilityVersion"
@@ -139,7 +153,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
       const last = items.at(-1);
       return { items, next: rows.length > PAGE_SIZE && last ? { changedAt: last.changedAt, id: last.id } : null };
     }
-    const { rows } = await this.pool.query<PostRow>(`
+    const { rows } = await this.query<PostRow>(`
       select p.id,p.topic_id as "topicId",p.parent_post_id as "parentPostId",
         to_char(p.visibility_changed_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "changedAt",
         p.visibility_version as "visibilityVersion",t.is_hidden as "topicHidden",
@@ -164,7 +178,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
   async inspect(actorId: string, target: HiddenInspectionTarget): Promise<HiddenInspection | undefined> {
     await this.admit(actorId);
     if (target.kind === "topic") {
-      const { rows } = await this.pool.query<InspectionRow & {isOrdinary:boolean}>(`
+      const { rows } = await this.query<InspectionRow & {isOrdinary:boolean}>(`
         select t.id,t.is_hidden as "isHidden",t.visibility_version as "visibilityVersion",
           (t.section_id <> $2 and s.category_id <> $3) as "isOrdinary",
           t.current_title_revision_id as "currentRevisionId",
@@ -190,7 +204,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
         currentRevisionId: row.currentRevisionId, lastEvent: lastVisibilityEvent(row, "topic"),
       };
     }
-    const { rows } = await this.pool.query<PostInspectionRow>(`
+    const { rows } = await this.query<PostInspectionRow>(`
       select p.id,p.is_hidden as "isHidden",p.visibility_version as "visibilityVersion",
         p.current_revision_id as "currentRevisionId",p.parent_post_id as "parentPostId",
         t.is_hidden as "topicHidden",
@@ -230,7 +244,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
     if (!(await this.authorization.forUser(actorId).has("forum.post.history.read"))) {
       throw new HiddenQueueForbiddenError();
     }
-    const {rows}=await this.pool.query<HiddenPostRevision>(`
+    const {rows}=await this.query<HiddenPostRevision>(`
       select r.id,r.source_locale as "sourceLocale",r.original_content as "originalContent",
         to_char(r.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "createdAt"
       from forum_post_revisions r
@@ -249,7 +263,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
     actorId: string, topicId: string, postId: string, attachmentId: string,
   ): Promise<ForumAttachmentMetadata | null> {
     await this.admit(actorId);
-    const {rows}=await this.pool.query<ForumAttachmentMetadata>(`
+    const {rows}=await this.query<ForumAttachmentMetadata>(`
       select a.id,a.object_key as "objectKey",a.file_name as "fileName",
         a.declared_mime as "declaredMime",a.detected_type as "detectedType",
         a.response_mime as "responseMime",a.byte_size as "byteSize",

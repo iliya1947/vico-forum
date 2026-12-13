@@ -45,6 +45,7 @@ export interface AccountSecuritySnapshot {
   readonly email?: string;
   readonly emailVerified?: boolean;
   readonly googleAccountId?: string;
+  readonly canUnlinkGoogle?: boolean;
   readonly pendingEmailChange?: { phase: "old-address" | "new-address"; expiresAt: string } | null;
   readonly linkedMethods: readonly ("password" | "google")[];
   readonly hasPassword: boolean;

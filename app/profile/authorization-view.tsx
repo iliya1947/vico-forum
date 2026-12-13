@@ -31,7 +31,7 @@ export function InlineUserAuthorization({ locale, actorId, userId, management,
           <button type="button" onClick={() => revalidator.revalidate()}>{t("adminRetry")}</button>
         </div>
       : null}
-    <AuthorizationUserControls userId={userId} authorization={management.authorization}
+    <AuthorizationUserControls expectedActorId={actorId} userId={userId} authorization={management.authorization}
       roles={management.roles} permissions={permissions}
       canManageElevated={canManageElevated} canMutateAuthorization={canMutateAuthorization}
       elevatedRoleIds={management.elevatedRoleIds}

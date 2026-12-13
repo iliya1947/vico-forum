@@ -234,7 +234,7 @@ export default function CategoryRoute() {
       />
     );
   }
-  return <CategoryView locale={data.locale} category={data.category} referenceTime={data.referenceTime} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
+  return <CategoryView locale={data.locale} routePage={data.routePage} category={data.category} referenceTime={data.referenceTime} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

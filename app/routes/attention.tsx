@@ -1,3 +1,4 @@
+import { MAX_ATTENTION_PAGE } from "../forum/attention-page-limit";
 import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import {readBoundedFormData} from "../forum/bounded-form.server";
@@ -95,7 +96,7 @@ export async function loader({ request, params, context, url }: {
   const pageNumber = Number(pageParam);
   const pageIndex = mode==="complaints"&&(group==="group2"||group==="group3"||query.getAll("group").includes("group3")||query.getAll("group").includes("group2"))
     ? strictPageQuery(query,["mode","group","page"])
-    : Number.isSafeInteger(pageNumber) && pageNumber >= 0 && pageNumber <= 10000
+    : Number.isSafeInteger(pageNumber) && pageNumber >= 0 && pageNumber <= MAX_ATTENTION_PAGE
       ? pageNumber : 0;
 
   let queue: { cases: (Omit<ForumAttentionQueueCase, "createdAt"> & { createdAt: string })[]; hasMore: boolean; page: number } | null = null;
@@ -227,7 +228,7 @@ function helpQueueReturn(locale: string, requestUrl: string, fallbackGroup: "nee
     group: requested.getAll("group").length === 1 && group && SIGNAL_GROUPS.has(group) ? group : fallbackGroup,
   });
   if (requested.getAll("page").length === 1 && page && /^(?:0|[1-9][0-9]{0,4})$/.test(page)
-    && Number(page) <= 10000) params.set("page", page);
+    && Number(page) <= MAX_ATTENTION_PAGE) params.set("page", page);
   return forumAttentionPath(locale) + "?" + params.toString();
 }
 

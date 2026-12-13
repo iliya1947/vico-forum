@@ -1,13 +1,11 @@
 import { drizzle } from "drizzle-orm/node-postgres";
-import { sql } from "drizzle-orm";
+import { DrizzleQueryError, sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { PermissionKey } from "../app/authorization/catalog";
 import type { AuthorizationManagementCapability } from "./authorization-service";
 import { AuthorizationUnavailableError } from "./authorization-service";
-import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
-import {
-  bestEffortDiscardClient, createWebPool, isPostgresConnectionTimeout, isPostgresQueryTimeout,
-} from "./postgres-deadlines";
+import { isDirectPostgresReadUnavailable } from "./postgres-read-availability";
+import { bestEffortDiscardClient, createWebPool } from "./postgres-deadlines";
 import { rawUserMeasureAuthorityLevel, rawUserMeasurePermissions } from "./user-measure-authority";
 import { isBoundOwner } from "../app/authorization/owner";
 
@@ -55,11 +53,11 @@ export function withForumAdministrativeRestrictions(
       current = (async () => {
         const pool = poolFactory(connectionString);
         try {
-          return await drizzle(pool).transaction(async tx => {
+          const result = await drizzle(pool).transaction(async tx => {
             // A saved administrative restriction cannot suppress permissions after the
             // target's newly granted raw authority reaches the issuer's recorded floor.
             // This check reads current RBAC independently of effective sanctions.
-            const result = await tx.execute<{ restricted: boolean }>(sql`
+            return tx.execute<{ restricted: boolean }>(sql`
               select exists (
                 select 1 from user_measures measure
                 join user_measure_restrictions child on child.measure_id=measure.id
@@ -70,15 +68,14 @@ export function withForumAdministrativeRestrictions(
                   and measure.issuer_authority_floor>${rawTargetLevel}
               ) as restricted
             `);
-            return result.rows[0]?.restricted === true;
+          }).catch((error: unknown) => {
+            // Drizzle wraps pg query rejections once. Pool acquisition rejects directly.
+            const driverError = error instanceof DrizzleQueryError ? error.cause : error;
+            if (isDirectPostgresReadUnavailable(driverError)) throw new AuthorizationUnavailableError({ cause: error });
+            throw error;
           });
-        } catch (error) {
-          if (
-            isPostgresAvailabilityFailure(error)
-            || isPostgresConnectionTimeout(error)
-            || isPostgresQueryTimeout(error)
-          ) throw new AuthorizationUnavailableError({ cause: error });
-          throw error;
+          // A local result projection failure is not a failed driver call.
+          return result.rows[0]?.restricted === true;
         } finally {
           await bestEffortDiscardClient(pool);
         }

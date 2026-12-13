@@ -1,5 +1,5 @@
 import {readBoundedFormData} from "../forum/bounded-form.server";
-import { useActionData, useLoaderData, type RouterContextProvider } from "react-router";
+import { useActionData, useLoaderData, useFormAction, useNavigation, type RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
 import { adminAccess } from "../admin/access";
@@ -19,6 +19,7 @@ import { ForumRouteError } from "../forum/ui";
 export { headers, meta } from "./admin";
 
 type Failure = AuthorizationFailure;
+type ActionFeedback = { actorId: string; ok?: true; error?: Failure };
 async function manager(context: RouterContextProvider) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthenticated", { status: 401, headers: { "Cache-Control": "private, no-store" } });
@@ -58,11 +59,23 @@ export async function loader({ params, context }: { params: { locale?: string };
 export async function action({ request, context }: { request: Request; context: RouterContextProvider }) {
   const { actorId, capability } = await manager(context);
   if (!canMutateAuthorization(actorId, context.get(authorizationOwnerContext))) {
-    return Response.json({ error: "forbidden" as Failure }, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ actorId, error: "forbidden" } satisfies ActionFeedback, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
-  if (!requireSameOrigin(request)) return Response.json({ error: "forbidden" as Failure }, { status: 403 });
+  if (!requireSameOrigin(request)) return Response.json({ actorId, error: "forbidden" } satisfies ActionFeedback, { status: 403 });
   let form: FormData;
-  try { form = await readBoundedFormData(request); } catch { return Response.json({ error: "invalid" }, { status: 400 }); }
+  try { form = await readBoundedFormData(request); } catch { return Response.json({ actorId, error: "invalid" } satisfies ActionFeedback, { status: 400 }); }
+  const expectedActors = form.getAll("expectedActorId");
+  const expectedActor = expectedActors.length === 1 ? expectedActors[0] : null;
+  if (typeof expectedActor !== "string" || !expectedActor) {
+    return Response.json({ actorId, error: "invalid" } satisfies ActionFeedback, {
+      status: 400, headers: { "Cache-Control": "private, no-store" },
+    });
+  }
+  if (expectedActor !== actorId) {
+    return Response.json({ actorId, error: "conflict" } satisfies ActionFeedback, {
+      status: 409, headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   const intent = requiredFormText(form, "intent");
   try {
     if (intent === "createRole") await capability.createCustomRole(actorId, { slug: required(form, "slug"), displayName: required(form, "displayName") });
@@ -72,7 +85,7 @@ export async function action({ request, context }: { request: Request; context: 
     else if (intent === "assignRole") await capability.assignUserRole(actorId, required(form, "userId"), required(form, "roleId"));
     else if (intent === "override") { const effect = required(form, "effect"); await capability.setUserOverride(actorId, required(form, "userId"), required(form, "permission"), effect === "inherit" ? null : effect); }
     else throw new InvalidAuthorizationInputError();
-    return { ok: true as const };
+    return { actorId, ok: true } satisfies ActionFeedback;
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) {
       throw new Response("Unauthenticated", { status: 401,
@@ -87,7 +100,7 @@ export async function action({ request, context }: { request: Request; context: 
       : undefined;
     if (!mapped) throw error;
     const [name, status] = mapped;
-    return Response.json({ error: name }, { status, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ actorId, error: name } satisfies ActionFeedback, { status, headers: { "Cache-Control": "private, no-store" } });
   }
 }
 function required(form: FormData, name: string) { const value = requiredFormText(form, name); if (!value) throw new InvalidAuthorizationInputError(); return value; }
@@ -96,6 +109,11 @@ export const ErrorBoundary = ForumRouteError;
 
 export default function AuthorizationAdmin() {
   const data = useLoaderData<typeof loader>();
-  const result = useActionData<{ ok?: boolean; error?: Failure }>();
-  return <AuthorizationAdminView {...data} result={result} />;
+  const result = useActionData<ActionFeedback>();
+  const navigation = useNavigation();
+  const formAction = useFormAction();
+  const pending = navigation.state !== "idle" && navigation.formMethod?.toUpperCase() === "POST"
+    && navigation.formAction === formAction;
+  return <AuthorizationAdminView {...data}
+    pending={pending} result={result?.actorId === data.access.actorId ? result : undefined} />;
 }

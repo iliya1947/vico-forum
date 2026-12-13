@@ -1,3 +1,4 @@
+import { AttentionNextPage } from "../forum/attention-next-page";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
@@ -21,7 +22,7 @@ export function ComplaintResolvedHistoryList({locale,history}:{locale:string;his
   </li>)}</ul>
   {(history.page>0||history.hasMore)&&<nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
    {history.page>0?<Link to={`?mode=complaints&group=group3&page=${history.page-1}`}>{t("attentionCasePrevious")}</Link>:null}
-   {history.hasMore?<Link to={`?mode=complaints&group=group3&page=${history.page+1}`}>{t("attentionCaseNext")}</Link>:null}
+   <AttentionNextPage page={history.page} hasMore={history.hasMore} link={next=>`?mode=complaints&group=group3&page=${next}`}/>
   </nav>}
  </div>;
 }
@@ -68,7 +69,7 @@ export function ComplaintTimelineView({locale,timeline}:{locale:string;timeline:
   <nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
    {timeline.page>0?<Link to={`?page=${timeline.page-1}`}>{t("attentionCasePrevious")}</Link>:null}
    <span>{timeline.total}</span>
-   {timeline.hasMore?<Link to={`?page=${timeline.page+1}`}>{t("attentionCaseNext")}</Link>:null}
+   <AttentionNextPage page={timeline.page} hasMore={timeline.hasMore} link={next=>`?page=${next}`}/>
   </nav>
  </section></ForumShell>;
 }

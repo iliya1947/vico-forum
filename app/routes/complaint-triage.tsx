@@ -3,7 +3,7 @@ import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { complaintQueueContext } from "../complaints/queue-context";
 import { complaintCommand, complaintCommandFailure, complaintHttpError, complaintReviewer, complaintPrivateHeaders, requireComplaintViewAccount } from "../complaints/queue.server";
 import { complaintId, ComplaintInputError } from "../../db/complaints-domain";
-import { ComplaintTriageView } from "../complaints/queue-view";
+import { ComplaintActivityBoundary, ComplaintTriageView } from "../complaints/queue-view";
 import { ForumRouteError } from "../forum/ui";
 import { presentComplaintCases } from "../complaints/queue-presentation.server";
 
@@ -25,5 +25,8 @@ export async function action({request,params,context}:{request:Request;params:{c
     return data({ok:true as const},{headers:complaintPrivateHeaders});
   }catch(error){return complaintCommandFailure(error);}
 }
-export default function ComplaintTriageRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintTriageView key={JSON.stringify([data.accountId,data.item.id])} {...data}/>;}
+export default function ComplaintTriageRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintActivityBoundary key={JSON.stringify([data.accountId,data.item.id])}
+  accountId={data.accountId} locale={data.locale} caseId={data.item.id}>
+  <ComplaintTriageView {...data}/>
+</ComplaintActivityBoundary>;}
 export const ErrorBoundary=ForumRouteError;
