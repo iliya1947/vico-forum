@@ -94,6 +94,9 @@ disabled
 Требования:
 
 - fallback chains валидируются на циклы, self-reference и дубли;
+- если в явной цепочке указан canonical `en`, он обязан идти последним. Если его нет,
+  resource loader сам добавляет его в конец. Остальные locale сохраняют заданный порядок;
+  `en-GB`, например, не считается bootstrap `en`;
 - aliases/match rules принадлежат registry, а не React-условиям;
 - alias graph не может иметь loops или неоднозначно отображать один alias в несколько
   canonical locale;
@@ -271,6 +274,10 @@ degraded: integrity
 Valid empty `locales` table является generic healthy bootstrap-only state. После initial
 production migration отсутствие ожидаемых `ru`/`he`/`ka` считается deployment/acceptance
 failure, а не нормальным завершением миграции.
+
+Перед включением проверки порядка на существующем реестре проверьте его цепочки:
+если `en` стоит не последним, исправьте порядок явно до обновления. Controlled writer
+валидирует и исходный граф, поэтому после обновления он не примет такой граф даже для исправления.
 
 При classified DB/schema/integrity failure invalid/untrusted persistent rows не публикуются;
 effective registry временно состоит только из code-owned `en`. Non-English state не
