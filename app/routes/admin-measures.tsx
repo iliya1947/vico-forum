@@ -2,7 +2,7 @@ import { administrativeRoutingForRequest } from "../administrative-routing/reque
 import { data, redirect, useActionData, useLoaderData, type RouterContextProvider } from "react-router";
 import { userMeasuresForRequest } from "../measures/request-context";
 import {
-  requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError,
+  requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError, measureFailure,
   measureFormText, measureFormRestrictions, measureTargetId, measureOptionalInstant, readMeasureForm,
 } from "../measures/routes.server";
 import { AdminMeasuresIndex } from "../measures/views";
@@ -50,10 +50,11 @@ export async function action({request,params,context}:{
 }) {
   const actorId=await requireMeasureManager(context);
   try {
-    const form=await readMeasureForm(request,["intent","measureId","targetId","reason","expiresAt","restriction"]);
+    const form=await readMeasureForm(request,["intent","expectedActorId","measureId","targetId","reason","expiresAt","restriction"]);
     if (measureFormText(form,"intent")!=="create") {
       return data({error:"invalid" as const},{status:400,headers:measurePrivateHeaders});
     }
+    if (measureFormText(form,"expectedActorId")!==actorId) return measureFailure("conflict",409);
     const result=await userMeasuresForRequest(context).create({
       id:measureFormText(form,"measureId"),actorId,targetUserId:measureTargetId(measureFormText(form,"targetId")),
       reason:measureFormText(form,"reason"),expiresAt:measureOptionalInstant(form),

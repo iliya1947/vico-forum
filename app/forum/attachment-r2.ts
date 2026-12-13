@@ -62,6 +62,9 @@ export class AttachmentUploadReadError extends Error {
   }
 }
 
+/** Only the R2 get binding can positively identify a temporary service outage. */
+export class AttachmentReadUnavailableError extends Error {}
+
 export class AttachmentStorageError extends Error {
   constructor(options?: ErrorOptions) {
     super("private attachment storage unavailable", options);

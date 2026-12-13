@@ -16,7 +16,7 @@ import type {
 } from "../../db/user-measure-read";
 import type { MeasureActionError } from "./routes.server";
 
-type Feedback = {ok?:boolean;error?:MeasureActionError;ordinal?:number} | undefined;
+type Feedback = {ok?:boolean;error?:MeasureActionError;ordinal?:number;intent?:"change";changed?:boolean} | undefined;
 
 const restrictionKeys = {
   "topics.create":"measuresRestrictionTopics", "replies.create":"measuresRestrictionReplies",
@@ -58,7 +58,9 @@ function FeedbackMessage({feedback}:{feedback:Feedback}) {
   if (!feedback) return null;
   return feedback.error
     ? <p className="profile-feedback is-error" role="alert">{t(errorKeys[feedback.error])}</p>
-    : feedback.ok ? <p className="profile-feedback" role="status">{t("measuresSaved")}</p> : null;
+    : feedback.ok ? <p className="profile-feedback" role="status">
+      {t(feedback.intent==="change"&&feedback.changed===false?"measuresUnchanged":"measuresSaved")}
+    </p> : null;
 }
 function DateText({date,locale}:{date:string;locale:string}) {
   return <time dateTime={date}>{new Intl.DateTimeFormat(locale,{
@@ -382,6 +384,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
           })}>
           <h3>{t("measuresCreate")}</h3>
           <input type="hidden" name="intent" value="create"/>
+          <input type="hidden" name="expectedActorId" value={access.actorId??""}/>
           <input type="hidden" name="measureId" value={createId}/>
           <input type="hidden" name="targetId" value={target.id}/>
           <label htmlFor="measure-create-reason">{t("measuresReason")}</label>
@@ -466,6 +469,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
           })}>
           <h3>{t("measuresChange")}</h3>
           <input type="hidden" name="intent" value="change"/>
+          <input type="hidden" name="expectedActorId" value={access.actorId??""}/>
           <input type="hidden" name="operationId" value={changeId}/>
           <input type="hidden" name="expectedVersion" value={measure.version}/>
           <label htmlFor="measure-change-reason">{t("measuresExplanation")}</label>

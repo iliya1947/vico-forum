@@ -47,28 +47,45 @@ export function credentialReturnPath(locale: string, requested: string | null): 
 
 /** Email links use the AUTH-01 path-only return contract. Strip query/fragment
  * from ordinary forum destinations and reject auth recursion or ambiguous paths. */
-export function verificationReturnPath(locale: string, requested: string | null): string {
+function allowedVerificationReturnPath(locale: string, requested: string | null): string | null {
   const root = `/${encodeURIComponent(locale)}`;
   if (!requested || requested.length > 8192 || !requested.startsWith("/") ||
-      requested.startsWith("//") || requested.trim() !== requested) return root;
+      requested.startsWith("//") || requested.trim() !== requested) return null;
   let decoded = requested.split(/[?#]/, 1)[0];
   const original = decoded;
   try {
     for (let i = 0; i < 4; i++) {
       if (/[\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(decoded) ||
           /%(?:2f|5c|3f|23)/i.test(decoded) ||
-          decoded.split("/").some(part => part === "." || part === "..")) return root;
+          decoded.split("/").some(part => part === "." || part === "..")) return null;
       const next = decodeURIComponent(decoded);
       if (next === decoded) {
-        if (decoded !== root && !decoded.startsWith(root + "/")) return root;
+        if (decoded !== root && !decoded.startsWith(root + "/")) return null;
         const first = decoded.slice(root.length + 1).split("/")[0];
-        if (["sign-in", "sign-up", "verify-email", "resend-verification", "forgot-password", "reset-password"].includes(first)) return root;
+        if (["sign-in", "sign-up", "verify-email", "resend-verification", "forgot-password", "reset-password"].includes(first)) return null;
         return new URL(original, "https://forum.invalid").pathname;
       }
       decoded = next;
     }
   } catch { /* Invalid percent encoding. */ }
-  return root;
+  return null;
+}
+
+export function verificationReturnPath(locale: string, requested: string | null): string {
+  return allowedVerificationReturnPath(locale, requested) ?? `/${encodeURIComponent(locale)}`;
+}
+
+/** Replace only the first path segment after the recovery form's guard has
+ * proved its decoded value is the old locale. Preserve the remainder as encoded. */
+export function recoveryLocaleSearch(locale: string, targetLocale: string, search: string): string {
+  const values = new URLSearchParams(search).getAll("returnTo");
+  if (values.length !== 1) return "";
+  const path = allowedVerificationReturnPath(locale, values[0]);
+  if (path === null) return "";
+  const nextSegment = path.indexOf("/", 1);
+  const suffix = nextSegment === -1 ? "" : path.slice(nextSegment);
+  const remapped = allowedVerificationReturnPath(targetLocale, `/${encodeURIComponent(targetLocale)}${suffix}`);
+  return remapped === null ? "" : "?" + new URLSearchParams({ returnTo: remapped }).toString();
 }
 
 export function verificationPagePath(locale: string, mode: "resend-verification" | "verify-email", returnTo: string): string {

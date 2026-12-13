@@ -1,7 +1,7 @@
 import { data, useActionData, useLoaderData, type RouterContextProvider } from "react-router";
 import { userMeasuresForRequest } from "../measures/request-context";
 import {
-  requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError,
+  requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError, measureFailure,
   measureFormText, measureFormRestrictions, measureOptionalInstant, measureUuid, readMeasureForm,
 } from "../measures/routes.server";
 import { AdminMeasureDetail } from "../measures/views";
@@ -37,16 +37,19 @@ export async function action({request,params,context}:{
     const measureId=measureUuid(params.measureId);
     const form=await readMeasureForm(request,[
       "intent","operationId","expectedVersion","reason","explanation","restriction",
-      "expiresAt","appealId","outcome","remedy",
+      "expiresAt","appealId","outcome","remedy","expectedActorId",
     ]);
     const intent=measureFormText(form,"intent");
     const operationId=measureFormText(form,"operationId");
     const expectedVersion=Number(measureFormText(form,"expectedVersion"));
     const capability=userMeasuresForRequest(context);
+    if(intent!=="change"&&form.has("expectedActorId"))return measureFailure("invalid",400);
     if(intent==="change"){
-      await capability.change({measureId,operationId,actorId,expectedVersion,
+      if(measureFormText(form,"expectedActorId")!==actorId)return measureFailure("conflict",409);
+      const result=await capability.change({measureId,operationId,actorId,expectedVersion,
         reason:measureFormText(form,"reason"),
         restrictions:measureFormRestrictions(form),expiresAt:measureOptionalInstant(form)});
+      return data({ok:true as const,intent:"change" as const,changed:result.changed},{headers:measurePrivateHeaders});
     } else if(intent==="lift"){
       await capability.lift({measureId,operationId,actorId,expectedVersion,
         reason:measureFormText(form,"reason")});

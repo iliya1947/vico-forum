@@ -1,9 +1,10 @@
-import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { includeVisualWhitespace, type EditorSelection } from "./editor-document";
+import { includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
-import { canAddTableDimension, segmentTechnicalMarkdown, encodeTableCell, decodeTableCell, type MarkdownTable } from "./technical-markdown";
+import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
+import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
 import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
@@ -22,6 +23,7 @@ interface VisualNode {
 
 interface VisualEditorProps {
   markdown: string;
+  spoilerInput?: EditorSelection;
   disabled?: boolean;
   onTextEdit(
     range: EditorSelection,
@@ -33,6 +35,7 @@ interface VisualEditorProps {
   onBackspaceParagraph(selection: EditorSelection): boolean;
   onEditTechnical(range?: EditorSelection): void;
   onReplaceRange(range: EditorSelection, source: string): void;
+  onOpenCellSource: OpenCellSource;
   onTableDimension(table: MarkdownTable, dimension: "row" | "column"): void;
   onPasteTable(range: EditorSelection, plain: string): void;
   onPastePlain(range: EditorSelection, plain: string): void;
@@ -345,6 +348,7 @@ function VisualTextLeaf({
       suppressContentEditableWarning
       spellCheck={spellCheck}
       data-visual-text="true"
+      data-visual-blank={text === "" || undefined}
       data-source-start={range.start}
       data-source-end={range.end}
       onBeforeInput={reportSelection}
@@ -391,7 +395,7 @@ function VisualTextLeaf({
 function VisualNodeView({
   node, markdown, disabled, baseOffset, ...actions
 }: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number } & Pick<
-VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
+VisualEditorProps, "spoilerInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
   const { t } = useTranslation("common");
   const children = node.children?.map((child, index) =>
@@ -456,7 +460,7 @@ VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBacks
     case "text": {
       const parsedRange = sourceRange(node);
       if (!parsedRange) return node.value ?? "";
-      const range = includeVisualWhitespace(markdown, parsedRange);
+      const range = includeVisualWhitespace(markdown, parsedRange, actions.spoilerInput, baseOffset);
       const prefix = markdown.slice(range.start, parsedRange.start);
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
@@ -513,35 +517,21 @@ VisualEditorProps, "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBacks
 }
 
 function VisualTable({
-  table, offset, disabled, onReplaceRange, onTableDimension,
-}: {
-  table: MarkdownTable;
-  offset: number;
-  disabled: boolean;
-  onReplaceRange: VisualEditorProps["onReplaceRange"];
-  onTableDimension: VisualEditorProps["onTableDimension"];
+  table, offset, disabled, onReplaceRange, onTableDimension, onOpenCellSource,
+}: Pick<VisualEditorProps, "onReplaceRange" | "onTableDimension" | "onOpenCellSource"> & {
+  table: MarkdownTable; offset: number; disabled: boolean;
 }) {
   const { t } = useTranslation("common");
-  const cells = (cell: MarkdownTable["headers"][number], key: number, heading: boolean) => {
-    const value = decodeTableCell(cell.text);
-    const edit = <input
-      aria-label={t(heading ? "editorTableHeader" : "editorTableCell")}
-      dir="auto"
-      disabled={disabled}
-      value={value}
-      onChange={(event) => onReplaceRange(
-        { start: cell.span.start + offset, end: cell.span.end + offset },
-        encodeTableCell(event.currentTarget.value),
-      )}
-    />;
-    return heading ? <th key={key} scope="col">{edit}</th> : <td key={key}>{edit}</td>;
-  };
+  const cells = (row: MarkdownTable["headers"], rowIndex: number) => row.map((cell, column) => (
+    <VisualTableCell key={column} cell={cell} offset={offset} tableStart={table.span.start + offset}
+      row={rowIndex} column={column} align={table.align[column]!} disabled={disabled} onReplaceRange={onReplaceRange} onOpen={onOpenCellSource} />
+  ));
   return <div className="markdown-editor-visual-table">
     <div className="forum-markdown-table-scroll" tabIndex={0}>
       <table className="forum-markdown-table">
-        <thead><tr>{table.headers.map((cell, index) => cells(cell, index, true))}</tr></thead>
+        <thead><tr>{cells(table.headers, 0)}</tr></thead>
         <tbody>{table.rows.map((row, index) => <tr key={index}>
-          {row.map((cell, column) => cells(cell, column, false))}
+          {cells(row, index + 1)}
         </tr>)}</tbody>
       </table>
     </div>
@@ -556,13 +546,13 @@ function VisualTable({
   </div>;
 }
 
-export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: number; spellCheck?: boolean }) {
-  const { markdown, disabled = false, sourceBase = 0, spellCheck, ...actions } = props;
+export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: number; spellCheck?: boolean; spoilerBody?: boolean }) {
+  const { markdown, disabled = false, sourceBase = 0, spellCheck, spoilerBody = false, ...actions } = props;
   const { t } = useTranslation("common");
   const inheritedSpellCheck = useContext(visualSpellcheckContext);
   const forcePlainPasteRef = useRef(false);
   const surfaceRef = useRef<HTMLElement>(null);
-  const segments = segmentTechnicalMarkdown(markdown);
+  const segments = useMemo(() => segmentTechnicalMarkdown(markdown), [markdown]);
   const resolveSurfaceSelection = () => surfaceRef.current
     ? visualDomSelection(surfaceRef.current, markdown, sourceBase)
     : null;
@@ -621,11 +611,11 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
       {segments.map((segment, index) => {
         if (segment.kind === "table") return <VisualTable key={index} table={segment}
           offset={sourceBase} disabled={disabled} onReplaceRange={actions.onReplaceRange}
-          onTableDimension={actions.onTableDimension} />;
+          onTableDimension={actions.onTableDimension} onOpenCellSource={actions.onOpenCellSource} />;
         if (segment.kind === "spoiler") return (
           <details className="forum-markdown-spoiler" key={index}>
             <summary>{segment.title || t("editorSpoiler")}</summary>
-            <VisualMarkdownEditor markdown={segment.body} disabled={disabled}
+            <VisualMarkdownEditor markdown={segment.body} disabled={disabled} spoilerBody
               sourceBase={sourceBase + segment.bodyStart} {...actions} />
           </details>
         );
@@ -641,18 +631,24 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         // Empty and typed paragraphs must occupy the same React tree position.
         // A separate trailing placeholder remounted on the first native input,
         // dropping focus (and an in-progress composition) onto document.body.
-        const emptyParagraph = index === segments.length - 1
+        const emptyParagraph = !spoilerBody && index === segments.length - 1
           && (!markdown || markdown.endsWith("\n\n"));
         const offset = segment.source.length;
         const emptySource = !(root.children?.length);
-        const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text", value: segment.source,
-          position: {start: {offset: 0}, end: {offset}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
+        // A blank prose segment starts with a zero-width slot. After typing,
+        // only its authored prefix is editable; its original tail and EOL stay put.
+        const slot = spoilerBody && emptySource ? spoilerBlankLeaf(segment.source,
+          sourceBase + segment.span.start, actions.spoilerInput) : null;
+        const blankEnd = slot ? slot.end - slot.start : offset;
+        const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text",
+          value: segment.source.slice(0, blankEnd),
+          position: {start: {offset: 0}, end: {offset: blankEnd}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
           ...(root.children ?? []), { type: "paragraph", children: [{ type: "text", value: "",
             position: { start: { offset }, end: { offset } } } as VisualNode] },
         ] } : root;
         return <VisualNodeView key={index} node={renderedRoot} markdown={segment.source}
           baseOffset={sourceBase + segment.span.start} disabled={disabled}
-          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} />;
+          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} spoilerInput={spoilerBody ? actions.spoilerInput : undefined} />;
       })}
     </section>
     </visualSpellcheckContext.Provider>

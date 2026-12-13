@@ -1,10 +1,11 @@
+import { AttentionNextPage } from "../forum/attention-next-page";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useFetcher,useRevalidator} from "react-router";
 import {complaintStaffFeedback} from "./staff-feedback";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
 import {TopicQuickActions} from "../admin/quick-actions";
-import {ComplaintActivity,complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
+import {complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
 import type {ReviewCase,ReviewPages,ReviewPage,ReviewContextPost,ReviewSource,ReviewFullPost} from "./review-contract";
 
 const reviewUrl=(locale:string,id:string)=>complaintReviewPath(locale,id);
@@ -24,7 +25,7 @@ function PageLinks<T>({locale,id,kind,value,pages}:{locale:string;id:string;kind
  return <nav className="complaint-review-pagination" aria-label={t("attentionCasePagination")}>
   <span>{value.total} · {value.page+1}</span>
   {value.page>0?<Link to={link(value.page-1)}>{t("attentionCasePrevious")}</Link>:null}
-  {value.hasMore?<Link to={link(value.page+1)}>{t("attentionCaseNext")}</Link>:null}
+  <AttentionNextPage page={value.page} hasMore={value.hasMore} link={link}/>
  </nav>;
 }
 function ExpandPost({locale,id,post}:{locale:string;id:string;post:ReviewContextPost}){
@@ -40,6 +41,7 @@ function ExpandPost({locale,id,post}:{locale:string;id:string;post:ReviewContext
 }
 function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string;accountId:string}){
  const p=item.permissions,q=item.topic;
+ const ordinary=q.ordinaryTopicActionsAvailable===true;
  const posts:Array<{id:string;solutionModerationStatus:"needs-review"|"outdated"|null;solutionOutdatedReason:string|null}>=
   item.context.items.map(x=>x.id===q.bestAnswer?.id?q.bestAnswer:
     ({id:x.id,solutionModerationStatus:null,solutionOutdatedReason:null}));
@@ -51,8 +53,9 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
    title:{id:q.title.revisionId,originalContent:q.title.originalContent,sourceLocale:q.title.sourceLocale},
    section:{id:q.sectionId},posts}}
   postCandidates={item.context.items.filter(x=>x.eligibleForBestAnswer===true).map(x=>({id:x.id,number:x.number}))}
-  canManagePin={p.pin} canManageAnySolution={p.solution} canManageHelpDuplicate={p.duplicate}
-  canCorrectAnySourceLocale={p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
+  canManagePin={ordinary&&p.pin} canManageAnySolution={ordinary&&p.solution} canManageHelpDuplicate={p.duplicate}
+  ordinaryHelpDuplicateActionsAvailable={ordinary}
+  canCorrectAnySourceLocale={ordinary&&p.sourceLocale} canModerateHelpSolution={ordinary&&p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
 export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
@@ -65,9 +68,15 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
  const [reviewedVersion,setReviewedVersion]=useState(item.version);
  const noteNonce=useRef(""),decisionNonce=useRef(""),lastAck=useRef("");
+ const noteEditGeneration=useRef(0);
+ const noteSent=useRef<{operationId:string;generation:number}|null>(null);
  useEffect(()=>{
   if(note.data?.ok&&note.data.intent==="note"&&note.data.operationId===noteNonce.current&&lastAck.current!==note.data.operationId){
-   lastAck.current=note.data.operationId;noteNonce.current="";setNoteDraft("");
+   lastAck.current=note.data.operationId;
+   const sent=noteSent.current;
+   noteNonce.current="";
+   noteSent.current=null;
+   if(sent&&sent.operationId===note.data.operationId&&sent.generation===noteEditGeneration.current)setNoteDraft("");
   }
  },[note.data]);
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
@@ -83,7 +92,7 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
   <h1>{t("complaintReviewHeading")}</h1>
   {item.previousCaseId?<Link to={reviewUrl(locale,item.previousCaseId)}>{t("complaintReviewPrevious")}</Link>:null}
   <p>{item.state==="resolved"?t("complaintReviewResolved"):t("complaintCaseOpen")} · {t(("complaintPriority"+item.priority) as "complaintPriority1")} · {t("complaintReportCount")}: {item.independentReporterCount}</p>
-  {item.state==="open"?<><Link to={complaintTriagePath(locale,item.id)}>{t("complaintPriorityLabel")}</Link><ComplaintActivity accountId={accountId} locale={locale} caseId={item.id}/>
+  {item.state==="open"?<><Link to={complaintTriagePath(locale,item.id)}>{t("complaintPriorityLabel")}</Link>
     <p className="complaint-activity" role="status">{t(item.activeElsewhere?"complaintActivityOther":"complaintActivityNone")}</p></>:null}
   <section>
    <h2>{t("complaintReviewEvidence")}</h2>
@@ -119,10 +128,14 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
    <h2>{t("complaintReviewNotes")}</h2>
    <ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="notes" pages={pages} value={item.notes}/>
-   <note.Form method="post" onSubmit={onSubmitNonce(noteNonce)}>
+   <note.Form method="post" onSubmit={event=>{
+    if(note.state!=="idle"){event.preventDefault();return;}
+    onSubmitNonce(noteNonce)(event);
+    noteSent.current={operationId:noteNonce.current,generation:noteEditGeneration.current};
+   }}>
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="intent" value="note"/><input type="hidden" name="operationId" defaultValue=""/>
-    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" value={noteDraft} onChange={e=>setNoteDraft(e.currentTarget.value)}/></label>
+    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
     <button type="submit" disabled={note.state!=="idle"}>{t("complaintReviewNoteSave")}</button>
    </note.Form>
    {note.state==="idle"&&note.data?.ok?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}

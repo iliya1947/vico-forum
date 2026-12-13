@@ -6,10 +6,8 @@
 const QUOTE_SOURCE_PREFIX = "↳ ";
 
 function escapeLinkLabel(value: string): string {
-  const delimiters = "\\*_{}[]<>!" + String.fromCharCode(96);
-  return [...value.replace(/[\r\n]+/gu, " ").replace(/&/gu, "&amp;")]
-    .map((character) => delimiters.includes(character) ? "\\" + character : character)
-    .join("");
+  // Names are literal text, including punctuation interpreted by GFM.
+  return value.replace(/[\r\n]+/gu, " ").replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&");
 }
 
 /** The browser selection is rendered text, not the original author's Markdown. */
