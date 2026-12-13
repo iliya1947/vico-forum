@@ -19,6 +19,7 @@ import {
   type PostEditSuccessData,
   type HelpSimilarQuestionsActionData,
   type TopicWatchActionResult,
+  type TopicReadCoverage,
   type TopicBookmarkActionResult,
   type TopicMuteActionResult,
   type ForumMutationError,
@@ -27,6 +28,7 @@ import { forumTopicPath, forumPostPath } from "./paths";
 import { visibilityActionFailure, visibilityTopicAction } from "./visibility-actions.server";
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
+import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "./request-context";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
@@ -424,8 +426,14 @@ export async function topicAction({ request, params, context }: {
     const postId = requiredFormText(formData, "postId");
     if (!postId) return mutationFailure("invalid", 400);
     return runForumMutation(request, context, async (writer, userId) => {
+      const session = authSessionForRequest(context);
+      if (!session) return mutationFailure("unauthenticated", 401);
+      // A successful monotone write covers this requested target, even if an
+      // earlier write already placed the marker further ahead. Never echo that other post.
+      const sessionStamp = await authSessionPresentationStamp(session.session.token);
       await writer.advanceTopicReadState({ userId, topicId, postId });
-      return data({ ok: true }, { status: 200 });
+      return data<TopicReadCoverage>({ operation: "topicReadCoverage", coveredPostId: postId, sessionStamp },
+        { headers: { "Cache-Control": "private, no-store" } });
     });
   }
   if (
