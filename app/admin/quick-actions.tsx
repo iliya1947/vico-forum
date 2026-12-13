@@ -30,6 +30,8 @@ export interface TopicQuickActionInput {
   actorId?:string|null;
   canManageAnySolution:boolean;
   canManageHelpDuplicate:boolean;
+  /** Protected views may show a topic that cannot accept ordinary duplicate changes. */
+  ordinaryHelpDuplicateActionsAvailable?:boolean;
   canCorrectAnySourceLocale:boolean;
   canModerateHelpSolution:boolean;
   pendingDuplicateAppeal?:{id:string}|null;
@@ -64,14 +66,15 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
     if(post.id!==topic.bestAnswerPostId&&post.number>1)actions.push({key:`selectBestAnswer:${post.id}`,intent:"selectBestAnswer",label:"postNumber",fields:{postId:post.id,operationScope:"any"},postNumber:post.number});
   });
   if(input.canManageHelpDuplicate&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID){
+    const ordinary=input.ordinaryHelpDuplicateActionsAvailable!==false;
     if(topic.duplicateOf){
-      if(topic.duplicateOf.id&&!topic.duplicateOf.unavailable&&topic.duplicateRelationshipId)
+      if(ordinary&&topic.duplicateOf.id&&!topic.duplicateOf.unavailable&&topic.duplicateRelationshipId)
         add("removeHelpDuplicate","helpDuplicateRemove",{expectedRelationshipId:topic.duplicateRelationshipId});
       if(pendingDuplicateAppeal){
         add("acceptHelpDuplicateAppeal","helpDuplicateAppealAccept",{expectedAppealId:pendingDuplicateAppeal.id});
         add("rejectHelpDuplicateAppeal","helpDuplicateAppealReject",{expectedAppealId:pendingDuplicateAppeal.id});
       }
-    }else if(!topic.isSolved&&!topic.bestAnswerPostId)add("confirmHelpDuplicate","helpDuplicateConfirm");
+    }else if(ordinary&&!topic.isSolved&&!topic.bestAnswerPostId)add("confirmHelpDuplicate","helpDuplicateConfirm");
   }
   if(input.canCorrectAnySourceLocale)add("correctTitleSourceLocale","sourceLocaleCorrectionSubmit",{expectedRevisionId:topic.title.id});
   const best=topic.posts.find((p):p is Extract<QuickPost,{kind?:"visible"}> =>p.kind!=="hidden"&&p.id===topic.bestAnswerPostId);

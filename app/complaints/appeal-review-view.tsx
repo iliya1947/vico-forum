@@ -1,3 +1,4 @@
+import { AttentionNextPage } from "../forum/attention-next-page";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useFetcher} from "react-router";
 import {useTranslation} from "react-i18next";
@@ -20,7 +21,7 @@ function Pagination<T>({base,kind,value,pages}:{base:string;kind:keyof ReviewPag
   if(v)params.set(k,String(v));return base+(params.size?"?"+params:"");};
  return <nav aria-label={t("attentionCasePagination")} className="complaint-review-pagination">
   <span>{value.total}</span>{value.page>0?<Link to={target(value.page-1)}>{t("attentionCasePrevious")}</Link>:null}
-  {value.hasMore?<Link to={target(value.page+1)}>{t("attentionCaseNext")}</Link>:null}
+  <AttentionNextPage page={value.page} hasMore={value.hasMore} link={target}/>
  </nav>;
 }
 function Post({locale,caseId,appealId,post}:{locale:string;caseId:string;appealId:string;post:ReviewContextPost}){

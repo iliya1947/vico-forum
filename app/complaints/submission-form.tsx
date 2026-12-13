@@ -14,15 +14,21 @@ export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId, a
   const [operationId,setOperationId] = useState("");
   const [observedRevision,setObservedRevision] = useState("");
   const [reason,setReason] = useState<string>("spam");
+  const [previousReceiptRevision,setPreviousReceiptRevision] = useState("");
   const pending = fetcher.state !== "idle";
   const completed = fetcher.data && "ok" in fetcher.data && fetcher.data.operationId === operationId;
-  if (completed && observedRevision === revisionId) return <p className="complaint-confirmation" role="status">{t("complaintSubmitted")}</p>;
+  const receiptRevision = completed ? observedRevision : previousReceiptRevision;
+  const receipt = receiptRevision ? <p className="complaint-confirmation" role="status">
+    {t(receiptRevision === revisionId ? "complaintSubmitted" : "complaintSubmittedEarlierRevision")}
+  </p> : null;
+  if (completed && receiptRevision === revisionId) return receipt;
   const title = t(postId ? "complaintReportPost" : "complaintReportTitle");
-  if (!opened || completed) return <button type="button" className="complaint-open" onClick={() => {
+  if (!opened || completed) return <>{receipt}<button type="button" className="complaint-open" onClick={() => {
+    setPreviousReceiptRevision(receiptRevision);
     fetcher.reset();
     setReason("spam"); setOperationId(crypto.randomUUID()); setObservedRevision(revisionId); setOpened(true);
-  }}>{title}</button>;
-  return <fetcher.Form method="post" action={`/${encodeURIComponent(locale)}/topics/${encodeURIComponent(topicId)}/complaints`}
+  }}>{title}</button></>;
+  return <>{receipt}<fetcher.Form method="post" action={`/${encodeURIComponent(locale)}/topics/${encodeURIComponent(topicId)}/complaints`}
     className="complaint-form" aria-labelledby={id} aria-busy={pending}>
     <h3 id={id}>{title}</h3>
     <input type="hidden" name="kind" value={postId ? "post" : "topic-title"} />
@@ -45,5 +51,5 @@ export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId, a
     {fetcher.data && "error" in fetcher.data && <p role="alert">{t(`complaintError_${fetcher.data.error}`, {
       seconds:new Intl.NumberFormat(locale).format(fetcher.data.retryAfterSeconds ?? 1),
     })}</p>}
-  </fetcher.Form>;
+  </fetcher.Form></>;
 }

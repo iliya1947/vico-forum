@@ -1,6 +1,7 @@
+import { AttentionNextPage } from "../forum/attention-next-page";
 import {complaintStaffFeedback} from "./staff-feedback";
-import { useEffect, useRef } from "react";
-import { Link, useFetcher, useRevalidator } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link, useFetcher, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { forumTopicPath, forumPostPath } from "../forum/paths";
@@ -43,29 +44,66 @@ export function ComplaintQueueList({locale,queue}:{locale:string;queue:Complaint
       <p>{t("complaintQueueEmpty")}</p>}
     <nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
       {queue.page>0&&<Link to={complaintQueuePath(locale)+`&page=${queue.page-1}`}>{t("attentionCasePrevious")}</Link>}
-      {queue.hasMore&&<Link to={complaintQueuePath(locale)+`&page=${queue.page+1}`}>{t("attentionCaseNext")}</Link>}
+      <AttentionNextPage page={queue.page} hasMore={queue.hasMore} link={next=>complaintQueuePath(locale)+`&page=${next}`}/>
       <Link to={complaintQueuePath(locale)}>{t("complaintQueueRefresh")}</Link>
     </nav>
   </div>;
 }
 
-export function ComplaintActivity({accountId,locale,caseId}:{accountId:string;locale:string;caseId:string}) {
+export function ComplaintActivityBoundary({accountId,locale,caseId,active=true,children}:{
+  accountId:string;locale:string;caseId:string;active?:boolean;children:ReactNode;
+}) {
+  const {t}=useTranslation("common");
+  const {pathname,search}=useLocation();
+  const [denied,setDenied]=useState(false);
+  if(denied)return <ForumShell locale={locale} variant="attention">
+    <p role="alert">{t("profileSectionUnavailable")}</p>
+    <a href={pathname+search}>{t("measuresRefresh")}</a>
+  </ForumShell>;
+  return <>{active?<ComplaintActivity accountId={accountId} locale={locale} caseId={caseId} onDenied={setDenied}/>:null}
+    {children}</>;
+}
+
+function ComplaintActivity({accountId,locale,caseId,onDenied}:{
+  accountId:string;locale:string;caseId:string;onDenied(denied:true):void;
+}) {
   const {revalidate}=useRevalidator();
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
-    let stopped=false,busy=false;
+    let phase:"live"|"readback"|"denied"|"disposed"="live";
+    let activePending=false,attempt=0;
     const send=(active:boolean)=>fetch(url,{method:"POST",credentials:"same-origin",keepalive:!active,
       headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({expectedUserId:accountId,active:String(active)})});
-    const ping=()=>{
-      if(stopped||busy||document.visibilityState!=="visible")return;
-      busy=true;
-      void send(true).then(r=>{if(stopped)return;if([401,403,404,409].includes(r.status)){stopped=true;if(r.status===404||r.status===409)void revalidate();return;}
-        if(r.ok)void revalidate();}).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
+    const report=(active:boolean)=>{
+      if(phase!=="live"||(active&&(activePending||document.visibilityState!=="visible")))return;
+      // Attempt order governs presence and refresh, not admission to this mounted scope.
+      const current=++attempt;
+      activePending=active;
+      void send(active).then(r=>{
+        if(phase==="disposed"||phase==="denied")return;
+        if(r.status===401||r.status===403||r.status===409){
+          phase="denied";
+          onDenied(true);
+          return;
+        }
+        if(phase!=="live"||current!==attempt)return;
+        // A 404 stops further lease requests while the canonical route rereads;
+        // this effect can still receive an explicit refusal until it is disposed.
+        if(r.status===404){phase="readback";void revalidate();return;}
+        if(active&&r.ok)void revalidate();
+      }).catch(()=>{/* Supplemental presence expires without renewal. */})
+        .finally(()=>{if(current===attempt)activePending=false;});
     };
-    const visibility=()=>{if(stopped)return;if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
+    const ping=()=>report(true);
+    const visibility=()=>report(document.visibilityState==="visible");
     const timer=window.setInterval(ping,30_000);ping();document.addEventListener("visibilitychange",visibility);
-    return()=>{const wasStopped=stopped;stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);if(!wasStopped)void send(false).catch(()=>{});};
-  },[accountId,locale,caseId,revalidate]);
+    return()=>{
+      const release=phase==="live";
+      phase="disposed";
+      window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);
+      if(release)void send(false).catch(()=>{});
+    };
+  },[accountId,locale,caseId,onDenied,revalidate]);
   return null;
 }
 
@@ -80,7 +118,6 @@ export function ComplaintTriageView({accountId,locale,item}:{accountId:string;lo
     <Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link>
     <h1>{t("complaintTriageHeading")}</h1>
     <Link to={complaintReviewPath(locale,item.id)}>{t("complaintOpenCase")}</Link>
-    <ComplaintActivity accountId={accountId} locale={locale} caseId={item.id}/>
     <ComplaintCaseSummary locale={locale} item={item} openLink={false}/>
     <fetcher.Form key={item.version} method="post" className="complaint-priority-form" onSubmit={event=>{
       const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;

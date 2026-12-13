@@ -1,5 +1,7 @@
 import { fromMarkdown, type Handle } from "mdast-util-from-markdown";
 import { forumMarkdownFromOptions, parseForumMarkdown } from "../markdown-syntax";
+import { parseTableCellMarkdown } from "./table-code";
+import { inlineAttachmentId } from "./inline-attachment-id";
 import { segmentTechnicalMarkdown } from "./technical-markdown";
 
 /**
@@ -17,6 +19,9 @@ export { pastePlainTextIntoExistingCode } from "./code-plain-paste";
 export interface EditorSnapshot {
   markdown: string;
   selection: EditorSelection;
+  excludedAttachments?: readonly string[];
+  /** Last native spoiler input ending in horizontal text; never includes an untouched source tail. */
+  spoilerInput?: EditorSelection;
 }
 
 export interface EditorHistory {
@@ -31,28 +36,47 @@ type PositionedNode = {
   type: string;
   url?: string;
   identifier?: string;
+  alt?: string | null;
+  title?: string | null;
   data?: { hProperties?: Record<string, unknown> };
   position?: { start: { offset?: number }; end: { offset?: number } };
   children?: PositionedNode[];
 };
 
-/** Remove only parsed image references, preserving code and escaped literals. */
-export function removeAttachmentImages(markdown: string, attachmentId: string): string {
-  const root = parseForumMarkdown(markdown) as PositionedNode;
-  const url = "vico-attachment:" + attachmentId;
-  const definitions = new Map((root.children ?? [])
-    .filter((node) => node.type === "definition" && node.identifier)
-    .map((node) => [node.identifier, node.url]));
-  const ranges: EditorSelection[] = [];
-  function visit(node: PositionedNode) {
-    if ((node.type === "image" && node.url === url)
-      || (node.type === "imageReference" && definitions.get(node.identifier) === url)) {
-      const start = node.position?.start.offset, end = node.position?.end.offset;
-      if (start !== undefined && end !== undefined) ranges.push({ start, end });
-    }
-    node.children?.forEach(visit);
+/** Preview parses each of these scopes independently; definitions do not cross their boundaries. */
+function visitAttachmentScopes(source: string, visit: (source: string, offset: number, cell: boolean) => void, offset = 0) {
+  for (const segment of segmentTechnicalMarkdown(source)) {
+    if (segment.kind === "spoiler") visitAttachmentScopes(segment.body, visit, offset + segment.bodyStart);
+    else if (segment.kind === "table") {
+      for (const cell of [...segment.headers, ...segment.rows.flat()]) visit(cell.text, offset + cell.span.start, true);
+    } else visit(segment.source, offset + segment.span.start, false);
   }
-  visit(root);
+}
+
+export function removeAttachmentImages(markdown: string, attachmentId: string): string {
+  const ranges: EditorSelection[] = [];
+  function collect(root: PositionedNode, offset: number) {
+    const definitions = new Map<string, string | undefined>();
+    const images: PositionedNode[] = [];
+    function visit(node: PositionedNode) {
+      if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) {
+        definitions.set(node.identifier, node.url);
+      }
+      if (node.type === "image" || node.type === "imageReference") images.push(node);
+      node.children?.forEach(visit);
+    }
+    visit(root);
+    for (const node of images) {
+      const actual = node.type === "image" ? node.url : definitions.get(node.identifier ?? "");
+      const start = node.position?.start.offset, end = node.position?.end.offset;
+      if (inlineAttachmentId(actual) === attachmentId && start !== undefined && end !== undefined) {
+        ranges.push({ start: start + offset, end: end + offset });
+      }
+    }
+  }
+  visitAttachmentScopes(markdown, (source, offset, cell) => {
+    collect(cell ? parseTableCellMarkdown(source) : parseForumMarkdown(source), offset);
+  });
   for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) {
     markdown = markdown.slice(0, start) + markdown.slice(end);
   }
@@ -60,52 +84,122 @@ export function removeAttachmentImages(markdown: string, attachmentId: string): 
 }
 
 
-/** Re-key only active image destinations (including reference definitions), never code/labels. */
-export function replaceAttachmentImageId(markdown: string, oldId: string, newId: string): string {
-  if (!/^[0-9a-f-]{36}$/iu.test(oldId) || !/^[0-9a-f-]{36}$/iu.test(newId)) return markdown;
-  const destinations = new WeakMap<object, EditorSelection>();
-  // Keep the parser's normal destination buffering/decoding, recording its exact
-  // source token instead of searching labels/titles for destination-like text.
-  const captureDestination: Handle = function (token) {
-    const node = this.stack.at(-1);
-    if (node?.type === "image" || node?.type === "definition") {
-      destinations.set(node, { start: token.start.offset, end: token.end.offset });
-    }
-    return this.buffer();
-  };
-  const root = fromMarkdown(markdown, {
-    ...forumMarkdownFromOptions,
-    mdastExtensions: [...(forumMarkdownFromOptions.mdastExtensions ?? []), {
-      enter: { resourceDestinationString: captureDestination, definitionDestinationString: captureDestination },
-    }],
-  });
-  const oldUrl = "vico-attachment:" + oldId;
-  const ranges: EditorSelection[] = [];
-  const definitions = new Map<string, PositionedNode>();
-  const referencedImages = new Set<string>();
-  function visit(node: PositionedNode) {
-    if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) {
-      definitions.set(node.identifier, node);
-    }
-    if (node.type === "imageReference" && node.identifier) referencedImages.add(node.identifier);
-    if (node.type === "image" && node.url === oldUrl) {
-      const range = destinations.get(node);
-      if (range) ranges.push(range);
-    }
-    node.children?.forEach(visit);
+type RetryEdit = EditorSelection & { text: string };
+
+function applyRetryEdits(source: string, edits: RetryEdit[]): string {
+  const parts: string[] = [];
+  let from = 0;
+  for (const { start, end, text } of edits) {
+    parts.push(source.slice(from, start), text);
+    from = end;
   }
-  visit(root);
-  for (const identifier of referencedImages) {
-    const definition = definitions.get(identifier);
-    const range = definition?.url === oldUrl ? destinations.get(definition) : undefined;
-    if (range) ranges.push(range);
-  }
-  for (const { start, end } of ranges.sort((a, b) => b.start - a.start)) {
-    markdown = markdown.slice(0, start) + "vico-attachment:" + newId + markdown.slice(end);
-  }
-  return markdown;
+  return parts.join("") + source.slice(from);
 }
 
+/** Only an explicit Retry uses this plan. Do not mutate a shared definition: its ordinary
+ * links must continue resolving to their authored destination. Keep each image's raw label. */
+function attachmentRetryPlan(markdown: string, oldId: string, newId: string) {
+  const edits: RetryEdit[] = [];
+  let valid = true;
+  visitAttachmentScopes(markdown, (source, offset) => {
+    if (!valid) return;
+    const destinations = new WeakMap<object, EditorSelection>();
+    const labelEnds = new WeakMap<object, number>();
+    const capture: Handle = function (token) {
+      const node = this.stack.at(-1);
+      if (node?.type === "image") {
+        if (token.type === "label") labelEnds.set(node, token.end.offset);
+        else destinations.set(node, { start: token.start.offset, end: token.end.offset });
+      }
+      return this.buffer(); // preserve the parser's native label/destination decoding
+    };
+    const root = fromMarkdown(source, { ...forumMarkdownFromOptions,
+      mdastExtensions: [...(forumMarkdownFromOptions.mdastExtensions ?? []), {
+        enter: { resourceDestinationString: capture, label: capture },
+      }],
+    });
+    const definitions = new Map<string, PositionedNode>();
+    const images: PositionedNode[] = [];
+    function visit(node: PositionedNode) {
+      if (node.type === "definition" && node.identifier && !definitions.has(node.identifier)) definitions.set(node.identifier, node);
+      if (node.type === "image" || node.type === "imageReference") images.push(node);
+      node.children?.forEach(visit);
+    }
+    visit(root);
+    const local: RetryEdit[] = [];
+    const expected = new Map<PositionedNode, PositionedNode>();
+    for (const image of images) {
+      const target = image.type === "image" ? image : definitions.get(image.identifier ?? "");
+      if (!target?.url || inlineAttachmentId(target.url) !== oldId) continue;
+      let url = "vico-attachment:" + newId;
+      if (image.type === "image") {
+        const span = destinations.get(image);
+        if (!span) { valid = false; return; }
+        // Preserve authored scheme/escapes when the UUID itself is literal.
+        if (source.slice(span.start, span.end).endsWith(oldId)) {
+          local.push({ start: span.end - oldId.length, end: span.end, text: newId });
+          url = target.url.slice(0, -oldId.length) + newId;
+        } else local.push({ ...span, text: url });
+      } else {
+        const start = labelEnds.get(image), end = image.position?.end.offset;
+        if (start === undefined || end === undefined || start > end
+          || /[\r\n|]/u.test(source.slice(start, end))) {
+          // Never erase authored line/container or table separators inside a reference suffix.
+          valid = false; return;
+        }
+        const title = target.title == null ? "" : ' "' + target.title.replace(/[&"\\|\r\n]/gu,
+          c => "&#" + c.charCodeAt(0) + ";") + '"';
+        local.push({ start, end, text: "(" + url + title + ")" });
+      }
+      expected.set(image, { type: "image", url, alt: image.alt, title: target.title ?? null });
+    }
+    if (!local.length) return;
+    // Compare the whole affected parse (ignoring only positions). Besides the expected
+    // image destinations/representation, labels, titles, links and adjacent nodes must match.
+    const semantics = (tree: PositionedNode, replacements?: Map<PositionedNode, PositionedNode>) =>
+      JSON.stringify(tree, (key, value) => {
+        if (key === "position") return undefined;
+        const node = replacements?.get(value) ?? value;
+        return node?.type === "image" ? { type: "image", url: node.url, alt: node.alt, title: node.title ?? null } : node;
+      });
+    const next = applyRetryEdits(source, local);
+    if (semantics(root, expected) !== semantics(fromMarkdown(next, forumMarkdownFromOptions))) { valid = false; return; }
+    for (const edit of local) edits.push({ ...edit, start: edit.start + offset, end: edit.end + offset });
+  });
+  if (!valid) return null;
+  const position = (at: number) => {
+    let delta = 0;
+    for (const {start, end, text} of edits) {
+      if (at < start) break;
+      if (at >= end) delta += text.length - (end - start);
+      else return start + delta + Math.min(at - start, text.length);
+    }
+    return at + delta;
+  };
+  return { markdown: applyRetryEdits(markdown, edits), position };
+}
+
+/** Re-key text, caret and exclusions together, or leave the entire history untouched. */
+export function replaceEditorAttachmentId(history: EditorHistory, oldId: string, newId: string): EditorHistory | null {
+  if (inlineAttachmentId("vico-attachment:" + oldId) !== oldId || inlineAttachmentId("vico-attachment:" + newId) !== newId) return null;
+  const plans = new Map<string, NonNullable<ReturnType<typeof attachmentRetryPlan>>>();
+  for (const { markdown } of [history.current, ...history.past, ...history.future]) {
+    if (plans.has(markdown)) continue;
+    const plan = attachmentRetryPlan(markdown, oldId, newId);
+    if (!plan) return null;
+    plans.set(markdown, plan);
+  }
+  const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
+    const plan = plans.get(snapshot.markdown)!;
+    const excluded = snapshot.excludedAttachments;
+    const input = snapshot.spoilerInput;
+    return { markdown: plan.markdown,
+      ...(input ? { spoilerInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
+      selection: { start: plan.position(snapshot.selection.start), end: plan.position(snapshot.selection.end) },
+      excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded };
+  };
+  return { current: rewrite(history.current), past: history.past.map(rewrite), future: history.future.map(rewrite) };
+}
 
 export type ParagraphDirection = "auto" | "ltr" | "rtl";
 
@@ -113,13 +207,57 @@ export type ParagraphDirection = "auto" | "ltr" | "rtl";
  * Change only the selected prose block's direction marker. The visible source
  * text and all other Markdown spans remain byte-for-byte unchanged.
  */
+type SpoilerEditScope = { start: number; source: string; eol: string };
+/** Follow the visual renderer's segment and absolute offsets. Only a whole range
+ * owned by one prose surface in a recognized spoiler may be edited here. */
+function spoilerEditScope(markdown: string, selection: EditorSelection): SpoilerEditScope | false | null {
+  let source = markdown, base = 0, eol = "";
+  for (;;) {
+    const segments = segmentTechnicalMarkdown(source);
+    const start = selection.start - base, end = selection.end - base;
+    const spoiler = segments.find(s => s.kind === "spoiler" && end >= s.span.start
+      && (start < s.span.end || (start === s.span.end && start === source.length && !source.endsWith("\n"))));
+    if (spoiler?.kind === "spoiler") {
+      if (start < spoiler.bodyStart || end > spoiler.bodyStart + spoiler.body.length) return false;
+      eol = source.slice(spoiler.span.start, spoiler.bodyStart).endsWith("\r\n") ? "\r\n" : "\n";
+      base += spoiler.bodyStart;
+      source = spoiler.body;
+      continue;
+    }
+    if (!eol) return null; // Truly outside a recognized spoiler: retain the ordinary editor contract.
+    const part = segments.find(s => s.span.start <= start && (start < s.span.end || !source.length));
+    if (part?.kind !== "prose" || end > part.span.end) return false;
+    return { start: base + part.span.start, source: part.source, eol };
+  }
+}
+
+/** Rendering and native input must agree on precisely the same replaceable bytes. */
+export function spoilerBlankLeaf(source: string, base: number, owned?: EditorSelection): EditorSelection | null {
+  if (!/^[\t \r\n]*$/u.test(source)) return null;
+  const end = owned?.start === base && owned.end >= base && owned.end <= base + source.length
+    && /^[\t ]*$/u.test(source.slice(0, owned.end - base)) ? owned.end : base;
+  return { start: base, end };
+}
+
 export function setParagraphDirection(
   markdown: string,
   selection: EditorSelection,
   direction: ParagraphDirection,
+  spoilerInput?: EditorSelection,
 ): EditorSnapshot | null {
   const bounded = validSelection(selection, markdown.length);
-  const root = parseForumMarkdown(markdown) as PositionedNode;
+  const scope = spoilerEditScope(markdown, bounded);
+  if (scope === false) return null;
+  if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
+  const changed = setProseParagraphDirection(scope.source, {
+    start: bounded.start - scope.start, end: bounded.end - scope.start,
+  }, direction, { base: scope.start, input: spoilerInput });
+  if (!changed) return null;
+  return { ...changed, markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
+    selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
+}
+
+function selectedProseBlock(root: PositionedNode, bounded: EditorSelection) {
   const candidates: PositionedNode[] = [];
   function visit(node: PositionedNode) {
     const start = node.position?.start.offset;
@@ -132,8 +270,49 @@ export function setParagraphDirection(
     node.children?.forEach(visit);
   }
   visit(root);
-  const target = candidates.at(-1);
+  return candidates.at(-1);
+}
+
+function setProseParagraphDirection(
+  markdown: string, bounded: EditorSelection, direction: ParagraphDirection,
+  spoiler?: { base: number; input?: EditorSelection },
+): EditorSnapshot | null {
+  const target = selectedProseBlock(parseForumMarkdown(markdown) as PositionedNode, bounded);
   if (!target?.position) return null;
+  if (spoiler) {
+    const current = target.data?.hProperties?.dir;
+    const hasMarker = current === "ltr" || current === "rtl";
+    if (!hasMarker && direction === "auto") return { markdown, selection: bounded };
+    // The renderer alone decides whether a token is active. It shortens/removes
+    // that text node, so recover its original end from the identical raw parse.
+    const rawBlock = hasMarker
+      ? selectedProseBlock(fromMarkdown(markdown, forumMarkdownFromOptions) as PositionedNode, bounded) : target;
+    const rawEnd = rawBlock?.children?.at(-1)?.position?.end.offset;
+    if (rawEnd === undefined) return null;
+    // The Simple leaf may own native trailing spaces which CommonMark omits.
+    // Keep them on the visible side of the marker, separate from its one
+    // separator and from pre-existing untouched whitespace after it.
+    const last = target.children?.at(-1);
+    const start = last?.position?.start.offset, end = last?.position?.end.offset;
+    const input = spoiler.input;
+    const leaf = input && last?.type === "text" && start !== undefined && end !== undefined
+      ? includeVisualWhitespace(markdown, { start, end }, input, spoiler.base) : null;
+    const authored = input && leaf && leaf.start + spoiler.base === input.start
+      && leaf.end + spoiler.base === input.end ? input : undefined;
+    const to = !hasMarker && authored ? Math.max(rawEnd, authored.end - spoiler.base) : rawEnd;
+    const oldToken = "{:vico-dir=" + current + "}";
+    const tokenStart = hasMarker ? to - oldToken.length : to;
+    if (hasMarker && (!markdown.endsWith(oldToken, to) || !/[ \t]/u.test(markdown.charAt(tokenStart - 1)))) return null;
+    // A new token goes before the original horizontal tail/closing syntax.
+    // Replace only an active token, or clear it with exactly one separator.
+    const from = tokenStart - (hasMarker && direction === "auto" ? 1 : 0);
+    const token = direction === "auto" ? "" : (hasMarker ? "" : " ") + "{:vico-dir=" + direction + "}";
+    const map = (at: number) => at <= from ? at : at >= to ? at + token.length - (to - from)
+      : from + Math.min(at - from, token.length);
+    return { markdown: markdown.slice(0, from) + token + markdown.slice(to),
+      ...(authored ? { spoilerInput: authored } : {}),
+      selection: { start: map(bounded.start), end: map(bounded.end) } };
+  }
   const start = target.position.start.offset!;
   const end = target.position.end.offset!;
   // A heading's source end can include Setext underline or closing ATX hashes.
@@ -242,16 +421,19 @@ export function recordEditorEdit(
   markdown: string,
   before: EditorSelection,
   after: EditorSelection,
+  excludedAttachments = history.current.excludedAttachments,
+  spoilerInput?: EditorSelection,
 ): EditorHistory {
   const previous = {
-    markdown: history.current.markdown,
+    ...history.current,
     selection: validSelection(before, history.current.markdown.length),
   };
-  if (markdown === previous.markdown) {
+  if (markdown === previous.markdown && excludedAttachments === previous.excludedAttachments) {
     return rememberEditorSelection(history, after);
   }
   return {
-    current: { markdown, selection: validSelection(after, markdown.length) },
+    current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments,
+      ...(spoilerInput ? { spoilerInput } : {}) },
     past: [...history.past.slice(-(MAX_UNDO_STEPS - 1)), previous],
     future: [],
   };
@@ -812,7 +994,7 @@ export function clearInlineMarkdownFormatting(
  * All Markdown punctuation, links, code, HTML, tables and unknown nodes remain
  * untouched. Unrecognized syntax is never reserialized or silently discarded.
  */
-export function editableVisualTextRanges(markdown: string): EditorSelection[] {
+export function editableVisualTextRanges(markdown: string, owned?: EditorSelection, base = 0): EditorSelection[] {
   // Markdown parsers omit whitespace-only paragraphs. The visual surface still
   // exposes this range so native typing can continue after an initial space.
   if (/^[\t ]+$/u.test(markdown)) return [{ start: 0, end: markdown.length }];
@@ -823,7 +1005,7 @@ export function editableVisualTextRanges(markdown: string): EditorSelection[] {
       const start = node.position?.start.offset;
       const end = node.position?.end.offset;
       if (start !== undefined && end !== undefined && start < end) {
-        ranges.push(includeVisualWhitespace(markdown, { start, end }));
+        ranges.push(includeVisualWhitespace(markdown, { start, end }, owned, base));
       }
       return;
     }
@@ -848,13 +1030,17 @@ export function editableVisualTextRanges(markdown: string): EditorSelection[] {
 
 /** Leading prose indentation is omitted by Markdown's text-node positions. Keep
  * it in the editable leaf, so a native-input echo never strips it and moves caret. */
-export function includeVisualWhitespace(markdown: string, range: EditorSelection): EditorSelection {
+export function includeVisualWhitespace(markdown: string, range: EditorSelection,
+  owned?: EditorSelection, base = 0): EditorSelection {
   const lineStart = markdown.lastIndexOf("\n", range.start - 1) + 1;
-  return {
-    start: /^[\t ]+$/u.test(markdown.slice(lineStart, range.start)) ? lineStart : range.start,
-    // Preserve end-of-source whitespace without swallowing Markdown hard breaks.
-    end: /^[\t ]+$/u.test(markdown.slice(range.end)) ? markdown.length : range.end,
-  };
+  const start = /^[\t ]+$/u.test(markdown.slice(lineStart, range.start)) ? lineStart : range.start;
+  // Ordinary end-of-source whitespace retains the existing visual editor contract.
+  let end = /^[\t ]+$/u.test(markdown.slice(range.end)) ? markdown.length : range.end;
+  // CommonMark omits horizontal suffixes before EOL. A native input echo owns
+  // exactly its recorded suffix on the same parsed leaf, not the old paragraph tail.
+  if (owned?.start === base + start && owned.end > base + end && owned.end <= base + markdown.length
+    && /^[\t ]+$/u.test(markdown.slice(end, owned.end - base))) end = owned.end - base;
+  return { start, end };
 }
 
 /**
@@ -871,17 +1057,28 @@ export function editVisualText(
   const { start, end } = range;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
     start < 0 || end < start || end > markdown.length) return null;
-  if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
+  const scope = spoilerEditScope(markdown, range);
+  if (scope === false) return null;
+  let separator = "";
+  let spoilerInput: EditorSelection | undefined;
+  if (scope) {
+    const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.spoilerInput);
+    if (slot) {
+      if (start !== slot.start || end !== slot.end) return null;
+    } else if (!editableVisualTextRanges(scope.source, history.current.spoilerInput, scope.start)
+      .some(span => start >= scope.start + span.start && end <= scope.start + span.end)) return null;
+    // Never consume the blank source tail or the line ending before the closer.
+    if (end === scope.start + scope.source.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
+    if (/[\t ]$/u.test(replacement)) {
+      spoilerInput = { start, end: start + replacement.length };
+    }
+  } else if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
     .some((span) => start >= span.start && end <= span.end)) return null;
-  const next = markdown.slice(0, start) + replacement + markdown.slice(end);
+  const next = markdown.slice(0, start) + replacement + separator + markdown.slice(end);
   const cursor = start + replacement.length;
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
     : range;
-  return recordEditorEdit(
-    history,
-    next,
-    before,
-    selectionAfter ?? { start: cursor, end: cursor },
-  );
+  return recordEditorEdit(history, next, before, selectionAfter ?? { start: cursor, end: cursor },
+    history.current.excludedAttachments, spoilerInput);
 }

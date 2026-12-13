@@ -40,9 +40,10 @@ export async function loader({request,params,context}:{
     if(view!==null&&view!=="inline"&&view!=="text")return failure(400);
     const attachment=await readHiddenAttachment(context,topicId,postId,attachmentId);
     if(!attachment)return failure(404);
-    return await deliverAttachment(context,attachment,view);
+    return await deliverAttachment(context,attachment,view,"protected");
   }catch(error){
-    if(error instanceof Response&&[400,401,403,404,503].includes(error.status))return failure(error.status);
-    return failure(503);
+    if(error instanceof Response&&[400,401,403,404,500,503].includes(error.status))return failure(error.status);
+    console.error("Unexpected protected attachment request failure");
+    return failure(500);
   }
 }

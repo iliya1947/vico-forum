@@ -17,6 +17,6 @@ export type OverviewTerminalCoverage=
 export interface OwnerOverview {
   terminalCoverage:OverviewTerminalCoverage;
   areas:OverviewArea[];recent:OwnerHistoryPage|null;recentUnavailable:boolean;
-  samples:Array<{key:OwnerMonitorKey;first:string|null;last:string|null}>;
+  samples:Array<{key:OwnerMonitorKey;first:string|null;last:string|null;recordedAt?:string}>;
   sampleCoverageUnavailable:boolean;recording:"available"|"unavailable";readStatements:number;
 }
