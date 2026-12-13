@@ -282,6 +282,9 @@ instructions, current acceptance or a required milestone. In particular:
 - Preserve the existing responsive, RTL and keyboard behavior, including visible topic/category
   navigation and meaningful controls at narrow widths. Deferring cosmetic polish does not
   permit regressions in working interactions or accessibility.
+- In Help, **Ask a question** opens the composer or focuses its title if already open.
+  It never discards the current draft. Both Ask and Cancel are disabled while checking similar
+  questions or submitting the question. Cancel is the explicit way to discard the draft.
 
 The [original record](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/UI_UX_PASS.md) includes the former standalone preview setup and all historical results.
 
