@@ -1,47 +1,72 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import type { ForumMutationError, TopicReadCoverage } from "./mutations.server";
 
-type ReadProps = { actorId: string; sessionStamp: string; postId: string | undefined };
-type ReadResult = TopicReadCoverage | ForumMutationError;
-type Attempt = { postId: string; previous: ReadResult | undefined };
+type ReadProps = { actorId: string; sessionStamp: string; postId: string | undefined; windowKey: string };
+type Attempt = { sequence: number; postId: string };
+type Ledger = {
+  windowKey: string; postId?: string; attempted: ReadonlySet<string>;
+  next: number; pending: Attempt[]; covered: ReadonlySet<string>;
+};
 
-/** Its parent keys this component by admitted actor, session and topic. */
-export function TopicReadMarker({ windowKey, ...props }: ReadProps & { windowKey: string }) {
-  const [covered] = useState(() => new Set<string>());
-  // A different committed reader window is a new delivery, not a background
-  // reload of the same one. Its fetcher cannot inherit the old window's result.
-  return <ReadWindow key={windowKey} {...props} covered={covered} />;
+// A real presentation may offer an attempt. Rerenders and completing requests
+// do not. A new window consumes its opportunity even if the same target is
+// already being submitted from the previous window.
+function present(ledger: Ledger, windowKey: string, postId: string | undefined): Ledger {
+  let attempted = ledger.windowKey === windowKey ? ledger.attempted : new Set<string>();
+  let { next, pending } = ledger;
+  if (postId && !attempted.has(postId) && !ledger.covered.has(postId)) {
+    attempted = new Set([...attempted, postId]);
+    if (!pending.some(attempt => attempt.postId === postId)) {
+      pending = [...pending, { sequence: next++, postId }];
+    }
+  }
+  return { ...ledger, windowKey, postId, attempted, next, pending };
 }
 
-function ReadWindow({ actorId, sessionStamp, postId, covered }: ReadProps & { covered: Set<string> }) {
-  const { state, submit, data: result } = useFetcher<ReadResult>();
-  const flight = useRef<Attempt | null>(null);
-  const parked = useRef(new Set<string>());
-  const [settled, setSettled] = useState<Attempt | null>(null);
+/** Keyed by admitted actor/session/topic. Reader windows are not request owners. */
+export function TopicReadMarker({ actorId, sessionStamp, windowKey, postId }: ReadProps) {
+  const [ledger, setLedger] = useState(() => present({
+    windowKey, attempted: new Set(), next: 0, pending: [], covered: new Set(),
+  }, windowKey, postId));
+  if (ledger.windowKey !== windowKey || ledger.postId !== postId) {
+    // Derive the current delivery before reconciling children. Only a mounted
+    // attempt actually submits. The React key is local and never sent.
+    setLedger(present(ledger, windowKey, postId));
+  }
+  const finish = useCallback((attempt: Attempt, matched: boolean) => {
+    setLedger(current => {
+      if (!current.pending.includes(attempt)) return current;
+      return {
+        ...current, pending: current.pending.filter(p => p !== attempt),
+        covered: matched && current.postId === attempt.postId
+          ? new Set([...current.covered, attempt.postId]) : current.covered,
+      };
+    });
+  }, []);
+  return <>{ledger.pending.map(attempt => <ReadAttempt key={attempt.sequence}
+    attempt={attempt} actorId={actorId} sessionStamp={sessionStamp} finish={finish} />)}</>;
+}
 
+function ReadAttempt({ attempt, actorId, sessionStamp, finish }: {
+  attempt: Attempt; actorId: string; sessionStamp: string;
+  finish: (attempt: Attempt, matched: boolean) => void;
+}) {
+  const { submit, state, data: result } = useFetcher<TopicReadCoverage | ForumMutationError>();
+  const started = useRef(false);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
-    if (state !== "idle") return;
-    const current = flight.current;
-    if (current) {
-      const fresh = result !== current.previous && result !== undefined;
-      if (!fresh && settled !== current) return;
-      if (fresh && result && typeof result === "object" && "operation" in result && result.operation === "topicReadCoverage"
-        && result.coveredPostId === current.postId && result.sessionStamp === sessionStamp) {
-        covered.add(current.postId);
-      } else {
-        // A completed fetch with no matching receipt isn't proof of a write.
-        parked.current.add(current.postId);
-      }
-      // Keep the packet until replaced, so a result committed by React just
-      // after the submit promise settles can still prove this exact coverage.
-    }
-    if (!postId || covered.has(postId) || parked.current.has(postId)) return;
-    const packet = { postId, previous: result };
-    flight.current = packet;
-    const finish = () => setSettled(packet);
-    void submit({ intent: "markTopicRead", editorActorId: actorId, postId }, { method: "post" }).then(finish, finish);
-  }, [state, result, settled, submit, postId, actorId, sessionStamp, covered]);
-
+    if (started.current) return;
+    started.current = true;
+    const done = () => setSettled(true);
+    void submit({ intent: "markTopicRead", editorActorId: actorId, postId: attempt.postId },
+      { method: "post" }).then(done, done);
+  }, [actorId, attempt, submit]);
+  useEffect(() => {
+    if (!settled || state !== "idle") return;
+    finish(attempt, !!result && typeof result === "object" && "operation" in result
+      && result.operation === "topicReadCoverage" && result.coveredPostId === attempt.postId
+      && result.sessionStamp === sessionStamp);
+  }, [attempt, finish, result, sessionStamp, settled, state]);
   return null;
 }
