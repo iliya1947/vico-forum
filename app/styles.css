@@ -9352,6 +9352,7 @@ a.topic-tag:focus-visible {
   white-space: pre-wrap;
   cursor: text;
 }
+.home-shell .markdown-editor-visual [data-visual-gap="true"],
 .home-shell .markdown-editor-visual details.forum-markdown-spoiler [data-visual-blank] {
   display: inline-block;
   min-inline-size: 2ch;

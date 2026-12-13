@@ -539,9 +539,9 @@ function* proseSurfaces(source: string, start = 0): Generator<{ source: string; 
 // mdast omits empty paragraphs. Read complete lines in this one prose gap:
 // each pair of separators can expose one Auto input, provided enough EOLs
 // remain to keep the following prose (two) or technical boundary (one) intact.
-function directedGap(source: string, node: PositionedNode, documentEnd: boolean) {
+function proseGap(source: string, node: PositionedNode, documentEnd: boolean) {
   const range = nodeRange(node);
-  if (!range || node.type !== "paragraph" || !node.data?.hProperties?.dir) return null;
+  if (!range || node.type !== "paragraph") return null;
   const rows: Array<EditorSelection & { eol: string }> = [];
   const line = /[ \t]*(\r?\n|$)/uy;
   line.lastIndex = range.end;
@@ -569,26 +569,26 @@ function directedGap(source: string, node: PositionedNode, documentEnd: boolean)
 }
 
 /** The source alone owns these input positions, including across Undo/Redo. */
-export function directedBlankLeaves(source: string, node: PositionedNode, documentEnd: boolean): EditorSelection[] {
-  return directedGap(source, node, documentEnd)?.leaves ?? [];
+export function proseBlankLeaves(source: string, node: PositionedNode, documentEnd: boolean): EditorSelection[] {
+  return proseGap(source, node, documentEnd)?.leaves ?? [];
 }
 
-function isDirectedBlankInput(markdown: string, { start, end }: EditorSelection): boolean {
-  if (!/^[ \t]*$/u.test(markdown.slice(start, end)) || !markdown.includes("{:vico-dir=")) return false;
+function isProseBlankInput(markdown: string, { start, end }: EditorSelection): boolean {
+  if (!/^[ \t]*$/u.test(markdown.slice(start, end))) return false;
   for (const surface of proseSurfaces(markdown)) {
     const base = surface.start;
     if (start < base || end > base + surface.source.length) continue;
     const root = parseForumMarkdown(surface.source) as PositionedNode;
-    if (root.children?.some(node => directedBlankLeaves(surface.source, node, base + surface.source.length === markdown.length)
+    if (root.children?.some(node => proseBlankLeaves(surface.source, node, base + surface.source.length === markdown.length)
       .some(leaf => start === base + leaf.start && end === base + leaf.end))) return true;
   }
   return false;
 }
 
-// undefined: no directed block participates, so preserve existing split semantics.
-// null: a directed selection cannot safely be interpreted as a new paragraph.
-function splitDirectedEnd(markdown: string, selection: EditorSelection): EditorSnapshot | null | undefined {
-  if (!markdown.includes("{:vico-dir=")) return;
+// A gap belongs to raw source, not to the style or edit history of its left
+// paragraph. Only the initial split at a hidden direction marker is special.
+// undefined delegates to the existing split; null declines an ambiguous one.
+function planGapEnter(markdown: string, selection: EditorSelection): EditorSnapshot | null | undefined {
   for (const surface of proseSurfaces(markdown)) {
     const base = surface.start, local = selection.start - base, end = selection.end - base;
     if (end < 0 || local > surface.source.length) continue;
@@ -596,29 +596,32 @@ function splitDirectedEnd(markdown: string, selection: EditorSelection): EditorS
     function inspect(node: PositionedNode, direct: boolean): EditorSnapshot | null | undefined {
       const range = nodeRange(node);
       const intersects = range && end >= range.start && local <= range.end;
-      if (range && node.data?.hProperties?.dir) {
-        const documentEnd = base + surface.source.length === markdown.length;
-        const gap = direct && directedGap(surface.source, node, documentEnd);
-        const slot = gap && gap.leaves.find(leaf => end >= leaf.start && local <= leaf.end);
-        if (!intersects && !slot) return;
+      const documentEnd = base + surface.source.length === markdown.length;
+      const directed = intersects && !!node.data?.hProperties?.dir;
+      const gap = direct && range && (directed || end >= range.end)
+        ? proseGap(surface.source, node, documentEnd) : null;
+      const slotIndex = gap?.leaves.findIndex(leaf => end >= leaf.start && local <= leaf.end) ?? -1;
+      if (directed || slotIndex >= 0) {
         if (!gap || local !== end) return null;
-        let slotIndex = 0, at = gap.insertAt, count = gap.missing;
-        if (slot) {
-          if (local !== slot.end) return null;
-          // Split this exact blank leaf at its end. This inserts a new slot
-          // even if there is already another empty paragraph to its right.
-          slotIndex = gap.leaves.indexOf(slot) + 1;
-          at = slot.end;
+        let targetIndex: number, at: number, count: number;
+        if (slotIndex >= 0) {
+          // Split at the actual collapsed caret: horizontal text on either
+          // side remains on its own side, and a later slot is never consumed.
+          targetIndex = slotIndex + 1;
+          at = local;
           count = 2;
         } else {
           let last = node.children?.at(-1);
           while (last && ["strong", "emphasis", "delete"].includes(last.type)) last = last.children?.at(-1);
           if (last?.type !== "text" || nodeRange(last)?.end !== local) return null;
+          targetIndex = 0;
+          at = gap.insertAt;
+          count = gap.missing;
         }
         const eol = gap.eol || markdown.slice(0, base + at).match(/(\r?\n)[^\n]*$/u)?.[1] || "\n";
         const insert = eol.repeat(count);
         const updated = surface.source.slice(0, at) + insert + surface.source.slice(at);
-        const target = directedBlankLeaves(updated, node, documentEnd)[slotIndex];
+        const target = proseBlankLeaves(updated, node, documentEnd)[targetIndex];
         if (!target) return null; // Never focus an unrenderable source coordinate.
         const caret = base + target.start;
         return { markdown: markdown.slice(0, base + at) + insert + markdown.slice(base + at),
@@ -641,8 +644,8 @@ function splitDirectedEnd(markdown: string, selection: EditorSelection): EditorS
  * selected source and its crossing delimiters change; no document serialization.
  */
 export function insertVisualParagraph(markdown: string, selection: EditorSelection): EditorSnapshot | null {
-  const directed = splitDirectedEnd(markdown, selection);
-  if (directed !== undefined) return directed;
+  const gap = planGapEnter(markdown, selection);
+  if (gap !== undefined) return gap;
   const target = validSelection(selection, markdown.length);
   const deletions: EditorSelection[] = [];
   const closings: Array<{ at: number; text: string; depth: number }> = [];
@@ -1168,7 +1171,7 @@ export function editVisualText(
   const { start, end } = range;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
     start < 0 || end < start || end > markdown.length) return null;
-  if (isDirectedBlankInput(markdown, range)) {
+  if (isProseBlankInput(markdown, range)) {
     const next = markdown.slice(0, start) + replacement + markdown.slice(end);
     const caret = start + replacement.length;
     return recordEditorEdit(history, next, range, selectionAfter ?? { start: caret, end: caret });

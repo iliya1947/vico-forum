@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { directedBlankLeaves, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
+import { proseBlankLeaves, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
@@ -10,6 +10,8 @@ import { clipboardHtmlToMarkdown, clipboardPlainToMarkdown } from "./clipboard-m
 const visualSpellcheckContext = createContext(true);
 
 interface VisualNode {
+  /** Only an editor-generated input in a proven prose gap, never published Markdown. */
+  sourceGap?: true;
   type: string;
   value?: string;
   depth?: number;
@@ -292,10 +294,11 @@ function sourceRange(node: VisualNode): EditorSelection | null {
 }
 
 function VisualTextLeaf({
-  text, range, raw, disabled, onTextEdit, onSelection, onInsertParagraph, onBackspaceParagraph,
+  text, range, raw, sourceGap, disabled, onTextEdit, onSelection, onInsertParagraph, onBackspaceParagraph,
   resolveSurfaceSelection,
 }: {
   text: string;
+  sourceGap?: true;
   range: EditorSelection;
   raw: string;
   disabled: boolean;
@@ -349,6 +352,7 @@ function VisualTextLeaf({
       spellCheck={spellCheck}
       data-visual-text="true"
       data-visual-blank={text === "" || undefined}
+      data-visual-gap={sourceGap}
       data-source-start={range.start}
       data-source-end={range.end}
       onBeforeInput={reportSelection}
@@ -464,7 +468,7 @@ VisualEditorProps, "spoilerInput" | "onTextEdit" | "onSelection" | "onInsertPara
       const prefix = markdown.slice(range.start, parsedRange.start);
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
-        text={prefix + (node.value ?? "") + suffix} raw={markdown.slice(range.start, range.end)}
+        text={prefix + (node.value ?? "") + suffix} raw={markdown.slice(range.start, range.end)} sourceGap={node.sourceGap}
         range={{ start: range.start + baseOffset, end: range.end + baseOffset }} disabled={disabled} {...actions}
       />;
     }
@@ -640,13 +644,13 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         const slot = spoilerBody && emptySource ? spoilerBlankLeaf(segment.source,
           sourceBase + segment.span.start, actions.spoilerInput) : null;
         const blankEnd = slot ? slot.end - slot.start : offset;
-        const blankParagraph = (start: number, end: number): VisualNode => ({
-          type: "paragraph", children: [{ type: "text", value: segment.source.slice(start, end),
+        const blankParagraph = (start: number, end: number, sourceGap?: true): VisualNode => ({
+          type: "paragraph", children: [{ type: "text", sourceGap, value: segment.source.slice(start, end),
             position: { start: { offset: start }, end: { offset: end } } }],
         });
         const documentEnd = !spoilerBody && index === segments.length - 1;
         const children = (root.children ?? []).flatMap(node => [node,
-          ...directedBlankLeaves(segment.source, node, documentEnd).map(leaf => blankParagraph(leaf.start, leaf.end)),
+          ...proseBlankLeaves(segment.source, node, documentEnd).map(leaf => blankParagraph(leaf.start, leaf.end, true)),
         ]);
         if (emptySource) children.push(blankParagraph(0, blankEnd));
         else if (emptyParagraph && children.at(-1) === root.children?.at(-1)) {
