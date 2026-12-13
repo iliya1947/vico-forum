@@ -119,7 +119,7 @@ export function ComplaintTriageView({accountId,locale,item}:{accountId:string;lo
     <command.Form key={item.version} method="post" className="complaint-priority-form" onSubmit={event=>{command.submit(event);}}>
       <input type="hidden" name="expectedUserId" value={accountId}/>
       <input type="hidden" name="expectedVersion" value={item.version}/>
-      <fieldset disabled={!command.ready||command.busy}>
+      <fieldset disabled={!command.ready||command.busy||command.held}>
         <label>{t("complaintPriorityLabel")}<select name="priority" defaultValue={item.priorityOverride??"auto"}>
           <option value="auto">{t("complaintPriorityAutomatic")} ({t(`complaintPriority${item.automaticPriority}`)})</option>
           {([1,2,3] as const).map(priority=><option key={priority} value={priority}>{t(`complaintPriority${priority}`)}</option>)}
@@ -127,8 +127,8 @@ export function ComplaintTriageView({accountId,locale,item}:{accountId:string;lo
       </fieldset>
       <CommandNotice command={command}/>
     </command.Form>
-    {!command.busy&&!command.feedback&&command.acknowledged&&<p role="status">{t("complaintPrioritySaved")}</p>}
-    {!command.busy&&!command.feedback&&command.error&&<p role="alert">{t(complaintStaffFeedback("priority",command.error,"complaintTriageConflict"))}</p>}
+    {!command.busy&&!command.notSent&&command.acknowledged&&<p role="status">{t("complaintPrioritySaved")}</p>}
+    {!command.busy&&command.error&&<p role="alert">{t(complaintStaffFeedback("priority",command.error,"complaintTriageConflict"))}</p>}
     <p>{t("complaintTriageBoundary")}</p>
   </section></ForumShell>;
 }

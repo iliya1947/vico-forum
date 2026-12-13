@@ -68,7 +68,7 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
  const [reviewedVersion,setReviewedVersion]=useState(item.version);
- const decision=useComplaintCommand(JSON.stringify([accountId,item.id,reviewedVersion]),"staff","decision");
+ const decision=useComplaintCommand(scope,"staff","decision",!item.decision);
  const noteEditGeneration=useRef(0);
  const noteSent=useRef<{operationId:string;generation:number}|null>(null);
  useEffect(()=>{
@@ -129,11 +129,11 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="intent" value="note"/>
     <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" readOnly={!note.ready} value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
-    <button type="submit" disabled={!note.ready||note.busy}>{t("complaintReviewNoteSave")}</button>
+    <button type="submit" disabled={!note.ready||note.busy||note.held}>{t("complaintReviewNoteSave")}</button>
     <CommandNotice command={note}/>
    </note.Form>
-   {!note.busy&&!note.feedback&&note.acknowledged?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
-   {!note.busy&&!note.feedback&&note.error?<p role="alert">{t(complaintStaffFeedback("note",note.error,"complaintStaffNoteConflict"))}</p>:null}
+   {!note.busy&&!note.notSent&&note.acknowledged?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
+   {!note.busy&&note.error?<p role="alert">{t(complaintStaffFeedback("note",note.error,"complaintStaffNoteConflict"))}</p>:null}
   </section>
   <section>
    <h2>{t("complaintReviewDecision")}</h2>
@@ -149,15 +149,15 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
       <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" readOnly={!decision.ready} rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.busy} onClick={()=>{
-       if(decision.busy)return;
+      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.busy||decision.held} onClick={()=>{
+       if(decision.busy||decision.held)return;
        if(decision.error==="conflict")decision.reset();
        setReviewedVersion(item.version);
       }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
-      <button type="submit" disabled={!decision.ready||stale||decision.busy}>{t("complaintReviewResolve")}</button>
-      <CommandNotice command={decision}/>
+      <button type="submit" disabled={!decision.ready||stale||decision.busy||decision.held}>{t("complaintReviewResolve")}</button>
      </decision.Form>}
-   {!decision.busy&&!decision.feedback&&decision.error&&!(stale&&decision.error==="conflict")?
+   <CommandNotice command={decision}/>
+   {!decision.busy&&decision.error&&!(stale&&decision.error==="conflict")?
     <p role="alert">{t(complaintStaffFeedback("decision",decision.error,"complaintReviewChanged"))}
      {decision.error==="conflict"&&!item.decision?<button type="button" disabled={revalidator.state!=="idle"}
       onClick={()=>void revalidator.revalidate()}>{t("measuresRefresh")}</button>:null}

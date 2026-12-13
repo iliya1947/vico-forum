@@ -233,8 +233,14 @@ The Note, Decision, priority, participant Appeal and Resolve Appeal submit contr
 require a ready client handler. Admitted staff forms prepare on mount; the
 participant Appeal prepares on editor focus. Nothing is sent during preparation.
 One accepted submit captures the current fields and an operation ID together.
-Only a matching reply confirms it. A manual retry of an unconfirmed command
-retains its ID and exact fields; it is not a queue or an automatic retry. These
+Only a matching reply confirms it, not a refreshed Case or a pending appeal.
+An unconfirmed command has an explicit retry of the original packet, including
+its unchanged version and operation ID, independent of the currently displayed
+fields. It is available only in that mounted, admitted command scope. Loss of
+eligibility retires the packet without converting a readback into a receipt.
+If that form returns without a receipt, a separate fresh view can be opened
+explicitly; the unresolved command is not silently turned into a new operation.
+No command is queued or automatically retried. These
 rules do not change the initial complaint form, permissions or Case version checks.
 
 The Case reuses shared `TopicQuickActions` descriptors and existing canonical

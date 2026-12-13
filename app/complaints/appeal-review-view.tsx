@@ -38,7 +38,7 @@ export function ComplaintAppealReviewView({locale,result,accountId}:{locale:stri
  const {t}=useTranslation("common");const {appeal,caseReview:item}=result;
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const base=appealReviewUrl(locale,item.id,appeal.id);
- const resolve=useComplaintCommand(JSON.stringify([accountId,item.id,appeal.id]));
+ const resolve=useComplaintCommand(JSON.stringify([accountId,item.id,appeal.id]),"staff",undefined,appeal.status==="pending");
  const [outcome,setOutcome]=useState<"upheld"|"overturned">("upheld");
  const [reasoning,setReasoning]=useState("");
  useEffect(()=>{if(resolve.acknowledged)setReasoning("");},[resolve.acknowledged]);
@@ -92,18 +92,18 @@ export function ComplaintAppealReviewView({locale,result,accountId}:{locale:stri
     <input type="hidden" name="intent" value="resolve"/>
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <label>{t("complaintAppealResolution")}
-      <select name="outcome" disabled={!resolve.ready||resolve.busy} value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
+      <select name="outcome" disabled={!resolve.ready||resolve.busy||resolve.held} value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
        <option value="upheld">{t("complaintHistoryAppealUpheld")}</option>
        <option value="overturned">{t("complaintHistoryAppealOverturned")}</option>
       </select>
     </label>
-    <label>{t("complaintReviewReasoning")}<textarea name="reasoning" readOnly={!resolve.ready||resolve.busy} required dir="auto"
+    <label>{t("complaintReviewReasoning")}<textarea name="reasoning" readOnly={!resolve.ready||resolve.busy||resolve.held} required dir="auto"
       value={reasoning} onChange={e=>setReasoning(e.target.value)}/></label>
-    <button type="submit" disabled={!resolve.ready||resolve.busy}>{t("complaintAppealResolve")}</button>
-    <CommandNotice command={resolve}/>
+    <button type="submit" disabled={!resolve.ready||resolve.busy||resolve.held}>{t("complaintAppealResolve")}</button>
    </resolve.Form>:<p>{t("complaintHistoryAppealResolved")}</p>}
-   {!resolve.feedback&&resolve.error?<p role="alert">{t(appealFeedbackKey(resolve.error,"resolve"))}</p>:null}
-   {!resolve.feedback&&resolve.acknowledged?<p role="status">{t("complaintAppealResolved")}</p>:null}
+   <CommandNotice command={resolve}/>
+   {resolve.error?<p role="alert">{t(appealFeedbackKey(resolve.error,"resolve"))}</p>:null}
+   {!resolve.notSent&&resolve.acknowledged?<p role="status">{t("complaintAppealResolved")}</p>:null}
   </section>
  </ForumShell>;
 }

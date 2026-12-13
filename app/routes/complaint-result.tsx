@@ -45,7 +45,7 @@ export default function ComplaintResultRoute(){
 }
 function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoaderData<typeof loader>>){
  const {t}=useTranslation("common");
- const appeal=useComplaintCommand(JSON.stringify([accountId,result.caseId,result.decisionId]),"participant");
+ const appeal=useComplaintCommand(JSON.stringify([accountId,result.caseId,result.decisionId]),"participant",undefined,result.canAppeal);
  const [argument,setArgument]=useState("");
  useEffect(()=>{if(appeal.acknowledged)setArgument("");},[appeal.acknowledged]);
  return <ForumShell locale={locale} variant="notifications"><section className="complaint-review">
@@ -71,14 +71,14 @@ function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoad
     <input type="hidden" name="intent" value="appeal"/>
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="decisionId" value={result.decisionId}/>
-    <label>{t("complaintAppealArgument")}<textarea ref={appeal.editor} onFocus={appeal.activate} name="argument" readOnly={!appeal.mounted||appeal.busy} required value={argument}
+    <label>{t("complaintAppealArgument")}<textarea ref={appeal.editor} onFocus={appeal.activate} name="argument" readOnly={!appeal.mounted||appeal.busy||appeal.held} required value={argument}
       onChange={e=>setArgument(e.target.value)} dir="auto"/></label>
-    <button type="submit" disabled={!appeal.ready||appeal.busy}>{t("complaintAppealSubmit")}</button>
-    <CommandNotice command={appeal}/>
+    <button type="submit" disabled={!appeal.ready||appeal.busy||appeal.held}>{t("complaintAppealSubmit")}</button>
   </appeal.Form>:<p role="status">{result.pending?t("complaintAppealPending"):
     result.remaining===0?t("complaintAppealLimit"):t("complaintAppealOtherSide")}</p>}
-  {!appeal.feedback&&appeal.error?<p role="alert">{t(appealFeedbackKey(appeal.error,"submit"))}</p>:null}
-  {!appeal.feedback&&appeal.acknowledged?<p role="status">{t("complaintAppealSubmitted")}</p>:null}
+  <CommandNotice command={appeal}/>
+  {appeal.error?<p role="alert">{t(appealFeedbackKey(appeal.error,"submit"))}</p>:null}
+  {!appeal.notSent&&appeal.acknowledged?<p role="status">{t("complaintAppealSubmitted")}</p>:null}
  </section></ForumShell>;
 }
 export const ErrorBoundary=ForumRouteError;
