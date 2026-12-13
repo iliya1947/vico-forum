@@ -7,6 +7,7 @@ export interface AdminTopicVisiblePost {
   id: string;
   authorId: string;
   authorName: string;
+  authorIdentityKind?: SourcePost["authorIdentityKind"];
   authorImage: string | null;
   parentPostId: string | null;
   createdAt: string;
@@ -33,6 +34,7 @@ export interface AdminTopic {
   title: ForumTopicPage["title"];
   section: ForumTopicPage["section"];
   authorName: string;
+  authorIdentityKind?: ForumTopicPage["authorIdentityKind"];
   isPinned: boolean;
   isSolved: boolean;
   isClosed: boolean;
@@ -54,6 +56,7 @@ export function projectAdminTopic(topic: ForumTopicPage, permissions: {
     title: topic.title,
     section: topic.section,
     authorName: topic.authorName,
+    authorIdentityKind: topic.authorIdentityKind,
     isPinned: topic.isPinned,
     isSolved: topic.isSolved,
     isClosed: topic.isClosed,
@@ -73,6 +76,7 @@ export function projectAdminTopic(topic: ForumTopicPage, permissions: {
       id: post.id,
       authorId: post.authorId,
       authorName: post.authorName,
+      authorIdentityKind: post.authorIdentityKind,
       authorImage: post.authorImage ?? null,
       parentPostId: post.parentPostId,
       createdAt: new Date(post.createdAt).toISOString(),
