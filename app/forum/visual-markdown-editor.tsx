@@ -264,13 +264,33 @@ function leafForSourceOffset(root: HTMLElement, offset: number, preferEnd: boole
   return preferEnd ? candidates[candidates.length - 1]! : candidates[0]!;
 }
 
+function visibleInlineBoundary(
+  root: HTMLElement, sourceOffset: number, side: "start" | "end",
+): { leaf: HTMLElement; offset: number } | null {
+  const key = side === "start" ? "sourceStart" : "sourceEnd";
+  for (const inline of root.querySelectorAll<HTMLElement>('[data-source-inline="true"]')) {
+    if (Number(inline.dataset[key]) !== sourceOffset) continue;
+    // A complete visual selection owns the Markdown delimiters, but its DOM
+    // boundaries must still point to the text inside those delimiters.
+    const leaves = inline.querySelectorAll<HTMLElement>('[data-visual-text="true"]');
+    const leaf = leaves[side === "start" ? 0 : leaves.length - 1];
+    if (!leaf) continue;
+    const offset = Number(leaf.dataset[key]);
+    if (Number.isSafeInteger(offset)) return { leaf, offset };
+  }
+  return null;
+}
+
 export function restoreVisualDomSelection(
   root: HTMLElement,
   markdown: string,
   selection: EditorSelection,
 ): boolean {
-  const startLeaf = leafForSourceOffset(root, selection.start, false);
-  const endLeaf = leafForSourceOffset(root, selection.end, true);
+  const crossesText = selection.start !== selection.end;
+  const startInline = crossesText ? visibleInlineBoundary(root, selection.start, "start") : null;
+  const endInline = crossesText ? visibleInlineBoundary(root, selection.end, "end") : null;
+  const startLeaf = startInline?.leaf ?? leafForSourceOffset(root, selection.start, false);
+  const endLeaf = endInline?.leaf ?? leafForSourceOffset(root, selection.end, true);
   if (!startLeaf || !endLeaf) return false;
 
   const point = (leaf: HTMLElement, sourceOffset: number) => {
@@ -282,8 +302,8 @@ export function restoreVisualDomSelection(
     const visual = sourceOffsetToVisualOffset(raw, text, sourceOffset - start);
     return visual === null ? null : domPointAtTextOffset(leaf, visual);
   };
-  const start = point(startLeaf, selection.start);
-  const end = point(endLeaf, selection.end);
+  const start = point(startLeaf, startInline?.offset ?? selection.start);
+  const end = point(endLeaf, endInline?.offset ?? selection.end);
   if (!start || !end) return false;
 
   const domRange = document.createRange();
