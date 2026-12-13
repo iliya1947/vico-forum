@@ -70,7 +70,7 @@ export function AdminTopicView({
         <span aria-current="page"><bdi dir="auto">{titlePresentation.content}</bdi></span>
       </nav>
       <div id="admin-topic-heading"><TopicTitlePresentation presentation={titlePresentation} as="h2"/></div>
-      <p>{t("startedBy", { author: topic.authorName })}</p>
+      <p>{t("startedBy", { author: topic.authorIdentityKind === "deleted" ? t("deletedUser") : topic.authorName })}</p>
       <div className="admin-topic-status">
         {topic.isPinned ? <span>{t("pinnedHeading")}</span> : null}
         {topic.isSolved ? <span>{t("solved")}</span> : null}
@@ -128,7 +128,7 @@ export function AdminTopicView({
             ].filter(Boolean).join(" ")}>
               <header className="topic-message-author">
                 <Link className="topic-message-profile-link" to={forumProfilePath(locale, post.authorId)}>
-                  <strong dir="auto">{post.authorName}</strong>
+                  <strong dir="auto">{post.authorIdentityKind === "deleted" ? t("deletedUser") : post.authorName}</strong>
                 </Link>
                 {post.id === original?.id ? <strong className="original-question-label">{t("originalQuestion")}</strong> : null}
                 {post.id === topic.bestAnswerPostId ? <strong className="best-answer-label">{t("bestAnswer")}</strong> : null}
