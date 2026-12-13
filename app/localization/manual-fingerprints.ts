@@ -1387,6 +1387,10 @@ export const reviewedCommonFingerprints = {
   adminInDevelopment: "f127d366a81dd11826f4935eb6392190fa9c285df5c6206fe0a818504adba764",
   adminOverviewIntro: "5c4259ac94a706623076b85599048b4091ea3552bb9193f8dc1936bbe6b5df37",
 
+  publicationUnconfirmed: "2cf091e922326ab274a2a097110ef1799f997e2a912f2865774d6f60e20ebbde",
+  publicationConflict: "55362cfb0a7b82c8c6488ad802b6c56e81d9c0765955f355101123a6ef872ff1",
+  publicationReplayConflict: "c75c9b02d60d93e8f1af027eac79c1e8c8c899fc94d4325769f5720d7c58d040",
+  publicationActorChanged: "fb885c12ca25de0b953a04ed0af7397516e893ce0c9718c10d1ae4c75c50e350",
   forumWriteError_unexpected: "1faa421142d7ef4d5b4b3aff1fba78aa4460b3679e8eac26268e488e9d470628",
   postEditConflict: "889f7a33e4618f9bc8631e60c7e55dcf11f6fa750d0bcdaa18c73acf8610485c",
   authLinkGoogle: "7854e43eb5cffd52810b7cc500b8dcc0ee91aab952d8fd1e7ea06d288b508423",

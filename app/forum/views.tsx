@@ -1176,7 +1176,7 @@ export function HelpSolutionsView({
     currentAction && "operation" in currentAction && currentAction.operation === "helpSimilarQuestions"
       ? currentAction
       : undefined;
-  const mutationError = currentAction && "error" in currentAction ? currentAction.error : undefined;
+  const mutationError = currentAction && "error" in currentAction ? currentAction : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
@@ -1411,7 +1411,7 @@ export function HelpSolutionsView({
 
             {mutationError ? (
               <p className="forum-write-alert" role="alert">
-                {t(`forumWriteError_${mutationError}`)}
+                {t(mutationError.publicationNotice ?? `forumWriteError_${mutationError.error}`)}
               </p>
             ) : null}
 
@@ -2205,7 +2205,7 @@ export function SectionView({
 
           {currentCreateAction?.error && (
             <p className="forum-write-alert" role="alert">
-              {t(`forumWriteError_${currentCreateAction.error}`)}
+              {t(currentCreateAction.publicationNotice ?? `forumWriteError_${currentCreateAction.error}`)}
             </p>
           )}
 
@@ -2443,6 +2443,9 @@ export function TopicView({
   const forumWriteError = actionData && "error" in actionData && (!("operation" in actionData) || actionData.operation === "postEdit")
     ? actionData.error
     : null;
+  const publicationNotice = actionData && "publicationNotice" in actionData ? actionData.publicationNotice : undefined;
+  const editConflictNotice = actionData && "operation" in actionData && actionData.operation === "postEdit"
+    && "completedOperationId" in actionData && actionData.completedOperationId ? "publicationReplayConflict" : "postEditConflict";
   const canParticipate = canReply && !topic.duplicateOf && !topic.isClosed;
   const canShowOwnTopicTools =
     (canManageSolution && !canManageAnySolution && !topic.isSolved && !topic.duplicateOf)
@@ -2988,10 +2991,10 @@ export function TopicView({
           <ComplaintSubmissionForm key={JSON.stringify([watchActorId, topic.id])} accountId={watchActorId} locale={locale} topicId={topic.id} revisionId={topic.title.id} />
         )}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
-        {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (
+        {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(publicationNotice ?? (forumWriteError === "conflict" && actionData && (
           ("operation" in actionData && actionData.operation === "postEdit")
           || ("intent" in actionData && actionData.intent === "editPost"))
-          ? "postEditConflict" : `forumWriteError_${forumWriteError}`)}</p>}
+          ? editConflictNotice : `forumWriteError_${forumWriteError}`))}</p>}
 
         {topic.isClosed ? (
           <div className="topic-closed-notice" role="status">

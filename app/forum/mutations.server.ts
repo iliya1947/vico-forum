@@ -7,6 +7,7 @@ import {
   ForumEntityNotFoundError,
   ForumPublicationContentLimitError,
   ForumStateConflictError,
+  ForumPublicationReplayConflictError,
   ForumTopicClosedError,
   ForumVisibilityReasonError,
 } from "../../db/forum-repository";
@@ -20,7 +21,9 @@ import { authorizationForRequest } from "../authorization/request-context";
 import type { PermissionKey } from "../authorization/catalog";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 
-export interface ForumMutationError { intent?: "editPost"; error: "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "conflict" | "topicClosed" | "rateLimited" | "unavailable" | "unexpected" }
+export type PublicationNotice = "publicationUnconfirmed" | "publicationConflict" | "publicationReplayConflict" | "publicationActorChanged";
+
+export interface ForumMutationError { publicationNotice?: PublicationNotice; intent?: "editPost"; error: "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "conflict" | "topicClosed" | "rateLimited" | "unavailable" | "unexpected" }
 
 export type TopicBookmarkActionResult = { operation: "topicBookmark" } & (
   | { ok: true; topicId: string; actorId: string; bookmarked: boolean }
@@ -110,9 +113,10 @@ export function forumMutationGuard(request: Request, context: RouterContextProvi
 }
 
 /** A stale editor expectation is never used as authority to select the actor. */
-export function editorIdentityGuard(form: FormData, context: RouterContextProvider) {
+export function editorIdentityGuard(form: FormData, context: RouterContextProvider, publication = false) {
   if (form.has("editorActorId") && form.get("editorActorId") !== authSessionForRequest(context)?.user.id) {
     return data<ForumMutationError>({ error: "conflict",
+      ...(publication ? { publicationNotice: "publicationActorChanged" as const } : {}),
       ...(form.get("intent") === "editPost" ? { intent: "editPost" as const } : {}),
     }, { status: 409, headers: { "Cache-Control": "private, no-store" } });
   }
@@ -132,6 +136,7 @@ export async function runForumMutation<T>(
   request: Request,
   context: RouterContextProvider,
   operation: (writer: ReturnType<typeof forumWriterForRequest>, authorId: string) => Promise<T>,
+  kind?: "publication",
 ) {
   const denied = forumMutationGuard(request, context);
   if (denied) return denied;
@@ -148,13 +153,24 @@ export async function runForumMutation<T>(
     if (error instanceof ForumEntityNotFoundError) return mutationFailure("notFound", 404);
     if (error instanceof ForumAuthorizationError || error instanceof UserMeasureRestrictedError) return mutationFailure("forbidden", 403);
     if (error instanceof ForumTopicClosedError) return mutationFailure("topicClosed", 409);
-    if (error instanceof ForumStateConflictError || error instanceof ConcurrentRevisionError) return mutationFailure("conflict", 409);
+    if (error instanceof ForumStateConflictError || error instanceof ConcurrentRevisionError) {
+      if (kind === "publication") return data<ForumMutationError>({
+        error: "conflict", publicationNotice: error instanceof ForumPublicationReplayConflictError
+          ? "publicationReplayConflict" : "publicationConflict",
+      }, {status: 409, headers: {"Cache-Control": "private, no-store"}});
+      return mutationFailure("conflict", 409);
+    }
     if (error instanceof ForumWriteRateLimitError) {
       return mutationFailure("rateLimited", 429, {
         "Retry-After": String(Math.max(1, Math.ceil(error.retryAfterMs / 1_000))),
       });
     }
-    if (error instanceof ForumStorageUnavailableError) return mutationFailure("unavailable", 503);
+    if (error instanceof ForumStorageUnavailableError) {
+      if (kind === "publication") return data<ForumMutationError>({
+        error: "unavailable", publicationNotice: "publicationUnconfirmed",
+      }, {status: 503, headers: {"Cache-Control": "private, no-store"}});
+      return mutationFailure("unavailable", 503);
+    }
     throw error;
   }
 }
