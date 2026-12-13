@@ -149,10 +149,8 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
       <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" readOnly={!decision.ready} rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.busy||decision.held} onClick={()=>{
-       if(decision.busy||decision.held)return;
-       if(decision.error==="conflict")decision.reset();
-       setReviewedVersion(item.version);
+      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={!decision.ready||decision.busy||decision.held} onClick={()=>{
+       if(decision.acceptRefreshedBaseline())setReviewedVersion(item.version);
       }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
       <button type="submit" disabled={!decision.ready||stale||decision.busy||decision.held}>{t("complaintReviewResolve")}</button>
      </decision.Form>}

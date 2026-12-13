@@ -74,8 +74,20 @@ export function useComplaintCommand(scope:string,mode:"staff"|"participant"="sta
   // Never reread controls or replace expectedVersion on an explicit replay.
   dispatch(current.id,current.packet,true);
  }
+ function acceptRefreshedBaseline(){
+  if(!ready||!eligible||busy||inFlight.current||held)return false;
+  // The original request was definitely refused. Acknowledging a reviewed
+  // baseline starts no write; retire the attempt together with its reply.
+  // In particular, never clear a refusal on replay of an uncertain write.
+  if(current&&!current.replay&&error){
+   setAttempt(null);
+   setNotSent(false);
+   fetcher.reset();
+  }
+  return true;
+ }
  return {ready,mounted,busy,held,notSent,unconfirmed,eligible,canRetry,retry,editor,
-  activate:()=>setActivated(true),submit,acknowledged,error,reset:fetcher.reset,Form:fetcher.Form,participant:mode==="participant"};
+  activate:()=>setActivated(true),submit,acknowledged,error,acceptRefreshedBaseline,Form:fetcher.Form,participant:mode==="participant"};
 }
 
 export function CommandNotice({command}:{command:ReturnType<typeof useComplaintCommand>}){

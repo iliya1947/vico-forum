@@ -227,7 +227,11 @@ Notes are append-only and permitted after resolution. Decisions store a single
 `confirmed | not-confirmed` result separately from administrative measures;
 Package 5 adds transactional initial Decision result notifications; sanctions are never triggered. Decision drafts keep the reviewed
 version until a deliberate acknowledgement of a changed Case, and form retries
-retain their operation nonce.
+retain their operation nonce. After a definite first-attempt refusal, accepting
+a newly reviewed Case version retires that attempt and its response together.
+It keeps the draft and sends nothing; the next deliberate submission has a
+fresh operation ID. An uncertain write, including one whose replay was refused,
+cannot be replaced this way.
 
 The Note, Decision, priority, participant Appeal and Resolve Appeal submit controls
 require a ready client handler. Admitted staff forms prepare on mount; the
