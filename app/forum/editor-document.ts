@@ -536,32 +536,41 @@ function* proseSurfaces(source: string, start = 0): Generator<{ source: string; 
   }
 }
 
-// Empty paragraphs have no mdast node. Plan a real source slot after the whole
-// directed block and before its neighbour, never at the end of its visible leaf.
-function directedGap(source: string, node: PositionedNode, documentEnd: boolean, fallbackEol = "\n") {
+// mdast omits empty paragraphs. Read complete lines in this one prose gap:
+// each pair of separators can expose one Auto input, provided enough EOLs
+// remain to keep the following prose (two) or technical boundary (one) intact.
+function directedGap(source: string, node: PositionedNode, documentEnd: boolean) {
   const range = nodeRange(node);
   if (!range || node.type !== "paragraph" || !node.data?.hProperties?.dir) return null;
-  const tail = source.slice(range.end);
-  const horizontal = tail.match(/^[ \t]*/u)![0].length;
-  const gapStart = range.end + horizontal;
-  const rest = source.slice(gapStart);
-  const eol = rest.match(/^\r?\n/u)?.[0] ?? source.slice(0, gapStart).match(/(\r?\n)[^\n]*$/u)?.[1] ?? fallbackEol;
-  const left = /^(\r?\n)?(\r?\n)?/u.exec(rest)!;
-  const at = gapStart + left[0].length;
-  const addLeft = eol.repeat(2 - Number(!!left[1]) - Number(!!left[2]));
-  const right = source.slice(at);
-  // Preserve indentation of the next nonempty line, including custom blocks.
-  const blank = /^[ \t]*(?=\r?\n|$)/u.exec(right)?.[0] ?? "";
-  const rightEols = /^(?:[ \t]*\r?\n){0,2}/u.exec(right)![0].split("\n").length - 1;
-  const need = /^[ \t\r\n]*$/u.test(right) ? (documentEnd ? 0 : 1) : 2;
-  const addRight = eol.repeat(Math.max(0, need - rightEols));
-  return { at, insert: addLeft + addRight, caret: at + addLeft.length, blank };
+  const rows: Array<EditorSelection & { eol: string }> = [];
+  const line = /[ \t]*(\r?\n|$)/uy;
+  line.lastIndex = range.end;
+  let terminal = false;
+  for (;;) {
+    const start = line.lastIndex;
+    const match = line.exec(source);
+    if (!match) break; // indentation of following content is not ours
+    const eol = match[1]!;
+    rows.push({ start, end: line.lastIndex - eol.length, eol });
+    if (!eol) { terminal = true; break; }
+  }
+  if (!rows.length) return null;
+  const count = rows.length - Number(terminal);
+  const reserve = terminal ? (documentEnd ? 0 : 1) : 2;
+  const leaves: EditorSelection[] = [];
+  for (let index = 2; index <= count - reserve; index += 2) {
+    const { start, end } = rows[index]!;
+    leaves.push({ start, end });
+  }
+  // If the first slot is not present yet, reuse its existing whole EOLs.
+  const left = Math.min(count, 2);
+  const insertAt = left ? rows[left - 1]!.end + rows[left - 1]!.eol.length : rows[0]!.end;
+  return { leaves, insertAt, missing: Math.max(0, 2 + reserve - count), eol: rows[0]!.eol };
 }
 
-/** The source alone owns this input position (including across Undo/Redo). */
-export function directedBlankLeaf(source: string, node: PositionedNode, documentEnd: boolean): EditorSelection | null {
-  const gap = directedGap(source, node, documentEnd);
-  return gap && !gap.insert ? { start: gap.caret, end: gap.caret + gap.blank.length } : null;
+/** The source alone owns these input positions, including across Undo/Redo. */
+export function directedBlankLeaves(source: string, node: PositionedNode, documentEnd: boolean): EditorSelection[] {
+  return directedGap(source, node, documentEnd)?.leaves ?? [];
 }
 
 function isDirectedBlankInput(markdown: string, { start, end }: EditorSelection): boolean {
@@ -570,10 +579,8 @@ function isDirectedBlankInput(markdown: string, { start, end }: EditorSelection)
     const base = surface.start;
     if (start < base || end > base + surface.source.length) continue;
     const root = parseForumMarkdown(surface.source) as PositionedNode;
-    if (root.children?.some(node => {
-      const leaf = directedBlankLeaf(surface.source, node, base + surface.source.length === markdown.length);
-      return leaf && start === base + leaf.start && end === base + leaf.end;
-    })) return true;
+    if (root.children?.some(node => directedBlankLeaves(surface.source, node, base + surface.source.length === markdown.length)
+      .some(leaf => start === base + leaf.start && end === base + leaf.end))) return true;
   }
   return false;
 }
@@ -588,17 +595,36 @@ function splitDirectedEnd(markdown: string, selection: EditorSelection): EditorS
     const root = parseForumMarkdown(surface.source) as PositionedNode;
     function inspect(node: PositionedNode, direct: boolean): EditorSnapshot | null | undefined {
       const range = nodeRange(node);
-      if (range && (end < range.start || local > range.end)) return;
+      const intersects = range && end >= range.start && local <= range.end;
       if (range && node.data?.hProperties?.dir) {
-        if (!direct || node.type !== "paragraph" || local !== end) return null;
-        let last = node.children?.at(-1);
-        while (last && ["strong", "emphasis", "delete"].includes(last.type)) last = last.children?.at(-1);
-        if (last?.type !== "text" || nodeRange(last)?.end !== local) return null;
-        const fallbackEol = markdown.slice(0, base).match(/(\r?\n)[^\n]*$/u)?.[1] ?? "\n";
-        const gap = directedGap(surface.source, node, base + surface.source.length === markdown.length, fallbackEol)!;
-        const at = base + gap.at, caret = base + gap.caret;
-        return { markdown: markdown.slice(0, at) + gap.insert + markdown.slice(at), selection: { start: caret, end: caret } };
+        const documentEnd = base + surface.source.length === markdown.length;
+        const gap = direct && directedGap(surface.source, node, documentEnd);
+        const slot = gap && gap.leaves.find(leaf => end >= leaf.start && local <= leaf.end);
+        if (!intersects && !slot) return;
+        if (!gap || local !== end) return null;
+        let slotIndex = 0, at = gap.insertAt, count = gap.missing;
+        if (slot) {
+          if (local !== slot.end) return null;
+          // Split this exact blank leaf at its end. This inserts a new slot
+          // even if there is already another empty paragraph to its right.
+          slotIndex = gap.leaves.indexOf(slot) + 1;
+          at = slot.end;
+          count = 2;
+        } else {
+          let last = node.children?.at(-1);
+          while (last && ["strong", "emphasis", "delete"].includes(last.type)) last = last.children?.at(-1);
+          if (last?.type !== "text" || nodeRange(last)?.end !== local) return null;
+        }
+        const eol = gap.eol || markdown.slice(0, base + at).match(/(\r?\n)[^\n]*$/u)?.[1] || "\n";
+        const insert = eol.repeat(count);
+        const updated = surface.source.slice(0, at) + insert + surface.source.slice(at);
+        const target = directedBlankLeaves(updated, node, documentEnd)[slotIndex];
+        if (!target) return null; // Never focus an unrenderable source coordinate.
+        const caret = base + target.start;
+        return { markdown: markdown.slice(0, base + at) + insert + markdown.slice(base + at),
+          selection: { start: caret, end: caret } };
       }
+      if (range && !intersects) return;
       for (const child of node.children ?? []) {
         const result = inspect(child, false);
         if (result !== undefined) return result;

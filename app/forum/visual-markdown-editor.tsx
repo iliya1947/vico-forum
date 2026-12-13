@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { directedBlankLeaf, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
+import { directedBlankLeaves, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
@@ -645,10 +645,9 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
             position: { start: { offset: start }, end: { offset: end } } }],
         });
         const documentEnd = !spoilerBody && index === segments.length - 1;
-        const children = (root.children ?? []).flatMap(node => {
-          const leaf = directedBlankLeaf(segment.source, node, documentEnd);
-          return leaf ? [node, blankParagraph(leaf.start, leaf.end)] : [node];
-        });
+        const children = (root.children ?? []).flatMap(node => [node,
+          ...directedBlankLeaves(segment.source, node, documentEnd).map(leaf => blankParagraph(leaf.start, leaf.end)),
+        ]);
         if (emptySource) children.push(blankParagraph(0, blankEnd));
         else if (emptyParagraph && children.at(-1) === root.children?.at(-1)) {
           children.push(blankParagraph(offset, offset));
