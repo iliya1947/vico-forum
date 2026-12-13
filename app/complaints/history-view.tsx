@@ -26,6 +26,11 @@ export function ComplaintResolvedHistoryList({locale,history}:{locale:string;his
   </nav>}
  </div>;
 }
+function historicalPriorityLabel(priority:ComplaintTimelineEvent["priorityOverride"]){
+ if(priority===null)return "complaintPriorityAutomatic";
+ if(priority===1||priority===2||priority===3)return `complaintPriority${priority}` as const;
+ throw new Error("Invalid historical complaint priority");
+}
 export function ComplaintTimelineEventItem({event}:{event:ComplaintTimelineEvent}){
  const {t}=useTranslation("common");
  const label=event.kind==="submitted"?t("complaintReviewReports"):
@@ -44,7 +49,7 @@ export function ComplaintTimelineEventItem({event}:{event:ComplaintTimelineEvent
   {event.noteBody?<p dir="auto">{event.noteBody}</p>:null}
   {event.decisionOutcome?<p>{event.decisionOutcome==="confirmed"?t("complaintReviewConfirmed"):t("complaintReviewNotConfirmed")}</p>:null}
   {event.reasoning?<p dir="auto">{event.reasoning}</p>:null}
-  {event.kind==="priority-changed"?<p>{event.priorityOverride??t("complaintPriorityAutomatic")}</p>:null}
+  {event.kind==="priority-changed"?<p>{t(historicalPriorityLabel(event.priorityOverride))}</p>:null}
   {(event.kind==="appealed"||event.kind==="appeal-resolved")&&
     (event.appealSide==="author"||event.appealSide==="reporter")&&event.appealOrdinal!==null?
     <p>{t(event.appealSide==="author"?"complaintHistoryAppealSideAuthor":"complaintHistoryAppealSideReporter")}
