@@ -39,7 +39,6 @@ import { mentionTokenAtCaret, mentionProfileLink, type MentionToken } from "./me
 import { forumProfilePath } from "./paths";
 import {
   VisualMarkdownEditor,
-  escapeVisualMarkdownText,
   restoreVisualDomSelection,
   visualDomSelection,
 } from "./visual-markdown-editor";
@@ -633,13 +632,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function updateVisualText(
       range: EditorSelection,
-      text: string,
+      source: string,
       selectionAfter?: EditorSelection,
     ) {
       const next = editVisualText(
         historyRef.current,
         range,
-        escapeVisualMarkdownText(text),
+        source,
         selectionAfter,
       );
       if (!next) { switchAuthoring("advanced"); return; }
@@ -1153,7 +1152,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             }
           }
           if (disabled || publicationPending) return;
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          const auxiliaryInput = event.target instanceof Element
+            && !!event.target.closest(".markdown-editor-find, .markdown-editor-language");
+          if (!auxiliaryInput && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             const form = editorRef.current?.closest("form");
             if (!form || !publicationReady) return;
@@ -1176,6 +1177,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             openFind(event.target instanceof HTMLElement ? event.target : textareaRef.current);
             return;
           }
+          // Toolbar inputs have their own native editing/Undo and no publication form owner.
+          if (auxiliaryInput) return;
           if (key === "b" || key === "i" || key === "k") {
             event.preventDefault();
             if (key === "b") replaceSelection("**", "**", 2);

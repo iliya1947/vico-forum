@@ -30,7 +30,7 @@ interface VisualEditorProps {
   disabled?: boolean;
   onTextEdit(
     range: EditorSelection,
-    value: string,
+    source: string,
     selectionAfter?: EditorSelection,
   ): void;
   onSelection(selection: EditorSelection | null): void;
@@ -46,7 +46,21 @@ interface VisualEditorProps {
   onPasteFallback(): void;
 }
 
-export function escapeVisualMarkdownText(value: string): string {
+interface InlineTextEdges { leading: boolean; trailing: boolean }
+
+function escapeVisualMarkdownText(value: string, edges?: InlineTextEdges): string {
+  // A raw space next to an emphasis delimiter changes its flanking rules.
+  // Standard character references retain these literal characters without
+  // making them delimiter whitespace in the Markdown source.
+  if (edges?.leading || edges?.trailing) {
+    const leading = edges.leading ? value.match(/^[\p{Zs}\t]+/u)?.[0] ?? "" : "";
+    const rest = value.slice(leading.length);
+    const trailing = edges.trailing ? rest.match(/[\p{Zs}\t]+$/u)?.[0] ?? "" : "";
+    if (leading || trailing) {
+      const references = (text: string) => [...text].map(char => "&#" + char.charCodeAt(0) + ";").join("");
+      return references(leading) + escapeVisualMarkdownText(rest.slice(0, rest.length - trailing.length)) + references(trailing);
+    }
+  }
   // Use the same literal-text escaping rule for visual typing and plain paste:
   // a leading #, >, list marker or rule must not silently become Markdown syntax.
   if (/^(?: {1,3}\t| {4}|\t)/u.test(value)) {
@@ -309,7 +323,7 @@ function sourceRange(node: VisualNode): EditorSelection | null {
 }
 
 function VisualTextLeaf({
-  text, range, raw, sourceGap, disabled, onTextEdit, onSelection, onInsertParagraph, onJoinParagraph,
+  text, range, raw, sourceGap, disabled, inlineEdges, onTextEdit, onSelection, onInsertParagraph, onJoinParagraph,
   resolveSurfaceSelection,
 }: {
   text: string;
@@ -317,6 +331,7 @@ function VisualTextLeaf({
   range: EditorSelection;
   raw: string;
   disabled: boolean;
+  inlineEdges: InlineTextEdges;
   onTextEdit: VisualEditorProps["onTextEdit"];
   onSelection: VisualEditorProps["onSelection"];
   onInsertParagraph: VisualEditorProps["onInsertParagraph"];
@@ -376,10 +391,10 @@ function VisualTextLeaf({
         const selection = window.getSelection();
         const domRange = selection?.rangeCount ? selection.getRangeAt(0) : null;
         const offsets = domRange ? visualSelectionOffsets(event.currentTarget, domRange, event.currentTarget.textContent ?? "") : null;
-        const escaped = escapeVisualMarkdownText(next);
+        const escaped = escapeVisualMarkdownText(next, inlineEdges);
         const afterStart = offsets ? visualOffsetToSourceOffset(escaped, next, offsets.start) : null;
         const afterEnd = offsets ? visualOffsetToSourceOffset(escaped, next, offsets.end) : null;
-        onTextEdit(range, next, afterStart === null || afterEnd === null ? undefined : {
+        onTextEdit(range, escaped, afterStart === null || afterEnd === null ? undefined : {
           start: range.start + afterStart,
           end: range.start + afterEnd,
         });
@@ -414,13 +429,18 @@ function VisualTextLeaf({
 }
 
 function VisualNodeView({
-  node, markdown, disabled, baseOffset, ...actions
-}: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number } & Pick<
+  node, markdown, disabled, baseOffset, inlineContent = [], ...actions
+}: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number; inlineContent?: EditorSelection[] } & Pick<
 VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onJoinParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
   const { t } = useTranslation("common");
+  const first = node.children?.[0], last = node.children?.at(-1);
+  const firstRange = first && sourceRange(first), lastRange = last && sourceRange(last);
+  const childInline = firstRange && lastRange && ["strong", "emphasis", "delete"].includes(node.type)
+    ? [...inlineContent, { start: firstRange.start, end: lastRange.end }] : inlineContent;
   const children = node.children?.map((child, index) =>
-    <VisualNodeView key={index} node={child} markdown={markdown} disabled={disabled} baseOffset={baseOffset} {...actions} />,
+    <VisualNodeView key={index} node={child} markdown={markdown} disabled={disabled} baseOffset={baseOffset}
+      inlineContent={childInline} {...actions} />,
   );
   switch (node.type) {
     case "root": return <>{children}</>;
@@ -486,7 +506,11 @@ VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagr
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
         text={prefix + (node.value ?? "") + suffix} raw={markdown.slice(range.start, range.end)} sourceGap={node.sourceGap}
-        range={{ start: range.start + baseOffset, end: range.end + baseOffset }} disabled={disabled} {...actions}
+        range={{ start: range.start + baseOffset, end: range.end + baseOffset }} disabled={disabled}
+        inlineEdges={{
+          leading: inlineContent.some(bounds => bounds.start === parsedRange.start),
+          trailing: inlineContent.some(bounds => bounds.end === parsedRange.end),
+        }} {...actions}
       />;
     }
     default: {
