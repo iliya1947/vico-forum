@@ -2540,9 +2540,12 @@ function TopicSurface({
   const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
   const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
   useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
-  const replyScope = editorRead.scope;
+  const replyScope = editorRead.owner;
   const titleOpener = useRef<HTMLButtonElement>(null);
   const [titleDraft, setTitleDraft] = useState<{scope:string; text:string; revisionId:string; dirty:boolean} | null>(null);
+  // Remove the actual old state, not just its form: A → B → A may never
+  // resurrect a title draft or leave a valid new owner's opener suppressed.
+  if (titleDraft && (titleDraft.scope!==replyScope || !editorRead.admitted || editorRead.phase==="denied")) setTitleDraft(null);
   const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
@@ -2620,6 +2623,7 @@ function TopicSurface({
   const replyPublicationRef = useRef<{
     topicId: string;
     scope: string;
+    readScope: string;
     parentPostId: string | null;
     existingPostIds: Set<string>;
   } | null>(null);
@@ -2643,11 +2647,11 @@ function TopicSurface({
     if (!freshReplyRefusal || navigation.state !== "idle") return;
     lastReplyRefusal.current = actionData;
     if (forumWriteError === "topicClosed") setClosedReplyResponseVersion(topic.closureVersion);
-    if (forumWriteError==="forbidden" || forumWriteError==="topicClosed" || forumWriteError==="unauthenticated") editorRead.begin("reply",forumWriteError);
+    if (forumWriteError==="forbidden" || forumWriteError==="topicClosed" || forumWriteError==="unauthenticated") editorRead.begin("reply",forumWriteError,replyPublicationRef.current?.readScope);
   }, [freshReplyRefusal, navigation.state, actionData, forumWriteError, topic.closureVersion, editorRead]);
   const closedReplyErrorActive = forumWriteError === "topicClosed"
     && (closedReplyResponseVersion === null || closedReplyResponseVersion === topic.closureVersion);
-  const replyPublicationAllowed = canParticipate && !closedReplyErrorActive && !freshReplyRefusal && !editorRead.masked;
+  const replyPublicationAllowed = editorRead.admitted && canParticipate && !closedReplyErrorActive && !freshReplyRefusal && !editorRead.masked;
   const headerSessionStamp = useHeaderAuthSessionStamp();
   const mountedTopicIdRef = useRef(topic.id);
 
@@ -2740,10 +2744,11 @@ function TopicSurface({
     replyPublicationRef.current = {
       topicId: topic.id,
       scope: replyScope,
+      readScope: editorRead.scope,
       parentPostId: typeof parent === "string" && parent ? parent : null,
       existingPostIds: new Set(topic.posts.map((post) => post.id)),
     };
-  }, [navigation.state, navigation.formData, replyScope, topic.id, topic.posts]);
+  }, [navigation.state, navigation.formData, replyScope, editorRead.scope, topic.id, topic.posts]);
 
   useEffect(() => {
     const pending = replyPublicationRef.current;
@@ -3090,10 +3095,10 @@ function TopicSurface({
           </nav>
         ) : null}
         </>}
-        {(!editorRead.masked || editorRead.retainLocal) && titleDraft?.scope===editorRead.scope && headerActorId && <TopicTitleEditor
-          key={editorRead.scope} topicId={topic.id} actorId={headerActorId} locale={locale}
+        {(!editorRead.masked || editorRead.retainLocal) && titleDraft?.scope===replyScope && headerActorId && <TopicTitleEditor
+          key={replyScope} topicId={topic.id} actorId={headerActorId} locale={locale}
           title={topic.title} canEdit={canEditOwnTitle} draft={titleDraft} editorRead={editorRead}
-          onChange={next => setTitleDraft({...next,scope:editorRead.scope})}
+          onChange={next => setTitleDraft({...next,scope:replyScope})}
           onClose={() => {setTitleDraft(null); requestAnimationFrame(()=>titleOpener.current?.focus());}}/>}
         {!editorRead.masked && <>
         {orderedPosts.length === 0 ? (
@@ -3297,8 +3302,8 @@ function TopicSurface({
                       <div className="topic-question-heading">
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
-                          {headerActorId && canEditOwnTitle && !titleDraft && <button type="button" ref={titleOpener} onClick={() => {
-                            setTitleDraft({scope:editorRead.scope,text:topic.title.originalContent,revisionId:topic.title.id,dirty:false});
+                          {editorRead.admitted && headerActorId && canEditOwnTitle && !titleDraft && <button type="button" ref={titleOpener} onClick={() => {
+                            setTitleDraft({scope:replyScope,text:topic.title.originalContent,revisionId:topic.title.id,dirty:false});
                           }}>{t("topicTitleEdit")}</button>}
                           {titleGenerationUnit && (
                             <div className="topic-generation-status">
@@ -3581,6 +3586,7 @@ function TopicSurface({
               replyPublicationRef.current = {
                 topicId: topic.id,
                 scope: replyScope,
+                readScope: editorRead.scope,
                 parentPostId: activeReplyTarget?.postId ?? null,
                 existingPostIds: new Set(topic.posts.map(post => post.id)),
               };

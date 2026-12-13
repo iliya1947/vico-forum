@@ -13,24 +13,26 @@ export function TopicTitleEditor({ topicId, actorId, locale, title, canEdit, dra
 }) {
   const {t}=useTranslation("common");
   const fetcher=useFetcher<TopicTitleEditResult|ForumMutationError>();
-  const submitted=useRef(false), input=useRef<HTMLInputElement>(null);
+  const submitted=useRef<string|null>(null), input=useRef<HTMLInputElement>(null);
   const pending=fetcher.state!=="idle";
   const error=fetcher.data && "error" in fetcher.data ? fetcher.data.error:null;
   const needsRead=error==="conflict" || error==="unauthenticated" || error==="forbidden";
   useLayoutEffect(()=>{input.current?.focus();},[]);
   useLayoutEffect(()=>{
     if (pending || !submitted.current || !fetcher.data) return;
-    submitted.current=false;
+    const submittedScope=submitted.current;
+    submitted.current=null;
     if ("ok" in fetcher.data && fetcher.data.ok) onClose();
-    else if(needsRead) editorRead.begin("title",error);
+    else if(needsRead) editorRead.begin("title",error,submittedScope);
   },[pending,fetcher.data,error,needsRead,editorRead,onClose]);
   const fresh=!!editorRead.fresh && editorRead.purpose==="title";
-  const needsBaseline=error==="conflict" || (fresh && title.id!==draft.revisionId);
-  const canWrite=canEdit && !editorRead.masked && !pending && (!needsRead || fresh) && !needsBaseline;
+  const needsBaseline=error==="conflict" || title.id!==draft.revisionId;
+  const canAdopt=canEdit && editorRead.admitted && !editorRead.masked && (!needsRead || fresh);
+  const canWrite=canAdopt && !pending && !needsBaseline;
   const hideOriginal=(editorRead.masked || !canEdit) && !draft.dirty;
   return <div className="topic-title-editor"><fetcher.Form method="post" action={forumTopicPath(locale,topicId)}
     aria-label={t("topicTitleEdit")} aria-busy={pending}
-    onSubmit={e=>{if(!canWrite || submitted.current)e.preventDefault();else submitted.current=true;}}>
+    onSubmit={e=>{if(!canWrite || submitted.current)e.preventDefault();else submitted.current=editorRead.scope;}}>
     <input type="hidden" name="intent" value="editTopicTitle"/>
     <input type="hidden" name="titleReadback" value="separate"/>
     <input type="hidden" name="expectedRevisionId" value={draft.revisionId}/>
@@ -39,10 +41,10 @@ export function TopicTitleEditor({ topicId, actorId, locale, title, canEdit, dra
       readOnly={hideOriginal} value={hideOriginal?"":draft.text}
       onChange={e=>onChange({...draft,text:e.target.value,dirty:true})}/></label>
     {error && <p role="alert">{t(error==="conflict"?"topicTitleEditConflict":`forumWriteError_${error}`)}</p>}
-    {needsBaseline && fresh && canEdit && <div><p dir="auto">{title.originalContent}</p>
-      <button type="button" disabled={pending} onClick={()=>{onChange({...draft,revisionId:title.id});fetcher.reset();}}>{t("topicTitleEditUseCurrent")}</button></div>}
+    {needsBaseline && canAdopt && <div><p dir="auto">{title.originalContent}</p>
+      <button type="button" disabled={pending} onClick={()=>{onChange({...draft,revisionId:title.id});editorRead.acceptTitleBaseline();fetcher.reset();}}>{t("topicTitleEditUseCurrent")}</button></div>}
     <div className="topic-title-editor-actions">
       <button type="submit" disabled={!canWrite || !draft.text.trim()}>{t("postEditSave")}</button>
-      <button type="button" disabled={pending} onClick={onClose}>{t("postEditCancel")}</button>
+      <button type="button" disabled={pending} onClick={()=>{editorRead.acceptTitleBaseline();onClose();}}>{t("postEditCancel")}</button>
     </div></fetcher.Form></div>;
 }
