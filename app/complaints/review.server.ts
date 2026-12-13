@@ -1,3 +1,4 @@
+import { MAX_ATTENTION_PAGE } from "../forum/attention-page-limit";
 import {ComplaintInputError} from "../../db/complaints-domain";
 import type {ReviewCase, ReviewPages} from "./review-contract";
 export const reviewHeaders={"Cache-Control":"private, no-store"};
@@ -8,7 +9,7 @@ export function reviewPages(url:string):ReviewPages {
  const parse=(key:keyof ReviewPages)=>{
   const value=query.get(key);
   if(value===null)return 0;
-  if(!/^(0|[1-9]\d{0,4})$/.test(value)||Number(value)>10000)throw new ComplaintInputError("invalid review page");
+  if(!/^(0|[1-9]\d{0,4})$/.test(value)||Number(value)>MAX_ATTENTION_PAGE)throw new ComplaintInputError("invalid review page");
   return Number(value);
  };
  return {reports:parse("reports"),notes:parse("notes"),evidence:parse("evidence"),context:parse("context")};

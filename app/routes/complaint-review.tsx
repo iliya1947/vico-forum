@@ -1,3 +1,4 @@
+import { ComplaintActivityBoundary } from "../complaints/queue-view";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import {data,useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
 import {registryForRequest} from "../localization/request-context";
@@ -70,5 +71,8 @@ export async function action({request,params,context}:{request:Request;params:{c
   return data({ok:true as const,intent,operationId},{headers:reviewHeaders});
  }catch(error){return complaintCommandFailure(error);}
 }
-export default function ComplaintReviewRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintReviewView key={JSON.stringify([data.accountId,data.item.id])} {...data}/>;}
+export default function ComplaintReviewRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintActivityBoundary key={JSON.stringify([data.accountId,data.item.id])}
+  accountId={data.accountId} locale={data.locale} caseId={data.item.id} active={data.item.state==="open"}>
+  <ComplaintReviewView {...data}/>
+</ComplaintActivityBoundary>;}
 export const ErrorBoundary=ForumRouteError;

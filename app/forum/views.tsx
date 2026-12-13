@@ -17,6 +17,7 @@ import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { ForumAttachmentDisplay } from "./attachment-presentation";
 import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
+import { AttentionNextPage } from "./attention-next-page";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
@@ -1683,7 +1684,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
               </li>)}</ul>
               {(complaintAppeals.page>0||complaintAppeals.hasMore)?<nav aria-label={t("attentionCasePagination")} className="attention-case-pagination">
                 {complaintAppeals.page>0?<Link to={pathFor(mode,group,complaintAppeals.page-1)}>{t("attentionCasePrevious")}</Link>:null}
-                {complaintAppeals.hasMore?<Link to={pathFor(mode,group,complaintAppeals.page+1)}>{t("attentionCaseNext")}</Link>:null}
+                <AttentionNextPage page={complaintAppeals.page} hasMore={complaintAppeals.hasMore} link={next=>pathFor(mode,group,next)}/>
               </nav>:null}
             </div>
           ) : mode==="complaints" && group==="group3" && complaintHistory ? (
@@ -1714,7 +1715,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
             <nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
               {queue.page > 0 ? <Link to={pathFor(mode, group, queue.page - 1)}>{t("attentionCasePrevious")}</Link> : null}
               <span>{queue.page + 1}</span>
-              {queue.hasMore ? <Link to={pathFor(mode, group, queue.page + 1)}>{t("attentionCaseNext")}</Link> : null}
+              <AttentionNextPage page={queue.page} hasMore={queue.hasMore} link={next=>pathFor(mode,group,next)}/>
             </nav>
           ) : mode === "security" && group === "attachments" && securityQueue
             && (securityQueue.page > 0 || securityQueue.hasMore) ? (
@@ -1723,9 +1724,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
                 ? <Link to={pathFor(mode, group, securityQueue.page - 1)}>{t("attentionCasePrevious")}</Link>
                 : null}
               <span>{securityQueue.page + 1}</span>
-              {securityQueue.hasMore
-                ? <Link to={pathFor(mode, group, securityQueue.page + 1)}>{t("attentionCaseNext")}</Link>
-                : null}
+              <AttentionNextPage page={securityQueue.page} hasMore={securityQueue.hasMore} link={next=>pathFor(mode,group,next)}/>
             </nav>
           ) : null}
         </section>
