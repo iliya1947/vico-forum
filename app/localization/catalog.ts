@@ -960,6 +960,8 @@ export const canonicalEnglishCatalog = {
     measuresPendingFirst: message("measuresPendingFirst", "Go to the first page of appeals", "Return to the first page after visiting an empty pending appeals page."),
     measuresPendingOpen: message("measuresPendingOpen", "Review appeal", "AP-10 measures: measuresPendingOpen."),
     measuresPendingMore: message("measuresPendingMore", "Next pending appeals", "AP-10 measures: measuresPendingMore."),
+    measuresChooseDuration: message("measuresChooseDuration", "Choose a duration", "Placeholder before the administrator chooses the duration of a new measure."),
+    measuresExpiryPreparing: message("measuresExpiryPreparing", "Wait for the duration controls to load. If they remain unavailable, enable JavaScript and reload.", "Why submission of a measure with an expiry is not ready.", [], ["JavaScript"]),
     measuresDurationMode: message("measuresDurationMode", "Duration", "AP-10 measures: measuresDurationMode."),
     measuresDurationHour: message("measuresDurationHour", "1 hour", "AP-10 measures: measuresDurationHour."),
     measuresDurationDay: message("measuresDurationDay", "1 day", "AP-10 measures: measuresDurationDay."),

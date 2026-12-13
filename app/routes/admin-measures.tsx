@@ -3,7 +3,7 @@ import { data, redirect, useActionData, useLoaderData, type RouterContextProvide
 import { userMeasuresForRequest } from "../measures/request-context";
 import {
   requireMeasureManager, measurePrivateHeaders, measureResponseError, measureActionError, measureFailure,
-  measureFormText, measureFormRestrictions, measureTargetId, measureOptionalInstant, readMeasureForm,
+  measureFormText, measureFormRestrictions, measureTargetId, measureFormExpiry, readMeasureForm,
 } from "../measures/routes.server";
 import { AdminMeasuresIndex } from "../measures/views";
 import { ForumRouteError } from "../forum/ui";
@@ -57,7 +57,7 @@ export async function action({request,params,context}:{
     if (measureFormText(form,"expectedActorId")!==actorId) return measureFailure("conflict",409);
     const result=await userMeasuresForRequest(context).create({
       id:measureFormText(form,"measureId"),actorId,targetUserId:measureTargetId(measureFormText(form,"targetId")),
-      reason:measureFormText(form,"reason"),expiresAt:measureOptionalInstant(form),
+      reason:measureFormText(form,"reason"),expiresAt:measureFormExpiry(form),
       restrictions:measureFormRestrictions(form),
     });
     return redirect(administrativeRoutingForRequest(context).admin.measure(params.locale??"en",result.id),

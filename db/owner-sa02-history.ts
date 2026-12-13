@@ -268,9 +268,12 @@ function readRow(row:HistoryRow):OwnerHistoryEntry {
     throw new Error("Owner History source payload invariant failed");
   const native=(NATIVE_HISTORY_ORIGINS as readonly string[]).includes(row.origin);
   const operational=row.origin==="operational-event";
+  const attachment=row.origin==="attachment-evidence";
+  if(attachment&&!checkExactAt(row.exact_recorded_at))throw new Error("Invalid attachment evidence recording time");
   if(operational&&row.exact_recorded_at!==null&&!checkExactAt(row.exact_recorded_at))throw new Error("Invalid operational recording time");
   return {origin:row.origin,id:row.source_id,
-    occurredAt:native||operational?row.exact_at:row.at.toISOString(),recordedAt:operational?row.exact_recorded_at:native?row.exact_at:row.recorded_at?.toISOString()??null,
+    occurredAt:native||operational||attachment?row.exact_at:row.at.toISOString(),
+    recordedAt:operational||attachment?row.exact_recorded_at:native?row.exact_at:row.recorded_at?.toISOString()??null,
     monitorKeys:row.scopes,kind:row.kind,source:row.source,quality:row.quality,
     values:row.details};
 }
