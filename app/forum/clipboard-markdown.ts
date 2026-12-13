@@ -1,7 +1,7 @@
 import { parseTableCellMarkdown } from "./table-code";
-import { inlineCodeMarkdown, textareaMarkdown } from "./editor-document";
+import { clipboardProseEndInput, inlineCodeMarkdown, textareaMarkdown, visualClipboardBlockRange, type EditorSelection } from "./editor-document";
 import { parseForumMarkdown } from "../markdown-syntax";
-import { segmentTechnicalMarkdown, serializeTable } from "./technical-markdown";
+import { segmentTechnicalMarkdown, serializeTable, spreadsheetToMarkdown } from "./technical-markdown";
 
 const tick = String.fromCharCode(96);
 
@@ -27,12 +27,16 @@ function textAsMarkdown(value: string, rawCodeLines?: ReadonlySet<number>): stri
       .replace(/\{:vico-dir=(?:ltr|rtl)\}/gu, "\\$&")
       .replace(/^:::spoiler(?=[ \t]|$)/u, "\\:::spoiler")
       .replace(/^:::[ \t]*$/u, "\\$&");
-    // Neutralize marker punctuation, not the digits of an ordered marker.
-    return literal.replace(/^([ \t]{0,3})(#{1,6}|[>+\-=]|\d+[.)])(?=\s|$)/u,
-      (_, indent: string, marker: string) => indent + marker.slice(0, -1) + "\\" + marker.slice(-1))
-      .replace(/^([ \t]{0,3})(-{2,}|={2,})(?=\s|$)/u,
-        (_, indent: string, rule: string) => indent + "\\" + rule);
+    return quoteClipboardBlockMarker(literal);
   }).join("\n");
+}
+
+/** Neutralize the marker, not the digits of an ordered marker. */
+export function quoteClipboardBlockMarker(line: string): string {
+  return line.replace(/^([ \t]{0,3})(#{1,6}|[>+\-=]|\d+[.)])(?=\s|$)/u,
+    (_, indent: string, marker: string) => indent + marker.slice(0, -1) + "\\" + marker.slice(-1))
+    .replace(/^([ \t]{0,3})(-{2,}|={2,})(?=\s|$)/u,
+      (_, indent: string, rule: string) => indent + "\\" + rule);
 }
 
 // Clipboard prose uses compact paragraph spacing, but fenced code created from
@@ -83,6 +87,7 @@ function decodeClipboardHtml(html: string): { fragment: ClipboardHtmlFragment | 
   let hasPre = false;
   let lists = 0;
   let breaks = 0;
+  const listMarkers = new WeakMap<Element, string>();
   function plain(element: Node): string {
     return element.textContent ?? "";
   }
@@ -129,8 +134,14 @@ function decodeClipboardHtml(html: string): { fragment: ClipboardHtmlFragment | 
       return "";
     }
     lists++;
+    // Adjacent same-kind HTML lists are separate even when copied together.
+    // Generate different standard delimiters before CommonMark can merge them.
+    const previous = element.previousElementSibling;
+    const prior = previous?.tagName === element.tagName ? listMarkers.get(previous) : undefined;
+    const delimiter = ordered ? (prior === "." ? ")" : ".") : (prior === "-" ? "+" : "-");
+    listMarkers.set(element, delimiter);
     return "\n\n" + items.map((item, i) => {
-      const marker = ordered ? String(start + i) + ". " : "- ";
+      const marker = ordered ? String(start + i) + delimiter + " " : delimiter + " ";
       const indent = " ".repeat(marker.length);
       return marker + children(item).trim().replace(/\n/gu, "\n" + indent);
     }).join("\n") + "\n\n";
@@ -164,7 +175,9 @@ function decodeClipboardHtml(html: string): { fragment: ClipboardHtmlFragment | 
     }
     const inner = () => children(element);
     if (["b", "strong"].includes(name)) return "**" + inner() + "**";
-    if (["em", "i"].includes(name)) return "_" + inner() + "_";
+    // Asterisks preserve emphasis when the clipboard fragment is inserted
+    // between letters, unlike intraword underscore delimiters.
+    if (["em", "i"].includes(name)) return "*" + inner() + "*";
     if (name === "s" || name === "del") return "~~" + inner() + "~~";
     if (name === "code") {
       explicitCode = true;
@@ -200,8 +213,8 @@ export type VisualClipboardPlan =
   | { kind: "ignore" }
   | { kind: "blocked" }
   | { kind: "plain"; text: string; fallback: boolean }
-  | { kind: "spreadsheet"; text: string }
-  | { kind: "rich"; source: string; captionAsText: boolean };
+  | { kind: "spreadsheet"; table: string; target: EditorSelection }
+  | { kind: "rich"; source: string; captionAsText: boolean; inputOffset?: number; target: EditorSelection };
 
 /** Compare only structures wholly owned by the insertion, not its neighbours. */
 function clipboardStructure(markdown: string, start: number, end: number) {
@@ -221,7 +234,7 @@ function clipboardStructure(markdown: string, start: number, end: number) {
       });
     }
   }
-  return { lists, breaks, startsList: ast.children[0]?.type === "list", endsList: ast.children.at(-1)?.type === "list" };
+  return { lists, breaks, clipboardBlock: ast.children.length > 1 || ast.children.some(node => node.type !== "paragraph") };
 }
 
 function separateClipboardBlocks(source: string, before: string, after: string, startBlock: boolean, endBlock: boolean) {
@@ -232,24 +245,76 @@ function separateClipboardBlocks(source: string, before: string, after: string, 
     + (endBlock && after ? eol.repeat(2 - following) : "");
 }
 
-// CommonMark separates adjacent lists by marker kind, not by blank-line count.
-// Change only generated top-level markers, never surrounding source or list labels.
-function alternateClipboardListMarkers(source: string): string {
-  const markers: Array<{ index: number; value: string }> = [];
-  for (const node of parseForumMarkdown(source).children) {
-    if (node.type !== "list") continue;
-    for (const item of node.children) {
-      const at = item.position?.start.offset;
-      if (at === undefined) continue;
-      const marker = /^(\d{1,9})([.)])(?=\s)/u.exec(source.slice(at));
-      if (node.ordered && marker) markers.push({ index: at + marker[1]!.length, value: marker[2] === "." ? ")" : "." });
-      else if (!node.ordered && /^[-+*](?=\s)/u.test(source.slice(at))) {
-        markers.push({ index: at, value: source[at] === "-" ? "+" : "-" });
+/** Place an editable paragraph after a technical block without consuming
+ * the original suffix. The first two EOLs lead to its input slot; the
+ * following separator keeps a neighbouring block or spoiler closer intact. */
+export function technicalClipboardTail(block: string, after: string, eol: string) {
+  const at = block.length + 2 * eol.length;
+  const retained = after.match(/^(?:\r?\n)*/u)?.[0] ?? "";
+  const retainedLines = retained.match(/\n/gu)?.length ?? 0;
+  const reserve = after.length === 0 ? 0 : retained.length === after.length ? 1 : 2;
+  return { source: block + eol.repeat(2 + Math.max(0, reserve - retainedLines)), inputOffset: at };
+}
+
+// Only the first and last inserted top-level lists can merge with a neighbour.
+// Try the standard markers for those boundaries, without rewriting the rest.
+function* clipboardListAlternatives(source: string): Generator<string> {
+  const children = parseForumMarkdown(source).children;
+  type Mark = { index: number; marker: string };
+  const ends: Mark[][][] = [];
+  const seen = new Set<string>();
+  const isOrdered = (i: number) => {
+    const node = children[i];
+    return node?.type === "list" && !!node.ordered;
+  };
+  for (const index of new Set([0, children.length - 1])) {
+    const edge = children[index];
+    if (edge?.type !== "list") continue;
+    let left = index, right = index;
+    if (edge.ordered) {
+      // There are only two ordered delimiters: changing one list in an
+      // adjacent ordered chain forces the entire chain to alternate.
+      while (isOrdered(left - 1)) left--;
+      while (isOrdered(right + 1)) right++;
+    }
+    const group = left + ":" + right;
+    if (seen.has(group)) continue;
+    seen.add(group);
+    const original: Mark[] = [];
+    for (let i = left; i <= right; i++) {
+      const node = children[i];
+      if (node?.type !== "list") continue;
+      for (const item of node.children) {
+        const start = item.position?.start.offset;
+        if (start === undefined) continue;
+        const token = (node.ordered ? /^(\d{1,9})([.)])(?=\s)/u : /^()([-+*])(?=\s)/u)
+          .exec(source.slice(start));
+        if (token) original.push({ index: start + token[1]!.length, marker: token[2]! });
       }
     }
+    if (!original.length) continue;
+    ends.push(edge.ordered
+      ? [original.map(mark => ({ ...mark, marker: mark.marker === "." ? ")" : "." }))]
+      : ["-", "+", "*"].filter(marker => marker !== original[0]!.marker)
+        .map(marker => original.map(mark => ({ ...mark, marker }))));
   }
-  return markers.reverse().reduce((value, marker) =>
-    value.slice(0, marker.index) + marker.value + value.slice(marker.index + 1), source);
+  const replace = (edits: readonly Mark[]) => {
+    const parts: string[] = [];
+    let consumed = 0;
+    for (const { index, marker } of [...edits].sort((a, b) => a.index - b.index)) {
+      parts.push(source.slice(consumed, index), marker);
+      consumed = index + 1;
+    }
+    return parts.concat(source.slice(consumed)).join("");
+  };
+  for (const group of ends) {
+    for (const choice of group) yield replace(choice);
+  }
+  if (ends.length === 2) {
+    for (const first of ends[0]!) {
+      for (const last of ends[1]!) yield replace([...first, ...last]);
+    }
+  }
 }
 
 /** Select a representation before replacing anything in the document. */
@@ -264,16 +329,36 @@ export function planVisualClipboard(
   // Do not replace a captioned table with another clipboard flavor that may omit its caption.
   if (decoded?.hasTableCaption && !rich?.markdown) return { kind: "blocked" };
   if (rich?.markdown && (!tabularPlain || rich.explicitCode || rich.lists || rich.breaks || rich.captionAsText)) {
-    const before = markdown.slice(0, selection.start);
-    const after = markdown.slice(selection.end);
-    const original = rich.lists || rich.breaks ? clipboardStructure(rich.markdown, 0, rich.markdown.length) : null;
-    const startsCode = rich.hasPre && /^`{3,}\n/u.test(rich.markdown);
-    const endsCode = rich.hasPre && /\n`{3,}$/u.test(rich.markdown);
-    const place = (value: string) => separateClipboardBlocks(value, before, after,
-      startsCode || !!original?.startsList || rich.captionAsText,
-      endsCode || !!original?.endsList || rich.captionAsText);
-    let source = place(rich.markdown);
-    if (original) {
+    const original = clipboardStructure(rich.markdown, 0, rich.markdown.length);
+    const segments = segmentTechnicalMarkdown(rich.markdown);
+    const isBlock = rich.hasPre || segments.some(segment => segment.kind !== "prose") || original.clipboardBlock;
+    const target = isBlock ? visualClipboardBlockRange(markdown, selection) : selection;
+    if (!target) return { kind: "blocked" };
+    const before = markdown.slice(0, target.start);
+    const after = markdown.slice(target.end);
+    // Touching code delimiters become one run. Do not absorb a neighbouring
+    // protected inline code span into the clipboard fragment.
+    const trailingEscapes = before.endsWith(tick) ? before.slice(0, -1).match(/\\+$/u)?.[0].length ?? 0 : 0;
+    if (!isBlock && rich.explicitCode && ((before.endsWith(tick) && trailingEscapes % 2 === 0
+      && rich.markdown.startsWith(tick)) || (rich.markdown.endsWith(tick) && after.startsWith(tick)))) {
+      return { kind: "blocked" };
+    }
+    const inputEol = markdown.match(/\r?\n/u)?.[0] ?? "\n";
+    const place = (value: string) => {
+      const last = segmentTechnicalMarkdown(value).at(-1);
+      const leafEnd = last?.kind === "prose" ? clipboardProseEndInput(last.source) : undefined;
+      const proseEnd = last && leafEnd !== undefined ? last.span.start + leafEnd : undefined;
+      const atRightParagraphBoundary = !after || /^(?:(?:\r?\n){2}|(?:\r?\n)$)/u.test(after);
+      const needsSlot = proseEnd === undefined && (isBlock || (rich.explicitCode && atRightParagraphBoundary));
+      const separated = separateClipboardBlocks(value, before, after, isBlock, isBlock && !needsSlot);
+      if (needsSlot) return technicalClipboardTail(separated, after, inputEol);
+      // A block fragment may end inside a visible link/strong label, not
+      // at the closing source delimiter or after its separator.
+      const inputOffset = proseEnd === undefined ? undefined : separated.indexOf(value) + proseEnd;
+      return { source: separated, inputOffset };
+    };
+    let placed = place(rich.markdown);
+    if (rich.lists || rich.breaks) {
       const keepsStructure = (insert: string) => {
         const joined = clipboardStructure(before + insert + after, before.length, before.length + insert.length);
         return JSON.stringify(joined.lists) === JSON.stringify(original.lists) && joined.breaks === rich.breaks;
@@ -282,15 +367,25 @@ export function planVisualClipboard(
         ? { kind: "plain", text: plain, fallback: true } : { kind: "blocked" };
       // A terminal HTML br has no CommonMark hard-break equivalent.
       if (original.lists.length !== rich.lists || original.breaks !== rich.breaks) return fallback;
-      if (!keepsStructure(source)) {
-        const alternative = original.lists.length ? place(alternateClipboardListMarkers(rich.markdown)) : source;
-        if (alternative === source || !keepsStructure(alternative)) return fallback;
-        source = alternative;
+      if (!keepsStructure(placed.source)) {
+        if (!original.lists.length) return fallback;
+        let alternative: ReturnType<typeof place> | undefined;
+        for (const candidate of clipboardListAlternatives(rich.markdown)) {
+          const attempt = place(candidate);
+          if (keepsStructure(attempt.source)) { alternative = attempt; break; }
+        }
+        if (!alternative) return fallback;
+        placed = alternative;
       }
     }
-    return { kind: "rich", source, captionAsText: rich.captionAsText };
+    return { kind: "rich", ...placed, target, captionAsText: rich.captionAsText };
   }
-  if (tabularPlain) return { kind: "spreadsheet", text: plain };
+  if (tabularPlain) {
+    const table = spreadsheetToMarkdown(plain);
+    if (!table) return { kind: "plain", text: plain, fallback: true };
+    const target = visualClipboardBlockRange(markdown, selection);
+    return target ? { kind: "spreadsheet", table, target } : { kind: "blocked" };
+  }
   return plain ? { kind: "plain", text: plain, fallback: !!html } : { kind: "blocked" };
 }
 

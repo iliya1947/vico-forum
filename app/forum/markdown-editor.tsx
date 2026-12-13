@@ -1,3 +1,4 @@
+import { isEditorCompositionKey } from "./editor-keyboard";
 import {
   forwardRef,
   useEffect,
@@ -42,10 +43,10 @@ import {
   restoreVisualDomSelection,
   visualDomSelection,
 } from "./visual-markdown-editor";
-import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
+import { addTableDimension, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
 import { TableCellSourceDialog } from "./visual-table-cell";
 import { useHeaderAuthUser, useHeaderAuthSessionStamp } from "../auth/auth-controls";
-import { clipboardPlainToMarkdown } from "./clipboard-markdown";
+import { technicalClipboardTail, clipboardPlainToMarkdown } from "./clipboard-markdown";
 import { useEditorAttachments, type AddInlineImage } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 
@@ -90,11 +91,6 @@ interface PendingSelection extends EditorSelection {
 }
 
 type EditorMode = "write" | "preview" | "split";
-
-function isEditorCompositionKey(event: KeyboardEvent): boolean {
-  // Browser keyboard events may use the legacy IME key code around composition boundaries.
-  return event.isComposing || event.keyCode === 229;
-}
 
 function normalizedCodeLanguage(value: string): string {
   return value.trim().replace(/[^a-z0-9_+.#-]/giu, "").slice(0, 32);
@@ -634,6 +630,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       range: EditorSelection,
       source: string,
       selectionAfter?: EditorSelection,
+      restoreAfterProjection = false,
     ) {
       const next = editVisualText(
         historyRef.current,
@@ -645,6 +642,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       historyRef.current = next;
       visualSelectionRef.current = next.current.selection;
       visualSelectionKnownRef.current = true;
+      if (restoreAfterProjection) pendingVisualSelectionRef.current = next.current.selection;
       setSnapshot(historyRef.current.current);
     }
 
@@ -652,10 +650,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       range: EditorSelection,
       replacement: string,
       historyBefore: EditorSelection = range,
+      inputOffset = replacement.length,
     ) {
       if (range.start < 0 || range.end > value.length || range.end < range.start) return false;
       const next = value.slice(0, range.start) + replacement + value.slice(range.end);
-      const after = { start: range.start + replacement.length, end: range.start + replacement.length };
+      const after = { start: range.start + inputOffset, end: range.start + inputOffset };
       historyRef.current = recordEditorEdit(historyRef.current, next, historyBefore, after);
       if (authoringMode === "simple") {
         pendingVisualSelectionRef.current = after;
@@ -676,15 +675,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setSnapshot(historyRef.current.current);
     }
 
-    function pasteSpreadsheet(range: EditorSelection, text: string) {
-      const converted = spreadsheetToMarkdown(text);
-      if (!converted) {
-        if (replaceSourceRange(range, clipboardPlainToMarkdown(text, { markdown: value, selection: range }))) {
-          setPasteNotice("fallback");
-        }
-        return;
-      }
-      replaceSourceRange(range, "\n\n" + converted + "\n\n");
+    function pasteSpreadsheet(range: EditorSelection, table: string, historyBefore: EditorSelection = range) {
+      const eol = value.match(/\r?\n/u)?.[0] ?? "\n";
+      const plan = technicalClipboardTail(eol.repeat(2) + table, value.slice(range.end), eol);
+      replaceSourceRange(range, plan.source, historyBefore, plan.inputOffset);
     }
 
     function insertTechnicalBlock(text: string) {
@@ -1345,8 +1339,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 if (!source) { setPasteNotice("error"); return; }
                 if (replaceSourceRange(range, source) && fallback) setPasteNotice("fallback");
               }}
-              onPasteRich={(range, source, captionAsText) => {
-                if (replaceSourceRange(range, source) && captionAsText) setPasteNotice("caption");
+              onPasteRich={(range, source, captionAsText, inputOffset, historyBefore) => {
+                if (replaceSourceRange(range, source, historyBefore, inputOffset) && captionAsText) setPasteNotice("caption");
               }}
               onPasteFallback={() => setPasteNotice("error")}
             />

@@ -1,11 +1,12 @@
+import { isEditorCompositionKey } from "./editor-keyboard";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { visibleProseBlocks, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
+import { visibleProseBlocks, includeVisualWhitespace, inlineEditorContinuation, spoilerBlankLeaf, hasTrailingProseSeparator, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
-import { clipboardPlainToMarkdown, planVisualClipboard } from "./clipboard-markdown";
+import { clipboardPlainToMarkdown, planVisualClipboard, quoteClipboardBlockMarker } from "./clipboard-markdown";
 
 const visualSpellcheckContext = createContext(true);
 
@@ -32,6 +33,7 @@ interface VisualEditorProps {
     range: EditorSelection,
     source: string,
     selectionAfter?: EditorSelection,
+    restoreAfterProjection?: boolean,
   ): void;
   onSelection(selection: EditorSelection | null): void;
   onInsertParagraph(selection: EditorSelection | null): void;
@@ -40,9 +42,9 @@ interface VisualEditorProps {
   onReplaceRange(range: EditorSelection, source: string): void;
   onOpenCellSource: OpenCellSource;
   onTableDimension(table: MarkdownTable, dimension: "row" | "column"): void;
-  onPasteTable(range: EditorSelection, plain: string): void;
+  onPasteTable(range: EditorSelection, table: string, historyBefore?: EditorSelection): void;
   onPastePlain(range: EditorSelection, plain: string, fallback?: boolean): void;
-  onPasteRich(range: EditorSelection, source: string, captionAsText: boolean): void;
+  onPasteRich(range: EditorSelection, source: string, captionAsText: boolean, inputOffset?: number, historyBefore?: EditorSelection): void;
   onPasteFallback(): void;
 }
 
@@ -81,7 +83,10 @@ function escapeVisualMarkdownText(value: string, edges?: InlineTextEdges): strin
  * Browsers may split contentEditable text into several adjacent text nodes on paste.
  * Offsets use UTF-16 units, matching JavaScript/Markdown source span indices.
  */
-function visualSelectionOffsets(element: HTMLElement, selection: Range, text: string): EditorSelection | null {
+function visualSelectionOffsets(element: HTMLElement,
+  selection: Pick<Range, "startContainer" | "endContainer" | "startOffset" | "endOffset">,
+  text: string,
+): EditorSelection | null {
   if (element.textContent !== text || !element.contains(selection.startContainer)
     || !element.contains(selection.endContainer)) return null;
   const from = document.createRange();
@@ -162,6 +167,55 @@ export function sourceOffsetToVisualOffset(raw: string, text: string, sourceOffs
   if (!boundaries) return null;
   const visual = boundaries.findIndex((offset) => offset === sourceOffset);
   return visual >= 0 ? visual : null;
+}
+
+/** A visual leaf may contain existing Markdown soft line endings. Escape
+ * only the actual native edit, not the untouched line endings or references. */
+function preserveMultilineLeafEdit(raw: string, previous: string, native: string, edges?: InlineTextEdges,
+  touched?: EditorSelection | null,
+) {
+  if (!/[\r\n]/u.test(raw) || !/[\r\n]/u.test(previous)) return null;
+  const boundaries = sourceVisualBoundaries(raw, previous);
+  if (!boundaries) return null;
+  let prefix = 0, suffix = 0;
+  // Some native edits project an untouched soft break as a DOM space.
+  // Never use that equivalence inside the browser's actual edit range.
+  const same = (old: string, updated: string) => old === updated
+    || (!!touched && /[\r\n]/u.test(old) && /^[ \u00a0]$/u.test(updated));
+  const leftLimit = touched?.start ?? previous.length;
+  const rightLimit = previous.length - (touched?.end ?? 0);
+  while (prefix < leftLimit && prefix < previous.length && prefix < native.length
+    && same(previous[prefix]!, native[prefix]!)) prefix++;
+  while (suffix < rightLimit && suffix < previous.length - prefix && suffix < native.length - prefix
+    && same(previous[previous.length - 1 - suffix]!, native[native.length - 1 - suffix]!)) suffix++;
+  while (prefix > 0 && boundaries[prefix] === null) prefix--;
+  while (suffix > 0 && boundaries[previous.length - suffix] === null) suffix--;
+  const start = boundaries[prefix], end = boundaries[previous.length - suffix];
+  if (start == null || end == null) return null;
+  const inserted = native.slice(prefix, native.length - suffix).replace(/[\r\n]+/gu, " ");
+  // CommonMark omits indentation at the start of a soft line. Encode
+  // only newly typed leading whitespace so it still owns a visual offset.
+  const lineStartSpace = start > 0 && /[\r\n]/u.test(raw[start - 1]!)
+    ? inserted.match(/^[ \t]+/u)?.[0] ?? "" : "";
+  const projectedSpace = lineStartSpace.replace(/ /gu, "\u00a0");
+  const escaped = [...projectedSpace].map(char => "&#" + char.charCodeAt(0) + ";").join("")
+    + escapeVisualMarkdownText(inserted.slice(lineStartSpace.length), {
+      leading: !!edges?.leading && start === 0,
+      trailing: !!edges?.trailing && end === raw.length,
+    });
+  let source = raw.slice(0, start) + escaped + raw.slice(end);
+  const lineStart = Math.max(source.lastIndexOf("\r", start - 1), source.lastIndexOf("\n", start - 1)) + 1;
+  if (lineStart > 0) {
+    // Removing the first character of a soft line must not uncover a
+    // Markdown heading, quote or list marker in previously literal prose.
+    const line = /^[^\r\n]*/u.exec(source.slice(lineStart))?.[0] ?? "";
+    source = source.slice(0, lineStart) + quoteClipboardBlockMarker(line) + source.slice(lineStart + line.length);
+  }
+  return {
+    text: previous.slice(0, prefix) + projectedSpace + inserted.slice(lineStartSpace.length)
+      + previous.slice(previous.length - suffix),
+    source,
+  };
 }
 
 function leafForDomPoint(root: HTMLElement, node: Node): HTMLElement | null {
@@ -359,6 +413,32 @@ function VisualTextLeaf({
   resolveSurfaceSelection(): EditorSelection | null;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const pendingInputRange = useRef<EditorSelection | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || !/[\r\n]/u.test(raw)) return;
+    const beforeNativeInput = (event: InputEvent) => {
+      const selection = window.getSelection();
+      const target = event.getTargetRanges?.()[0];
+      const currentText = element.textContent ?? "";
+      const exact = target ? visualSelectionOffsets(element, target, currentText) : null;
+      if (exact && (exact.start !== exact.end || !event.inputType.startsWith("delete"))) {
+        pendingInputRange.current = exact;
+        return;
+      }
+      const selected = selection?.rangeCount ? visualSelectionOffsets(element, selection.getRangeAt(0), currentText) : null;
+      if (selected && selected.start === selected.end) {
+        if (event.inputType.endsWith("Backward")) selected.start = Math.max(0, selected.start - 1);
+        if (event.inputType.endsWith("Forward")) selected.end = Math.min(currentText.length, selected.end + 1);
+      }
+      pendingInputRange.current = selected;
+    };
+    element.addEventListener("beforeinput", beforeNativeInput);
+    return () => {
+      pendingInputRange.current = null;
+      element.removeEventListener("beforeinput", beforeNativeInput);
+    };
+  }, [raw]);
   const { t } = useTranslation("common");
   const spellCheck = useContext(visualSpellcheckContext);
   useLayoutEffect(() => {
@@ -407,17 +487,22 @@ function VisualTextLeaf({
       data-source-end={range.end}
       onBeforeInput={reportSelection}
       onInput={(event) => {
-        const next = (event.currentTarget.textContent ?? "").replace(/[\r\n]+/gu, " ");
+        const native = event.currentTarget.textContent ?? "";
+        const touched = pendingInputRange.current;
+        pendingInputRange.current = null;
+        const inputEvent = event.nativeEvent as InputEvent;
+        const multiline = preserveMultilineLeafEdit(raw, text, native, inlineEdges, touched);
+        const next = multiline?.text ?? native.replace(/[\r\n]+/gu, " ");
         const selection = window.getSelection();
         const domRange = selection?.rangeCount ? selection.getRangeAt(0) : null;
-        const offsets = domRange ? visualSelectionOffsets(event.currentTarget, domRange, event.currentTarget.textContent ?? "") : null;
-        const escaped = escapeVisualMarkdownText(next, inlineEdges);
+        const offsets = domRange ? visualSelectionOffsets(event.currentTarget, domRange, native) : null;
+        const escaped = multiline?.source ?? escapeVisualMarkdownText(next, inlineEdges);
         const afterStart = offsets ? visualOffsetToSourceOffset(escaped, next, offsets.start) : null;
         const afterEnd = offsets ? visualOffsetToSourceOffset(escaped, next, offsets.end) : null;
         onTextEdit(range, escaped, afterStart === null || afterEnd === null ? undefined : {
           start: range.start + afterStart,
           end: range.start + afterEnd,
-        });
+        }, !!multiline && next !== native && !inputEvent.isComposing);
       }}
       onSelect={reportSelection}
       onKeyUp={reportSelection}
@@ -425,7 +510,7 @@ function VisualTextLeaf({
       onFocus={reportSelection}
       onKeyDown={(event) => {
         if ((event.key !== "Enter" && event.key !== "Backspace" && event.key !== "Delete")
-          || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+          || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || isEditorCompositionKey(event.nativeEvent)) return;
         const selection = window.getSelection();
         const active = selection?.rangeCount ? selection.getRangeAt(0) : null;
         const currentText = event.currentTarget.textContent ?? "";
@@ -458,10 +543,23 @@ VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagr
   const firstRange = first && sourceRange(first), lastRange = last && sourceRange(last);
   const childInline = firstRange && lastRange && ["strong", "emphasis", "delete"].includes(node.type)
     ? [...inlineContent, { start: firstRange.start, end: lastRange.end }] : inlineContent;
-  const children = node.children?.map((child, index) =>
-    <VisualNodeView key={index} node={child} markdown={markdown} disabled={disabled} baseOffset={baseOffset}
-      inlineContent={childInline} {...actions} />,
-  );
+  const ordinary = node.type === "paragraph" || node.type === "heading";
+  const children = node.children?.flatMap((child, index) => {
+    const previous = ordinary ? node.children?.[index - 1] : undefined;
+    const codeBoundaryKey = "after-code-" + (index - 1);
+    // An empty seam and the first plain text created there occupy the same
+    // component position, so typing/composition does not lose focus.
+    const key = previous?.type === "inlineCode" && child.type === "text"
+      && previous.position?.end.offset === child.position?.start.offset ? codeBoundaryKey : index;
+    const rendered = <VisualNodeView key={key} node={child} markdown={markdown} disabled={disabled} baseOffset={baseOffset}
+      inlineContent={childInline} {...actions} />;
+    const offset = inlineEditorContinuation(previous, child);
+    if (offset === undefined) return [rendered];
+    const seam: VisualNode = { type: "text", value: "",
+      position: { start: { offset }, end: { offset } } };
+    return [<VisualNodeView key={codeBoundaryKey} node={seam} markdown={markdown}
+      disabled={disabled} baseOffset={baseOffset} inlineContent={childInline} {...actions} />, rendered];
+  });
   switch (node.type) {
     case "root": return <>{children}</>;
     case "paragraph": return <p dir={node.data?.hProperties?.dir ?? "auto"}>{children}</p>;
@@ -525,7 +623,8 @@ VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagr
       const prefix = markdown.slice(range.start, parsedRange.start);
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
-        text={prefix + (node.value ?? "") + suffix} raw={markdown.slice(range.start, range.end)} sourceGap={node.sourceGap}
+        text={(prefix + (node.value ?? "") + suffix).replace(/\r\n?/gu, "\n")}
+        raw={markdown.slice(range.start, range.end)} sourceGap={node.sourceGap}
         range={{ start: range.start + baseOffset, end: range.end + baseOffset }} disabled={disabled}
         inlineEdges={{
           leading: inlineContent.some(bounds => bounds.start === parsedRange.start),
@@ -631,7 +730,8 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
     <section ref={surfaceRef} className="markdown-editor-visual post-body" aria-label={t("editorVisualSurface")} data-authoring="simple"
       onKeyDownCapture={(event) => {
         if (!(event.target instanceof Element)
-          || event.target.closest(".markdown-editor-visual") !== event.currentTarget) return;
+          || event.target.closest(".markdown-editor-visual") !== event.currentTarget
+          || isEditorCompositionKey(event.nativeEvent)) return;
         if (event.key.toLowerCase() === "v" && (event.ctrlKey || event.metaKey) && event.shiftKey) {
           forcePlainPasteRef.current = true;
         }
@@ -659,12 +759,15 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         const plan = planVisualClipboard(plain, html, forcePlain, {
           markdown, selection: { start: selected.start - sourceBase, end: selected.end - sourceBase },
         });
+        const sourceRange = (local: EditorSelection): EditorSelection => ({
+          start: local.start + sourceBase, end: local.end + sourceBase,
+        });
         switch (plan.kind) {
           case "ignore": return;
           case "blocked": actions.onPasteFallback(); return;
           case "plain": actions.onPastePlain(selected, plan.text, plan.fallback); return;
-          case "spreadsheet": actions.onPasteTable(selected, plan.text); return;
-          case "rich": actions.onPasteRich(selected, plan.source, plan.captionAsText); return;
+          case "spreadsheet": actions.onPasteTable(sourceRange(plan.target), plan.table, selected); return;
+          case "rich": actions.onPasteRich(sourceRange(plan.target), plan.source, plan.captionAsText, plan.inputOffset, selected); return;
         }
       }}
       onSelect={(event) => reportSurfaceSelection(event.currentTarget)}
@@ -695,7 +798,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         // A separate trailing placeholder remounted on the first native input,
         // dropping focus (and an in-progress composition) onto document.body.
         const emptyParagraph = !spoilerBody && index === segments.length - 1
-          && (!markdown || markdown.endsWith("\n\n"));
+          && (!markdown || hasTrailingProseSeparator(markdown));
         const offset = segment.source.length;
         const emptySource = !(root.children?.length);
         // A blank prose segment starts with a zero-width slot. After typing,
@@ -708,13 +811,12 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
             position: { start: { offset: start }, end: { offset: end } } }],
         });
         const documentEnd = !spoilerBody && index === segments.length - 1;
-        const blocks = visibleProseBlocks(segment.source, root.children ?? [], documentEnd);
+        const blocks = visibleProseBlocks(segment.source, root.children ?? [], documentEnd,
+          segments[index - 1]?.kind === "table");
         const children = blocks.map(block => "slot" in block
           ? blankParagraph(block.slot.start, block.slot.end, true) : block.node);
-        if (emptySource) children.push(blankParagraph(0, blankEnd));
-        else if (emptyParagraph && children.at(-1) === root.children?.at(-1)) {
-          children.push(blankParagraph(offset, offset));
-        }
+        if (emptySource && !children.length) children.push(blankParagraph(0, blankEnd));
+        if (emptyParagraph && children.at(-1) === root.children?.at(-1)) children.push(blankParagraph(offset, offset));
         const renderedRoot = { ...root, children };
         return <VisualNodeView key={index} node={renderedRoot} markdown={segment.source}
           baseOffset={sourceBase + segment.span.start} disabled={disabled}
