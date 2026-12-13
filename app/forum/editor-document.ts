@@ -545,7 +545,7 @@ type ProseSlot = EditorSelection & { leading: EditorSelection[]; collapse: Edito
 // remain to keep the following prose (two) or technical boundary (one) intact.
 function proseGap(source: string, node: PositionedNode, documentEnd: boolean) {
   const range = nodeRange(node);
-  if (!range || node.type !== "paragraph") return null;
+  if (!range || (node.type !== "paragraph" && node.type !== "blockquote")) return null;
   const rows: Array<EditorSelection & { eol: string }> = [];
   const line = /[ \t]*(\r?\n|$)/uy;
   line.lastIndex = range.end;
@@ -748,7 +748,13 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
     for (let index = 1; index < blocks.length; index++) {
       const rightBlock = blocks[index]!, leftBlock = blocks[index - 1]!;
       if ("slot" in leftBlock || "slot" in rightBlock) {
-        const leftEnd = "slot" in leftBlock ? leftBlock.slot.end : paragraphTextEdge(segment.source, leftBlock.node, "end", owned, base, true);
+        let leftNode = "slot" in leftBlock ? undefined : leftBlock.node;
+        // A gap after a quote belongs to the surrounding document, not its
+        // quoted contents. Only use the final editable quoted paragraph as a
+        // caret target; never join through the quote's source marker.
+        while (leftNode?.type === "blockquote" && "slot" in rightBlock) leftNode = leftNode.children?.at(-1);
+        const leftEnd = "slot" in leftBlock ? leftBlock.slot.end : leftNode
+          ? paragraphTextEdge(segment.source, leftNode, "end", owned, base, true) : undefined;
         const rightStart = "slot" in rightBlock ? rightBlock.slot.start : paragraphTextEdge(segment.source, rightBlock.node, "start", owned, base, true);
         if (leftEnd === undefined || rightStart === undefined || local !== (direction === "backward" ? rightStart : leftEnd)) continue;
         // Between two slots, combine their input on one still-editable row.
