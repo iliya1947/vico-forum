@@ -47,7 +47,7 @@ import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, typ
 import { TableCellSourceDialog } from "./visual-table-cell";
 import { useHeaderAuthUser, useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import { clipboardPlainToMarkdown } from "./clipboard-markdown";
-import { useEditorAttachments } from "./editor-attachments";
+import { useEditorAttachments, type AddInlineImage } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 
 export interface MarkdownEditorHandle {
@@ -240,24 +240,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     // Source insertion is synchronous with the paste/picker action. The stable
     // ID is inert Markdown until a verified attachment is present in this scope.
-    function insertImage(id: string, fileName: string) {
-      const source = historyRef.current.current.markdown;
-      const selection = sourceSelection() ?? historyRef.current.current.selection;
-      const start = Math.min(source.length, Math.max(0, selection.start));
-      const end = Math.min(source.length, Math.max(start, selection.end));
-      const alt = fileName.replaceAll("\\", " ").replaceAll("[", " ").replaceAll("]", " ").replace(/[\r\n]/gu, " ").slice(0, 160);
-      const token = `![${alt}](vico-attachment:${id})`;
-      const next = source.slice(0, start) + token + source.slice(end);
-      const after = { start: start + token.length, end: start + token.length };
-      historyRef.current = recordEditorEdit(historyRef.current, next, { start, end }, after);
+    function insertImageBatch(admit: (add: AddInlineImage) => void) {
+      // The upload layer owns admission. The editor owns source/selection for
+      // this synchronous gesture only; later XHR callbacks cannot move it.
+      const initial = historyRef.current;
+      let history = initial;
+      admit((id, fileName) => {
+        const source = history.current.markdown;
+        let selection = history.current.selection;
+        if (history === initial) {
+          if (value !== source || authoringMode !== authoringModeRef.current || previousScopeRef.current !== editorScope) return;
+          if (authoringMode === "advanced") {
+            if (!textareaRef.current || textareaRef.current.value !== textareaMarkdown(source)) return;
+            selection = textareaSourceSelection(source);
+          } else selection = sourceSelection() ?? selection;
+        }
+        const alt = fileName.replaceAll("\\", " ").replaceAll("[", " ").replaceAll("]", " ").replace(/[\r\n]/gu, " ").slice(0, 160);
+        const token = `![${alt}](vico-attachment:${id})`;
+        const caret = selection.start + token.length;
+        history = recordEditorEdit(history, source.slice(0, selection.start) + token + source.slice(selection.end),
+          selection, { start: caret, end: caret });
+      });
+      if (history === initial || historyRef.current !== initial) return;
+      historyRef.current = history;
+      const after = history.current.selection;
       if (authoringMode === "simple") {
         visualSelectionRef.current = after;
         visualSelectionKnownRef.current = true;
         pendingVisualSelectionRef.current = after;
-      } else {
-        pendingSelectionRef.current = after;
-      }
-      setSnapshot(historyRef.current.current);
+      } else pendingSelectionRef.current = after;
+      setSnapshot(history.current);
     }
 
     function removeImage(id: string, recoverable: boolean) {
@@ -322,7 +334,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       allowNewUploads: allowAttachmentUploads,
       publishedAttachments: existingInlineAttachments,
       excludedAttachments,
-      insertImage,
+      insertImageBatch,
       removeImage,
       replaceImage,
     });
@@ -787,8 +799,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setPasteNotice(null);
     }
 
-    function insertVisualParagraph(selection: EditorSelection) {
-      applyVisualStructureEdit(splitVisualParagraph(value, selection), selection);
+    function insertVisualParagraph(selection: EditorSelection | null) {
+      const next = selection && splitVisualParagraph(value, selection);
+      if (!selection || !next) { switchAuthoring("advanced", selection ?? undefined, false); return; }
+      if (next.markdown === value) { restoreVisualSelection(next.selection); return; }
+      applyVisualStructureEdit(next, selection);
     }
 
     function backspaceVisualParagraph(selection: EditorSelection): boolean {

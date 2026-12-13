@@ -528,10 +528,95 @@ interface MarkdownFormattingClearResult {
 
 const CLEARABLE_INLINE_NODE_TYPES = new Set(["strong", "emphasis", "delete", "link"]);
 
+/** Resolve coordinates in the same prose segment that Simple actually renders. */
+function* proseSurfaces(source: string, start = 0): Generator<{ source: string; start: number }> {
+  for (const segment of segmentTechnicalMarkdown(source)) {
+    if (segment.kind === "spoiler") yield* proseSurfaces(segment.body, start + segment.bodyStart);
+    else if (segment.kind === "prose") yield { source: segment.source, start: start + segment.span.start };
+  }
+}
+
+// Empty paragraphs have no mdast node. Plan a real source slot after the whole
+// directed block and before its neighbour, never at the end of its visible leaf.
+function directedGap(source: string, node: PositionedNode, documentEnd: boolean, fallbackEol = "\n") {
+  const range = nodeRange(node);
+  if (!range || node.type !== "paragraph" || !node.data?.hProperties?.dir) return null;
+  const tail = source.slice(range.end);
+  const horizontal = tail.match(/^[ \t]*/u)![0].length;
+  const gapStart = range.end + horizontal;
+  const rest = source.slice(gapStart);
+  const eol = rest.match(/^\r?\n/u)?.[0] ?? source.slice(0, gapStart).match(/(\r?\n)[^\n]*$/u)?.[1] ?? fallbackEol;
+  const left = /^(\r?\n)?(\r?\n)?/u.exec(rest)!;
+  const at = gapStart + left[0].length;
+  const addLeft = eol.repeat(2 - Number(!!left[1]) - Number(!!left[2]));
+  const right = source.slice(at);
+  // Preserve indentation of the next nonempty line, including custom blocks.
+  const blank = /^[ \t]*(?=\r?\n|$)/u.exec(right)?.[0] ?? "";
+  const rightEols = /^(?:[ \t]*\r?\n){0,2}/u.exec(right)![0].split("\n").length - 1;
+  const need = /^[ \t\r\n]*$/u.test(right) ? (documentEnd ? 0 : 1) : 2;
+  const addRight = eol.repeat(Math.max(0, need - rightEols));
+  return { at, insert: addLeft + addRight, caret: at + addLeft.length, blank };
+}
+
+/** The source alone owns this input position (including across Undo/Redo). */
+export function directedBlankLeaf(source: string, node: PositionedNode, documentEnd: boolean): EditorSelection | null {
+  const gap = directedGap(source, node, documentEnd);
+  return gap && !gap.insert ? { start: gap.caret, end: gap.caret + gap.blank.length } : null;
+}
+
+function isDirectedBlankInput(markdown: string, { start, end }: EditorSelection): boolean {
+  if (!/^[ \t]*$/u.test(markdown.slice(start, end)) || !markdown.includes("{:vico-dir=")) return false;
+  for (const surface of proseSurfaces(markdown)) {
+    const base = surface.start;
+    if (start < base || end > base + surface.source.length) continue;
+    const root = parseForumMarkdown(surface.source) as PositionedNode;
+    if (root.children?.some(node => {
+      const leaf = directedBlankLeaf(surface.source, node, base + surface.source.length === markdown.length);
+      return leaf && start === base + leaf.start && end === base + leaf.end;
+    })) return true;
+  }
+  return false;
+}
+
+// undefined: no directed block participates, so preserve existing split semantics.
+// null: a directed selection cannot safely be interpreted as a new paragraph.
+function splitDirectedEnd(markdown: string, selection: EditorSelection): EditorSnapshot | null | undefined {
+  if (!markdown.includes("{:vico-dir=")) return;
+  for (const surface of proseSurfaces(markdown)) {
+    const base = surface.start, local = selection.start - base, end = selection.end - base;
+    if (end < 0 || local > surface.source.length) continue;
+    const root = parseForumMarkdown(surface.source) as PositionedNode;
+    function inspect(node: PositionedNode, direct: boolean): EditorSnapshot | null | undefined {
+      const range = nodeRange(node);
+      if (range && (end < range.start || local > range.end)) return;
+      if (range && node.data?.hProperties?.dir) {
+        if (!direct || node.type !== "paragraph" || local !== end) return null;
+        let last = node.children?.at(-1);
+        while (last && ["strong", "emphasis", "delete"].includes(last.type)) last = last.children?.at(-1);
+        if (last?.type !== "text" || nodeRange(last)?.end !== local) return null;
+        const fallbackEol = markdown.slice(0, base).match(/(\r?\n)[^\n]*$/u)?.[1] ?? "\n";
+        const gap = directedGap(surface.source, node, base + surface.source.length === markdown.length, fallbackEol)!;
+        const at = base + gap.at, caret = base + gap.caret;
+        return { markdown: markdown.slice(0, at) + gap.insert + markdown.slice(at), selection: { start: caret, end: caret } };
+      }
+      for (const child of node.children ?? []) {
+        const result = inspect(child, false);
+        if (result !== undefined) return result;
+      }
+    }
+    for (const child of root.children ?? []) {
+      const result = inspect(child, true);
+      if (result !== undefined) return result;
+    }
+  }
+}
+
 /** Split active inline wrappers before inserting a block boundary. Only the
  * selected source and its crossing delimiters change; no document serialization.
  */
-export function insertVisualParagraph(markdown: string, selection: EditorSelection): EditorSnapshot {
+export function insertVisualParagraph(markdown: string, selection: EditorSelection): EditorSnapshot | null {
+  const directed = splitDirectedEnd(markdown, selection);
+  if (directed !== undefined) return directed;
   const target = validSelection(selection, markdown.length);
   const deletions: EditorSelection[] = [];
   const closings: Array<{ at: number; text: string; depth: number }> = [];
@@ -1057,6 +1142,11 @@ export function editVisualText(
   const { start, end } = range;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
     start < 0 || end < start || end > markdown.length) return null;
+  if (isDirectedBlankInput(markdown, range)) {
+    const next = markdown.slice(0, start) + replacement + markdown.slice(end);
+    const caret = start + replacement.length;
+    return recordEditorEdit(history, next, range, selectionAfter ?? { start: caret, end: caret });
+  }
   const scope = spoilerEditScope(markdown, range);
   if (scope === false) return null;
   let separator = "";

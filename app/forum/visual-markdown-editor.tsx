@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
+import { directedBlankLeaf, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
@@ -31,7 +31,7 @@ interface VisualEditorProps {
     selectionAfter?: EditorSelection,
   ): void;
   onSelection(selection: EditorSelection | null): void;
-  onInsertParagraph(selection: EditorSelection): void;
+  onInsertParagraph(selection: EditorSelection | null): void;
   onBackspaceParagraph(selection: EditorSelection): boolean;
   onEditTechnical(range?: EditorSelection): void;
   onReplaceRange(range: EditorSelection, source: string): void;
@@ -385,7 +385,7 @@ function VisualTextLeaf({
           if (selected && sourceStart === 0 && sourceEnd === 0 && onBackspaceParagraph(selected)) event.preventDefault();
         } else {
           event.preventDefault();
-          onInsertParagraph(selected ?? { start: range.end, end: range.end });
+          onInsertParagraph(selected);
         }
       }}
     />
@@ -640,12 +640,20 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         const slot = spoilerBody && emptySource ? spoilerBlankLeaf(segment.source,
           sourceBase + segment.span.start, actions.spoilerInput) : null;
         const blankEnd = slot ? slot.end - slot.start : offset;
-        const renderedRoot = emptySource ? { ...root, children: [{type: "paragraph", children: [{type: "text",
-          value: segment.source.slice(0, blankEnd),
-          position: {start: {offset: 0}, end: {offset: blankEnd}}} as VisualNode]}]} : emptyParagraph ? { ...root, children: [
-          ...(root.children ?? []), { type: "paragraph", children: [{ type: "text", value: "",
-            position: { start: { offset }, end: { offset } } } as VisualNode] },
-        ] } : root;
+        const blankParagraph = (start: number, end: number): VisualNode => ({
+          type: "paragraph", children: [{ type: "text", value: segment.source.slice(start, end),
+            position: { start: { offset: start }, end: { offset: end } } }],
+        });
+        const documentEnd = !spoilerBody && index === segments.length - 1;
+        const children = (root.children ?? []).flatMap(node => {
+          const leaf = directedBlankLeaf(segment.source, node, documentEnd);
+          return leaf ? [node, blankParagraph(leaf.start, leaf.end)] : [node];
+        });
+        if (emptySource) children.push(blankParagraph(0, blankEnd));
+        else if (emptyParagraph && children.at(-1) === root.children?.at(-1)) {
+          children.push(blankParagraph(offset, offset));
+        }
+        const renderedRoot = { ...root, children };
         return <VisualNodeView key={index} node={renderedRoot} markdown={segment.source}
           baseOffset={sourceBase + segment.span.start} disabled={disabled}
           resolveSurfaceSelection={resolveSurfaceSelection} {...actions} spoilerInput={spoilerBody ? actions.spoilerInput : undefined} />;
