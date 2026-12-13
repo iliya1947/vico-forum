@@ -1,5 +1,5 @@
 import {readBoundedFormData} from "../forum/bounded-form.server";
-import { useActionData, useLoaderData, useLocation, useNavigation, type RouterContextProvider } from "react-router";
+import { useActionData, useLoaderData, useFormAction, useNavigation, type RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
 import { adminAccess } from "../admin/access";
@@ -111,9 +111,9 @@ export default function AuthorizationAdmin() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<ActionFeedback>();
   const navigation = useNavigation();
-  const { pathname } = useLocation();
+  const formAction = useFormAction();
   const pending = navigation.state !== "idle" && navigation.formMethod?.toUpperCase() === "POST"
-    && navigation.formAction?.split("?")[0] === pathname;
+    && navigation.formAction === formAction;
   return <AuthorizationAdminView {...data}
     pending={pending} result={result?.actorId === data.access.actorId ? result : undefined} />;
 }

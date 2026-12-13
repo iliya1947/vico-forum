@@ -23,7 +23,7 @@ export type AuthorizationFailure =
 
 export interface AuthorizationManagementProps {
   locale: string;
-  access: AdminAccess;
+  access: AdminAccess & { actorId: string };
   permissions: readonly PermissionKey[];
   roles: readonly AuthorizationRoleDetails[];
   users: readonly AuthorizationUserDetails[];
@@ -48,8 +48,7 @@ export function AuthorizationManagementContent({
   const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;
-  const standaloneActorId = inline ? undefined : access.actorId;
-  const actorField = standaloneActorId ? <input type="hidden" name="expectedActorId" value={standaloneActorId} /> : null;
+  const actorField = <input type="hidden" name="expectedActorId" value={access.actorId} />;
   const submit = inline ? {
     action: inline.action, navigate: false as const, fetcherKey: inline.fetcherKey,
     onSubmit: (event: FormEvent<HTMLFormElement>) => { if (pending) event.preventDefault(); },
@@ -216,7 +215,7 @@ export function AuthorizationManagementContent({
                 <AuthorizationUserControls userId={user.id} authorization={user.authorization}
                   roles={roles} permissions={permissions} canManageElevated={canManageElevated}
                   canMutateAuthorization={canMutateAuthorization} inline={inline} pending={pending}
-                  standaloneActorId={standaloneActorId} elevatedRoleIds={roles.filter(role=>role.grants.includes(
+                  expectedActorId={access.actorId} elevatedRoleIds={roles.filter(role=>role.grants.includes(
                     BLOCK_MANAGE_PRIVILEGED_PERMISSION)).map(role=>role.id)}/>
               </article>
             ))}
