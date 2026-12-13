@@ -2,7 +2,9 @@
 
 Scope: functional defects on audit main `b5d72578425ebde0e705996452213c63417a577e`. This is a planning document in service PR #450, not implementation or a Codex handoff. [Overlap recheck](./MERGED-OVERLAP-RECHECK-2026-12-13.md) preserves the 13 removed IDs. The original register has 148 entries; the other 135 include candidates and non-defects, not 135 approved fixes.
 
-## First batch: six functional defects (three reviewers explicitly agreed)
+Three reviewers explicitly agreed on these directions. This is **not** a final selection or a release gate: under the updated [A–Z workflow](./codex-reviews/README.md#обязательная-проверка-от-а-до-я), record primary sources for material platform assumptions and reconcile them against the exact Vico code and evidence before confirming the plan. Post-fix checks belong to the implementation commit. No handoff yet.
+
+## First batch: six functional defects (preliminary directions)
 
 | ID | First divergence | Fix direction | Acceptance and adjacent behavior |
 | --- | --- | --- | --- |
