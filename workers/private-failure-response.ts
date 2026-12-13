@@ -61,12 +61,17 @@ export function isOwnerMonitoringPath(pathname:string):boolean {
   catch{return false;}
 }
 
-/** Private Forum administration reads, including Router static/data aliases. */
+/** Registered protected Forum reads, including Router static/data aliases. */
 export function isPrivateForumReadPath(pathname:string):boolean {
   const parts=pathname.split("/");while(parts.at(-1)==="")parts.pop();
   try {
     const p=parts.map(part=>decodeURIComponent(part).toLowerCase());
-    if(!p[1]||p[2]!=="admin")return false;
+    if(!p[1])return false;
+    // The supplemental Case snapshot requires the same no-store response when
+    // the worker fails before its resource loader can set headers.
+    if(p.length===7&&p[2]==="attention"&&p[3]==="complaints"&&p[4]&&p[5]==="review"&&
+       (p[6]==="snapshot"||p[6]==="snapshot.data"))return true;
+    if(p[2]!=="admin")return false;
     if(p.length===4)return p[3]==="forum"||p[3]==="forum.data";
     if(p[3]!=="forum")return false;
     if(p.length===5)return ["content","content.data","destinations","destinations.data"].includes(p[4]);

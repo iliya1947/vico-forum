@@ -16,6 +16,7 @@ export default [
     route("attention/complaints/:caseId", "routes/complaint-triage.tsx"),
     route("attention/complaints/:caseId/activity", "routes/complaint-activity.ts"),
     route("attention/complaints/:caseId/review", "routes/complaint-review.tsx"),
+    route("attention/complaints/:caseId/review/snapshot", "routes/complaint-review-snapshot.ts"),
     route("attention/complaints/:caseId/history", "routes/complaint-history.tsx"),
     route("complaints/:caseId/result", "routes/complaint-result.tsx"),
     route("attention/complaints/:caseId/appeals/:appealId", "routes/complaint-appeal-review.tsx"),
