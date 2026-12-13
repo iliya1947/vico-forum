@@ -1,5 +1,6 @@
-import {useEffect,useRef,useState,type FormEvent} from "react";
-import {useFetcher,useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
+import {CommandNotice,useComplaintCommand} from "../complaints/use-complaint-command";
+import {useEffect,useState} from "react";
+import {useLoaderData,type RouterContextProvider,type ShouldRevalidateFunctionArgs} from "react-router";
 import {authSessionForRequest} from "../auth/request-context";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import {complaintAppealContext} from "../complaints/appeal-context";
@@ -7,7 +8,7 @@ import {readAppealForm} from "../complaints/appeal.server";
 import {complaintHttpError,complaintCommandFailure,complaintPrivateHeaders,requireComplaintViewAccount} from "../complaints/queue.server";
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
 import {ForumShell,ForumRouteError} from "../forum/ui";
-import {appealFeedbackKey,type AppealCommandError} from "../complaints/appeal-feedback";
+import {appealFeedbackKey} from "../complaints/appeal-feedback";
 import {useTranslation} from "react-i18next";
 export function headers(){return complaintPrivateHeaders;}
 export function shouldRevalidate({actionStatus,formData,defaultShouldRevalidate}:ShouldRevalidateFunctionArgs){
@@ -40,20 +41,13 @@ export default function ComplaintResultRoute(){
  const data=useLoaderData<typeof loader>();
  if(!useOwnerSnapshot(data,data.accountId))return null;
  // Draft, operation nonce and fetcher receipt belong to one participant/case.
- return <ComplaintResultView key={JSON.stringify([data.accountId,data.result.caseId])} {...data}/>;
+ return <ComplaintResultView key={JSON.stringify([data.accountId,data.result.caseId,data.result.decisionId])} {...data}/>;
 }
 function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoaderData<typeof loader>>){
  const {t}=useTranslation("common");
- const appeal=useFetcher<{ok?:true;appealId?:string;operationId?:string;error?:AppealCommandError}>();
- const [argument,setArgument]=useState("");const nonce=useRef("");const ack=useRef("");
- useEffect(()=>{if(appeal.data?.ok&&appeal.data.operationId===nonce.current&&ack.current!==nonce.current){
-   ack.current=nonce.current;nonce.current="";setArgument("");
- }},[appeal.data]);
- const onSubmit=(event:FormEvent<HTMLFormElement>)=>{
-  const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
-  if(!nonce.current)nonce.current=crypto.randomUUID();
-  input.value=nonce.current;
- };
+ const appeal=useComplaintCommand(JSON.stringify([accountId,result.caseId,result.decisionId]),"participant",undefined,result.canAppeal);
+ const [argument,setArgument]=useState("");
+ useEffect(()=>{if(appeal.acknowledged)setArgument("");},[appeal.acknowledged]);
  return <ForumShell locale={locale} variant="notifications"><section className="complaint-review">
   <h1>{t("complaintReviewDecision")}</h1>
   <h2>{t("complaintAppealInitialResult")}</h2>
@@ -73,18 +67,18 @@ function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoad
     {a.status==="resolved"?<><p dir="auto">{a.reasoning}</p>
       {a.resolvedAt?<time dateTime={a.resolvedAt}>{new Date(a.resolvedAt).toLocaleString(locale,{timeZone:"UTC"})}</time>:null}</>:null}
   </li>)}</ul>
-  {result.canAppeal?<appeal.Form method="post" onSubmit={onSubmit}>
+  {result.canAppeal?<appeal.Form method="post" onSubmit={event=>appeal.submit(event)}>
     <input type="hidden" name="intent" value="appeal"/>
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="decisionId" value={result.decisionId}/>
-    <input type="hidden" name="operationId" defaultValue=""/>
-    <label>{t("complaintAppealArgument")}<textarea name="argument" required value={argument}
+    <label>{t("complaintAppealArgument")}<textarea ref={appeal.editor} onFocus={appeal.activate} name="argument" readOnly={!appeal.mounted||appeal.busy||appeal.held} required value={argument}
       onChange={e=>setArgument(e.target.value)} dir="auto"/></label>
-    <button type="submit" disabled={appeal.state!=="idle"}>{t("complaintAppealSubmit")}</button>
+    <button type="submit" disabled={!appeal.ready||appeal.busy||appeal.held}>{t("complaintAppealSubmit")}</button>
   </appeal.Form>:<p role="status">{result.pending?t("complaintAppealPending"):
     result.remaining===0?t("complaintAppealLimit"):t("complaintAppealOtherSide")}</p>}
-  {appeal.data?.error?<p role="alert">{t(appealFeedbackKey(appeal.data.error,"submit"))}</p>:null}
-  {appeal.data?.ok?<p role="status">{t("complaintAppealSubmitted")}</p>:null}
+  <CommandNotice command={appeal}/>
+  {appeal.error?<p role="alert">{t(appealFeedbackKey(appeal.error,"submit"))}</p>:null}
+  {!appeal.notSent&&appeal.acknowledged?<p role="status">{t("complaintAppealSubmitted")}</p>:null}
  </section></ForumShell>;
 }
 export const ErrorBoundary=ForumRouteError;

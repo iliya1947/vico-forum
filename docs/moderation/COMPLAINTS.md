@@ -227,7 +227,25 @@ Notes are append-only and permitted after resolution. Decisions store a single
 `confirmed | not-confirmed` result separately from administrative measures;
 Package 5 adds transactional initial Decision result notifications; sanctions are never triggered. Decision drafts keep the reviewed
 version until a deliberate acknowledgement of a changed Case, and form retries
-retain their operation nonce.
+retain their operation nonce. After a definite first-attempt refusal, accepting
+a newly reviewed Case version retires that attempt and its response together.
+It keeps the draft and sends nothing; the next deliberate submission has a
+fresh operation ID. An uncertain write, including one whose replay was refused,
+cannot be replaced this way.
+
+The Note, Decision, priority, participant Appeal and Resolve Appeal submit controls
+require a ready client handler. Admitted staff forms prepare on mount; the
+participant Appeal prepares on editor focus. Nothing is sent during preparation.
+One accepted submit captures the current fields and an operation ID together.
+Only a matching reply confirms it, not a refreshed Case or a pending appeal.
+An unconfirmed command has an explicit retry of the original packet, including
+its unchanged version and operation ID, independent of the currently displayed
+fields. It is available only in that mounted, admitted command scope. Loss of
+eligibility retires the packet without converting a readback into a receipt.
+If that form returns without a receipt, a separate fresh view can be opened
+explicitly; the unresolved command is not silently turned into a new operation.
+No command is queued or automatically retried. These
+rules do not change the initial complaint form, permissions or Case version checks.
 
 The Case reuses shared `TopicQuickActions` descriptors and existing canonical
 `/:locale/topics/:topicId` admin/Help mutations, with an opt-in private inline

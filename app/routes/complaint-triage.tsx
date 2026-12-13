@@ -14,15 +14,16 @@ export async function loader({params,context}:{params:{locale?:string;caseId?:st
     return {accountId:actor,locale:params.locale??"en",item:(await presentComplaintCases(context,[item]))[0]!};
   }catch(error){return complaintHttpError(error);}
 }
-export async function action({request,params,context}:{request:Request;params:{caseId?:string};context:RouterContextProvider}): Promise<ReturnType<typeof data<{ok:true}>>|ReturnType<typeof complaintCommandFailure>> {
+export async function action({request,params,context}:{request:Request;params:{caseId?:string};context:RouterContextProvider}): Promise<ReturnType<typeof data<{ok:true;operationId:string}>>|ReturnType<typeof complaintCommandFailure>> {
   try{
     const {actor,form}=await complaintCommand(request,context);
     requireComplaintViewAccount(form,actor);
     const priority=form.get("priority"), version=form.get("expectedVersion");
     if(!["auto","1","2","3"].includes(priority??"")||!version||!/^[1-9]\d{0,9}$/.test(version)||Number(version)>2147483647)throw new ComplaintInputError();
+    const operationId=complaintId(form.get("operationId"));
     await context.get(complaintQueueContext).changePriority(actor,{caseId:complaintId(params.caseId),
-      operationId:complaintId(form.get("operationId")),expectedVersion:Number(version),priority:priority==="auto"?null:Number(priority)});
-    return data({ok:true as const},{headers:complaintPrivateHeaders});
+      operationId,expectedVersion:Number(version),priority:priority==="auto"?null:Number(priority)});
+    return data({ok:true as const,operationId},{headers:complaintPrivateHeaders});
   }catch(error){return complaintCommandFailure(error);}
 }
 export default function ComplaintTriageRoute(){const data=useLoaderData<typeof loader>();if(!useOwnerSnapshot(data,data.accountId))return null;return <ComplaintActivityBoundary key={JSON.stringify([data.accountId,data.item.id])}
