@@ -1,7 +1,7 @@
 import {CommandNotice,useComplaintCommand} from "./use-complaint-command";
 import { AttentionNextPage } from "../forum/attention-next-page";
 import {useEffect,useRef,useState} from "react";
-import {Link,useFetcher,useRevalidator} from "react-router";
+import {Link,useFetcher} from "react-router";
 import {complaintStaffFeedback} from "./staff-feedback";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
@@ -59,16 +59,18 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
   canCorrectAnySourceLocale={ordinary&&p.sourceLocale} canModerateHelpSolution={ordinary&&p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
-export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
+export function ComplaintReviewView({accountId,locale,item,caseId,initialVersion,refresh,beginReadFence,canWrite}:{
+ accountId:string;locale:string;item:ReviewCase|null;caseId:string;initialVersion:number;refresh:()=>void;beginReadFence:()=>()=>void;canWrite:()=>boolean;
+}){
  const {t}=useTranslation("common");
- const scope=JSON.stringify([accountId,item.id]);
- const note=useComplaintCommand(scope,"staff","note");
- const revalidator=useRevalidator();
+ const scope=JSON.stringify([accountId,caseId]);
+ const read={admitted:item!==null,begin:beginReadFence,canWrite};
+ const note=useComplaintCommand(scope,"staff","note",true,read);
  const [noteDraft,setNoteDraft]=useState("");
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
- const [reviewedVersion,setReviewedVersion]=useState(item.version);
- const decision=useComplaintCommand(scope,"staff","decision",!item.decision);
+ const [reviewedVersion,setReviewedVersion]=useState(initialVersion);
+ const decision=useComplaintCommand(scope,"staff","decision",!item?.decision,read);
  const noteEditGeneration=useRef(0);
  const noteSent=useRef<{operationId:string;generation:number}|null>(null);
  useEffect(()=>{
@@ -78,13 +80,24 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
    if(sent.generation===noteEditGeneration.current)setNoteDraft("");
   }
  },[note.acknowledged]);
- const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
- const stale=item.version!==reviewedVersion;
+ // Only the initiating action's typed result schedules the replacement for
+ // Router's automatic Review read. A later independent GET never clears drafts
+ // or acknowledges either operation.
+ const previousTrigger=useRef<{note?:string;decision?:string;conflict?:string}>({});
+ useEffect(()=>{
+  const next={note:note.acknowledged,decision:decision.acknowledged,conflict:decision.conflictAttempt};
+  const previous=previousTrigger.current;previousTrigger.current=next;
+  if((next.note&&next.note!==previous.note)||(next.decision&&next.decision!==previous.decision)||
+    (next.conflict&&next.conflict!==previous.conflict))refresh();
+ },[note.acknowledged,decision.acknowledged,decision.conflictAttempt,refresh]);
+ const pages:ReviewPages|null=item?{reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page}:null;
+ const stale=item!==null&&item.version!==reviewedVersion;
  return <ForumShell locale={locale} variant="attention">
  <section className="complaint-review">
   <nav><Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link></nav>
   <h1>{t("complaintReviewHeading")}</h1>
-  {item.previousCaseId?<Link to={reviewUrl(locale,item.previousCaseId)}>{t("complaintReviewPrevious")}</Link>:null}
+  {!item?<p role="alert">{t("profileSectionUnavailable")} <button type="button" onClick={refresh}>{t("measuresRefresh")}</button></p>:null}
+  {item&&pages?<>{item.previousCaseId?<Link to={reviewUrl(locale,item.previousCaseId)}>{t("complaintReviewPrevious")}</Link>:null}
   <p>{item.state==="resolved"?t("complaintReviewResolved"):t("complaintCaseOpen")} · {t(("complaintPriority"+item.priority) as "complaintPriority1")} · {t("complaintReportCount")}: {item.independentReporterCount}</p>
   {item.state==="open"?<><Link to={complaintTriagePath(locale,item.id)}>{t("complaintPriorityLabel")}</Link>
     <p className="complaint-activity" role="status">{t(item.activeElsewhere?"complaintActivityOther":"complaintActivityNone")}</p></>:null}
@@ -117,48 +130,47 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
    <ul>{item.context.items.map(post=><ExpandPost key={post.id} locale={locale} id={item.id} post={post}/>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="context" pages={pages} value={item.context}/>
   </section>
-  <CaseQuickActions locale={locale} item={item} accountId={accountId}/>
-  <section>
+  <CaseQuickActions locale={locale} item={item} accountId={accountId}/></>:null}
+  <section hidden={!item}>
    <h2>{t("complaintReviewNotes")}</h2>
-   <ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
-   <PageLinks locale={locale} id={item.id} kind="notes" pages={pages} value={item.notes}/>
+   {item&&pages?<><ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
+   <PageLinks locale={locale} id={item.id} kind="notes" pages={pages} value={item.notes}/></>:null}
    <note.Form method="post" onSubmit={event=>{
     const operationId=note.submit(event);
     if(operationId)noteSent.current={operationId,generation:noteEditGeneration.current};
    }}>
     <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="intent" value="note"/>
-    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" readOnly={!note.ready} value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
-    <button type="submit" disabled={!note.ready||note.busy||note.held}>{t("complaintReviewNoteSave")}</button>
+    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" readOnly={!item||!note.ready} value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
+    <button type="submit" disabled={!item||!note.ready||note.busy||note.held}>{t("complaintReviewNoteSave")}</button>
     <CommandNotice command={note}/>
    </note.Form>
    {!note.busy&&!note.notSent&&note.acknowledged?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
    {!note.busy&&note.error?<p role="alert">{t(complaintStaffFeedback("note",note.error,"complaintStaffNoteConflict"))}</p>:null}
   </section>
-  <section>
+  <section hidden={!item}>
    <h2>{t("complaintReviewDecision")}</h2>
-   {item.decision?<article><strong>{item.decision.outcome==="confirmed"?t("complaintReviewConfirmed"):t("complaintReviewNotConfirmed")}</strong>
+   {item?.decision?<article><strong>{item.decision.outcome==="confirmed"?t("complaintReviewConfirmed"):t("complaintReviewNotConfirmed")}</strong>
      <p dir="auto">{item.decision.reasoning}</p><p>{item.decision.reviewerName} · {moment(item.decision.createdAt)}</p></article>
-    :<decision.Form method="post" onSubmit={event=>decision.submit(event,!stale)}>
+    :<decision.Form method="post" onSubmit={event=>decision.submit(event,Boolean(item)&&!stale)}>
       <input type="hidden" name="expectedUserId" value={accountId}/>
       <input type="hidden" name="intent" value="decision"/>
       <input type="hidden" name="expectedVersion" value={reviewedVersion}/>
-      <label>{t("complaintReviewOutcome")}<select name="outcome" disabled={!decision.ready} value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>
+      <label>{t("complaintReviewOutcome")}<select name="outcome" disabled={!item||!decision.ready} value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>
        <option value="confirmed">{t("complaintReviewConfirmed")}</option>
        <option value="not-confirmed">{t("complaintReviewNotConfirmed")}</option>
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
-      <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" readOnly={!decision.ready} rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={!decision.ready||decision.busy||decision.held} onClick={()=>{
+      <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" readOnly={!item||!decision.ready} rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
+      {stale&&item?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={!item||!decision.ready||decision.busy||decision.held} onClick={()=>{
        if(decision.acceptRefreshedBaseline())setReviewedVersion(item.version);
       }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
-      <button type="submit" disabled={!decision.ready||stale||decision.busy||decision.held}>{t("complaintReviewResolve")}</button>
+      <button type="submit" disabled={!item||!decision.ready||stale||decision.busy||decision.held}>{t("complaintReviewResolve")}</button>
      </decision.Form>}
    <CommandNotice command={decision}/>
    {!decision.busy&&decision.error&&!(stale&&decision.error==="conflict")?
     <p role="alert">{t(complaintStaffFeedback("decision",decision.error,"complaintReviewChanged"))}
-     {decision.error==="conflict"&&!item.decision?<button type="button" disabled={revalidator.state!=="idle"}
-      onClick={()=>void revalidator.revalidate()}>{t("measuresRefresh")}</button>:null}
+     {decision.error==="conflict"&&item&&!item.decision?<button type="button" onClick={refresh}>{t("measuresRefresh")}</button>:null}
     </p>:null}
   </section>
  </section></ForumShell>;

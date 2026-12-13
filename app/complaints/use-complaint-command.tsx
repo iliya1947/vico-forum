@@ -11,7 +11,7 @@ const refusal=(reply:Reply|undefined)=>reply?.error&&
 
 // Admitted staff forms prepare on mount. The participant activates the editor.
 // The hook lives at the admitted actor/resource boundary, not on a versioned form.
-export function useComplaintCommand(scope:string,mode:"staff"|"participant"="staff",intent?:"note"|"decision",eligible=true){
+export function useComplaintCommand(scope:string,mode:"staff"|"participant"="staff",intent?:"note"|"decision",eligible=true,read?:{admitted:boolean;begin:()=>()=>void;canWrite:()=>boolean}){
  const fetcher=useFetcher<Reply>();
  const [mounted,setMounted]=useState(false),[activated,setActivated]=useState(false);
  const editor=useRef<HTMLTextAreaElement>(null);
@@ -38,8 +38,9 @@ export function useComplaintCommand(scope:string,mode:"staff"|"participant"="sta
  // previously ambiguous write into a proven failure. A readback is never a receipt.
  const unconfirmed=Boolean(current&&!busy&&!acknowledged&&(!error||current.replay));
  const held=unconfirmed;
- const canRetry=Boolean(eligible&&ready&&held&&current?.packet&&!error);
+ const canRetry=Boolean(eligible&&read?.admitted!==false&&ready&&held&&current?.packet&&!error);
  function dispatch(id:string,fields:Packet,replay:boolean){
+  if(read&&!read.canWrite())return;
   let body:FormData;
   try{
    body=new FormData();
@@ -50,8 +51,9 @@ export function useComplaintCommand(scope:string,mode:"staff"|"participant"="sta
   setAttempt({scope,id,packet:fields,before:fetcher.data,replay});
   // The authority, including the actor, write policy and CAS, is always the
   // canonical action. Completion of this promise is not proof of a write.
+  const finished=read?.begin();
   void fetcher.submit(body,{method:"post"}).catch(()=>{}).finally(()=>{
-   inFlight.current=false;setSending(false);
+   inFlight.current=false;setSending(false);finished?.();
   });
   return id;
  }
@@ -75,7 +77,7 @@ export function useComplaintCommand(scope:string,mode:"staff"|"participant"="sta
   dispatch(current.id,current.packet,true);
  }
  function acceptRefreshedBaseline(){
-  if(!ready||!eligible||busy||inFlight.current||held)return false;
+  if(!ready||!eligible||(read&&!read.canWrite())||busy||inFlight.current||held)return false;
   // The original request was definitely refused. Acknowledging a reviewed
   // baseline starts no write; retire the attempt together with its reply.
   // In particular, never clear a refusal on replay of an uncertain write.
@@ -87,7 +89,7 @@ export function useComplaintCommand(scope:string,mode:"staff"|"participant"="sta
   return true;
  }
  return {ready,mounted,busy,held,notSent,unconfirmed,eligible,canRetry,retry,editor,
-  activate:()=>setActivated(true),submit,acknowledged,error,acceptRefreshedBaseline,Form:fetcher.Form,participant:mode==="participant"};
+  activate:()=>setActivated(true),submit,acknowledged,error,conflictAttempt:current&&error==="conflict"?current.id:undefined,acceptRefreshedBaseline,Form:fetcher.Form,participant:mode==="participant"};
 }
 
 export function CommandNotice({command}:{command:ReturnType<typeof useComplaintCommand>}){

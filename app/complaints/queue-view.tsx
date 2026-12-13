@@ -1,7 +1,7 @@
 import {CommandNotice,useComplaintCommand} from "./use-complaint-command";
 import { AttentionNextPage } from "../forum/attention-next-page";
 import {complaintStaffFeedback} from "./staff-feedback";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
@@ -51,8 +51,8 @@ export function ComplaintQueueList({locale,queue}:{locale:string;queue:Complaint
   </div>;
 }
 
-export function ComplaintActivityBoundary({accountId,locale,caseId,active=true,children}:{
-  accountId:string;locale:string;caseId:string;active?:boolean;children:ReactNode;
+export function ComplaintActivityBoundary({accountId,locale,caseId,active=true,onReviewRead,onReviewDenied,children}:{
+  accountId:string;locale:string;caseId:string;active?:boolean;onReviewRead?:(withdraw:boolean)=>void;onReviewDenied?:()=>void;children:ReactNode;
 }) {
   const {t}=useTranslation("common");
   const {pathname,search}=useLocation();
@@ -61,14 +61,18 @@ export function ComplaintActivityBoundary({accountId,locale,caseId,active=true,c
     <p role="alert">{t("profileSectionUnavailable")}</p>
     <a href={pathname+search}>{t("measuresRefresh")}</a>
   </ForumShell>;
-  return <>{active?<ComplaintActivity accountId={accountId} locale={locale} caseId={caseId} onDenied={setDenied}/>:null}
+  return <>{active?<ComplaintActivity accountId={accountId} locale={locale} caseId={caseId} onDenied={setDenied} onReviewRead={onReviewRead} onReviewDenied={onReviewDenied}/>:null}
     {children}</>;
 }
 
-function ComplaintActivity({accountId,locale,caseId,onDenied}:{
-  accountId:string;locale:string;caseId:string;onDenied(denied:true):void;
+function ComplaintActivity({accountId,locale,caseId,onDenied,onReviewRead,onReviewDenied}:{
+  accountId:string;locale:string;caseId:string;onDenied(denied:true):void;onReviewRead?:(withdraw:boolean)=>void;onReviewDenied?:()=>void;
 }) {
   const {revalidate}=useRevalidator();
+  const retireRead=useEffectEvent(()=>onReviewDenied?.());
+  const refresh=useEffectEvent((withdraw:boolean)=>{
+    if(onReviewRead)onReviewRead(withdraw);else void revalidate();
+  });
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
     let phase:"live"|"readback"|"denied"|"disposed"="live";
@@ -84,14 +88,14 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
         if(phase==="disposed"||phase==="denied")return;
         if(r.status===401||r.status===403||r.status===409){
           phase="denied";
-          onDenied(true);
+          onDenied(true);retireRead();
           return;
         }
         if(phase!=="live"||current!==attempt)return;
         // A 404 stops further lease requests while the canonical route rereads;
         // this effect can still receive an explicit refusal until it is disposed.
-        if(r.status===404){phase="readback";void revalidate();return;}
-        if(active&&r.ok)void revalidate();
+        if(r.status===404){phase="readback";refresh(true);return;}
+        if(active&&r.ok)refresh(false);
       }).catch(()=>{/* Supplemental presence expires without renewal. */})
         .finally(()=>{if(current===attempt)activePending=false;});
     };
