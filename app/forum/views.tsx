@@ -3059,6 +3059,21 @@ export function TopicView({
           </section>
         )}
 
+        {/* These topic controls keep their fetchers when the first post is hidden or restored. */}
+        {originalPost && headerActorId ? (
+          <div className="topic-personal-controls">
+            {headerActorId && headerActorId === watchActorId && topicWatchState &&
+              <TopicWatchControl key={JSON.stringify(["watch", topic.id, headerActorId])}
+                topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}
+            {headerActorId && headerActorId === bookmarkActorId && topicBookmarkState &&
+              <TopicBookmarkControl key={JSON.stringify(["bookmark", topic.id, headerActorId])}
+                topicId={topic.id} actorId={headerActorId} locale={locale} state={topicBookmarkState} />}
+            {headerActorId && headerActorId === muteActorId && topicMuteState &&
+              <PersonalFilterControl key={JSON.stringify(["topic", topic.id, headerActorId])}
+                kind="topic" targetId={topic.id} actorId={headerActorId} locale={locale} state={topicMuteState} />}
+          </div>
+        ) : null}
+
         {threadWindow && (threadWindow.previous || threadWindow.next) ? (
           <nav aria-label={t("attentionCasePagination")} className="attention-case-pagination">
             {threadWindow.previous ? <Link rel="prev" to={pageHref("before", threadWindow.previous)}>{t("attentionCasePrevious")}</Link> : null}
@@ -3266,15 +3281,6 @@ export function TopicView({
                       <div className="topic-question-heading">
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
-                          {headerActorId && headerActorId === watchActorId && topicWatchState &&
-                            <TopicWatchControl key={JSON.stringify([topic.id, headerActorId])}
-                              topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}
-                          {headerActorId && headerActorId === bookmarkActorId && topicBookmarkState &&
-                            <TopicBookmarkControl key={JSON.stringify([topic.id, headerActorId])}
-                              topicId={topic.id} actorId={headerActorId} locale={locale} state={topicBookmarkState} />}
-                          {headerActorId && headerActorId === muteActorId && topicMuteState &&
-                            <PersonalFilterControl key={JSON.stringify(["topic", topic.id, headerActorId])}
-                              kind="topic" targetId={topic.id} actorId={headerActorId} locale={locale} state={topicMuteState} />}
                           {headerActorId && <TopicTitleEditor
                             key={JSON.stringify([topic.id, headerActorId])}
                             topicId={topic.id} actorId={headerActorId} locale={locale}
