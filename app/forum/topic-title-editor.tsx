@@ -22,12 +22,12 @@ export function TopicTitleEditor({ topicId, actorId, locale, title, canEdit, dra
     if (pending || !submitted.current || !fetcher.data) return;
     const submittedScope=submitted.current;
     submitted.current=null;
-    if ("ok" in fetcher.data && fetcher.data.ok) onClose();
+    if ("ok" in fetcher.data && fetcher.data.ok) {editorRead.title.consume();onClose();}
     else if(needsRead) editorRead.begin("title",error,submittedScope);
   },[pending,fetcher.data,error,needsRead,editorRead,onClose]);
-  const fresh=!!editorRead.fresh && editorRead.purpose==="title";
+  const fresh=!!editorRead.title.fresh && !!editorRead.fresh;
   const needsBaseline=error==="conflict" || title.id!==draft.revisionId;
-  const canAdopt=canEdit && editorRead.admitted && !editorRead.masked && (!needsRead || fresh);
+  const canAdopt=canEdit && editorRead.admitted && !editorRead.masked && !editorRead.title.masked && (!needsRead || fresh);
   const canWrite=canAdopt && !pending && !needsBaseline;
   const hideOriginal=(editorRead.masked || !canEdit) && !draft.dirty;
   return <div className="topic-title-editor"><fetcher.Form method="post" action={forumTopicPath(locale,topicId)}
@@ -41,10 +41,13 @@ export function TopicTitleEditor({ topicId, actorId, locale, title, canEdit, dra
       readOnly={hideOriginal} value={hideOriginal?"":draft.text}
       onChange={e=>onChange({...draft,text:e.target.value,dirty:true})}/></label>
     {error && <p role="alert">{t(error==="conflict"?"topicTitleEditConflict":`forumWriteError_${error}`)}</p>}
+    {editorRead.admitted && !editorRead.title.masked && editorRead.phase!=="denied"
+      && (editorRead.masked || (needsRead && fresh && !canEdit)) &&
+      <button type="button" onClick={editorRead.title.retry}>{t("topicTitleEdit")}: {t("topicDraftReadRetry")}</button>}
     {needsBaseline && canAdopt && <div><p dir="auto">{title.originalContent}</p>
-      <button type="button" disabled={pending} onClick={()=>{onChange({...draft,revisionId:title.id});editorRead.acceptTitleBaseline();fetcher.reset();}}>{t("topicTitleEditUseCurrent")}</button></div>}
+      <button type="button" disabled={pending} onClick={()=>{onChange({...draft,revisionId:title.id});editorRead.title.consume();fetcher.reset();}}>{t("topicTitleEditUseCurrent")}</button></div>}
     <div className="topic-title-editor-actions">
       <button type="submit" disabled={!canWrite || !draft.text.trim()}>{t("postEditSave")}</button>
-      <button type="button" disabled={pending} onClick={()=>{editorRead.acceptTitleBaseline();onClose();}}>{t("postEditCancel")}</button>
+      <button type="button" disabled={pending} onClick={()=>{editorRead.title.consume();onClose();}}>{t("postEditCancel")}</button>
     </div></fetcher.Form></div>;
 }

@@ -9,6 +9,7 @@ import type { NotificationOpenActionError } from "../routes/notifications";
 import {TopicQuickActions} from "../admin/quick-actions";
 import { useTopicEditorRead, visibleTopicRange, type TopicEditorRead } from "./topic-editor-read";
 import { TopicTitleEditor } from "./topic-title-editor";
+import { topicReplyIsWritable } from "./topic-editor-wire";
 import { TopicReadMarker } from "./topic-read-marker";
 import { TopicWatchControl, type TopicWatchState } from "./topic-watch-control";
 import { TopicBookmarkControl, type TopicBookmarkState } from "./topic-bookmark-control";
@@ -2456,7 +2457,7 @@ function TopicSurface({
   const forumWriteError = actionData && "error" in actionData && (!("operation" in actionData) || actionData.operation === "postEdit")
     ? actionData.error
     : null;
-  const canParticipate = canReply && !topic.duplicateOf && !topic.isClosed;
+  const canParticipate = topicReplyIsWritable(topic,canReply);
   const canShowOwnTopicTools =
     (canManageSolution && !canManageAnySolution && !topic.isSolved && !topic.duplicateOf)
     || (canCorrectTitleSourceLocale && !canCorrectAnySourceLocale);
@@ -2545,7 +2546,7 @@ function TopicSurface({
   const [titleDraft, setTitleDraft] = useState<{scope:string; text:string; revisionId:string; dirty:boolean} | null>(null);
   // Remove the actual old state, not just its form: A → B → A may never
   // resurrect a title draft or leave a valid new owner's opener suppressed.
-  if (titleDraft && (titleDraft.scope!==replyScope || !editorRead.admitted || editorRead.phase==="denied")) setTitleDraft(null);
+  if (titleDraft && (titleDraft.scope!==replyScope || !editorRead.admitted || editorRead.phase==="denied" || editorRead.title.phase==="denied")) setTitleDraft(null);
   const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
@@ -2651,7 +2652,7 @@ function TopicSurface({
   }, [freshReplyRefusal, navigation.state, actionData, forumWriteError, topic.closureVersion, editorRead]);
   const closedReplyErrorActive = forumWriteError === "topicClosed"
     && (closedReplyResponseVersion === null || closedReplyResponseVersion === topic.closureVersion);
-  const replyPublicationAllowed = editorRead.admitted && canParticipate && !closedReplyErrorActive && !freshReplyRefusal && !editorRead.masked;
+  const replyPublicationAllowed = editorRead.admitted && canParticipate && !closedReplyErrorActive && !freshReplyRefusal && !editorRead.masked && !editorRead.reply.masked;
   const headerSessionStamp = useHeaderAuthSessionStamp();
   const mountedTopicIdRef = useRef(topic.id);
 
@@ -2925,12 +2926,14 @@ function TopicSurface({
       units={editorRead.masked ? [] : currentGenerationUnits}
     >
       <ForumShell locale={locale} variant="topic">
-        {editorRead.masked && <div role="status">
-          <p>{t(editorRead.phase==="reading" ? "topicDraftReadPending" : editorRead.phase==="denied" ? "topicDraftReadDenied" : "topicDraftReadUnavailable")}</p>
-          {editorRead.reason && (editorRead.purpose==="reply" || !editorRead.retainLocal) && <p role="alert">{t(editorRead.purpose==="title" && editorRead.reason==="conflict" ? "topicTitleEditConflict" : `forumWriteError_${editorRead.reason}`)}</p>}
-          {editorRead.phase==="denied" && <a href={location.pathname+location.search}>{t("topicDraftOpenAgain")}</a>}
-          {editorRead.phase==="unavailable" && <button type="button" onClick={editorRead.retry}>{t("topicDraftReadRetry")}</button>}
-        </div>}
+        {[editorRead.reply,editorRead.title].map(read=>read.masked && (
+          <div role="status" key={read.purpose} aria-label={t(read.purpose==="title" ? "topicTitleEdit":"replyHeading")}>
+            <p>{t(read.phase==="reading" ? "topicDraftReadPending" : read.phase==="denied" ? "topicDraftReadDenied" : "topicDraftReadUnavailable")}</p>
+            {read.reason && (read.purpose==="reply" || !read.retainLocal) && <p role="alert">{t(read.purpose==="title" && read.reason==="conflict" ? "topicTitleEditConflict" : `forumWriteError_${read.reason}`)}</p>}
+            {read.phase==="denied" && <a href={location.pathname+location.search}>{t("topicDraftOpenAgain")}</a>}
+            {read.phase==="unavailable" && editorRead.phase!=="denied" && <button type="button" onClick={read.retry}>{t("topicDraftReadRetry")}</button>}
+          </div>
+        ))}
         {canShowTopicPrivateSnapshot && watchActorId && headerSessionStamp
           && readAdmission?.sessionStamp === headerSessionStamp &&
           <TopicReadMarker key={JSON.stringify([watchActorId, headerSessionStamp, topic.id])}
@@ -3302,7 +3305,7 @@ function TopicSurface({
                       <div className="topic-question-heading">
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
-                          {editorRead.admitted && headerActorId && canEditOwnTitle && !titleDraft && <button type="button" ref={titleOpener} onClick={() => {
+                          {editorRead.admitted && editorRead.title.phase!=="denied" && headerActorId && canEditOwnTitle && !titleDraft && <button type="button" ref={titleOpener} onClick={() => {
                             setTitleDraft({scope:replyScope,text:topic.title.originalContent,revisionId:topic.title.id,dirty:false});
                           }}>{t("topicTitleEdit")}</button>}
                           {titleGenerationUnit && (
@@ -3573,7 +3576,7 @@ function TopicSurface({
         {!editorRead.masked && canParticipate && !replyComposerOpen ? (
           <button type="button" className="forum-composer-resume" onClick={focusReplyForm}>{t("replyHeading")}</button>
         ) : null}
-        {replyEditorMounted && (!editorRead.masked || (editorRead.retainLocal && replyComposerOpen)) && (
+        {replyEditorMounted && editorRead.reply.phase!=="denied" && (!editorRead.masked || (editorRead.retainLocal && replyComposerOpen)) && (
           <Form
             hidden={!replyComposerOpen}
             method="post"
@@ -3619,6 +3622,9 @@ function TopicSurface({
               </div>
             )}
 
+            {editorRead.admitted && !editorRead.reply.masked && editorRead.phase!=="denied"
+              && (editorRead.masked || (editorRead.reply.fresh && !canParticipate)) &&
+              <button type="button" onClick={editorRead.reply.retry}>{t("replyHeading")}: {t("topicDraftReadRetry")}</button>}
             {!replyPublicationAllowed ? (
               <p className="topic-reply-paused" role="status">{t(!editorRead.masked && topic.isClosed ? "topicReplyPaused" : "topicReplyUnavailable")}</p>
             ) : null}
@@ -3632,7 +3638,7 @@ function TopicSurface({
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
                   clipboardTargetKey={activeReplyTarget?.postId ?? null}
                   onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
-                  allowAttachmentUploads={canUploadAttachments && (!editorRead.fresh || canParticipate) && !freshReplyRefusal && !editorRead.masked}
+                  allowAttachmentUploads={canUploadAttachments && (!editorRead.fresh || canParticipate) && !freshReplyRefusal && !editorRead.masked && !editorRead.reply.masked}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
                   publicationDisabled={!replyPublicationAllowed}
@@ -3641,12 +3647,12 @@ function TopicSurface({
                     <button type="button" disabled={isReplySubmitting} onClick={() => {
                       // With unknown authority discard only the local form. Its
                       // unmount releases local state; no DELETE or later cleanup is queued.
-                      if (!editorRead.masked) replyEditorRef.current?.cancelOperation();
+                      if (!editorRead.masked && !editorRead.reply.masked) replyEditorRef.current?.cancelOperation();
                       replyPublicationRef.current = null;
                       setReplyTarget(null);
                       setQuoteSelectionErrorPostId(null);
                       setReplyComposerOpen(false);
-                    }}>{t(editorRead.masked ? "topicDraftDiscardLocal" : "postEditCancel")}</button>
+                    }}>{t(editorRead.masked || editorRead.reply.masked ? "topicDraftDiscardLocal" : "postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
                       {t(isReplySubmitting ? "replySubmitting" : "replySubmit")}
                     </button>

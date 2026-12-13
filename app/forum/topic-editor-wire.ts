@@ -1,6 +1,16 @@
 import type { loader as loadCanonicalTopic } from "../routes/topic";
 
 type TopicPage = Awaited<ReturnType<typeof loadCanonicalTopic>>["data"];
+// A canonical page read is not write admission. Reuse the editor's normal
+// participation rule; a title edit is separate and is not forbidden by closure.
+export function topicReplyIsWritable(topic: Pick<TopicPage["topic"],"isClosed"|"duplicateOf">,canReply:boolean) {
+  return canReply && topic.isClosed===false && topic.duplicateOf===null;
+}
+export function topicEditorAdmission(page:TopicPage,purpose:"reply"|"title") {
+  if(purpose==="title")return page.canEditOwnTitle ? "writable" : "unconfirmed";
+  if(!page.canReply)return "unconfirmed";
+  return topicReplyIsWritable(page.topic,page.canReply) ? "writable" : "readonly";
+}
 export const topicEditorMediaType = "application/vnd.vico.topic-editor-baseline.v1+json";
 
 // A direct resource GET is isolated from Router module-loading failures and
@@ -21,6 +31,8 @@ function instant(v:unknown) {
 export function readEditorWire(value:unknown):TopicPage {
   if(!isRecord(value)||!isRecord(value.topic)||!isRecord(value.readAdmission)
     ||typeof value.watchActorId!=="string"||typeof value.readAdmission.sessionStamp!=="string"
+    ||typeof value.topic.closureVersion!=="number" || !Number.isSafeInteger(value.topic.closureVersion) || value.topic.closureVersion<0
+    ||typeof value.topic.isClosed!=="boolean" || (value.topic.duplicateOf!==null && !isRecord(value.topic.duplicateOf))
     ||typeof value.topic.id!=="string"||!isRecord(value.topic.title)||typeof value.topic.title.id!=="string"
     ||!isRecord(value.topic.section)||!isRecord(value.topic.section.category)||!Array.isArray(value.topic.tags)
     ||!Array.isArray(value.topic.posts)||!Array.isArray(value.postPresentations)||!isRecord(value.titlePresentation)

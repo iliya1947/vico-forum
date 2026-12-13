@@ -1,6 +1,6 @@
 import type { RouterContextProvider } from "react-router";
 import { loader as loadCanonicalTopic } from "./topic";
-import { editorWire, topicEditorMediaType } from "../forum/topic-editor-wire";
+import { editorWire, topicEditorAdmission, topicEditorMediaType } from "../forum/topic-editor-wire";
 import { reportRouteError } from "../server-logging";
 
 const policy = {"Cache-Control":"private, no-store","Content-Type":topicEditorMediaType};
@@ -17,9 +17,10 @@ export async function loader({params, request, context}: {
     // The ordinary projection deliberately fails closed if rights or measures
     // cannot be read. A false flag cannot distinguish that from a real refusal.
     // Return no projection until the initiating editor has positive evidence.
-    if (!(params.purpose==="reply" ? result.data.canReply : result.data.canEditOwnTitle))
+    const admission=topicEditorAdmission(result.data,params.purpose);
+    if (admission==="unconfirmed")
       return answer(attempt,"unavailable",503);
-    return Response.json({attempt,kind:"fresh",page:editorWire(result.data)},{headers:policy});
+    return Response.json({attempt,kind:"fresh",writable:admission==="writable",page:editorWire(result.data)},{headers:policy});
   } catch(error) {
     if(error instanceof Response && [401,403,404].includes(error.status)) return answer(attempt,"denied",error.status);
     if(!(error instanceof Response && error.status===503))reportRouteError(error);
