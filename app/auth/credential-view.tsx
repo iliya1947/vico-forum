@@ -16,7 +16,13 @@ type CredentialProps = {
   googleActions?: AuthClientActions;
 };
 
-const dismissedCallbacks = new WeakMap<Document, Set<string>>();
+// A committed callback entry can report once for its form. Keep its identity
+// through history traversal and form remounts within this document.
+type CallbackHistory = { seen: Set<string>; current: string | null };
+const callbackHistory: Record<CredentialMode, WeakMap<Document, CallbackHistory>> = {
+  "sign-in": new WeakMap(),
+  "sign-up": new WeakMap(),
+};
 
 export function CredentialView(props: CredentialProps) {
   const location = useLocation();
@@ -50,18 +56,25 @@ function CredentialForm({
   useLayoutEffect(() => () => { inFlight.current = null; }, []);
   const [method, setMethod] = useState<"email" | "google" | null>(null);
   const pending = method !== null;
-  const callbackVisible = callbackError && !(typeof document !== "undefined" && dismissedCallbacks.get(document)?.has(entry));
+  const history = typeof document === "undefined" ? undefined : callbackHistory[mode].get(document);
+  const callbackVisible = !history?.seen.has(entry) || history.current === entry;
   const [error, setError] = useState<"email" | "google" | "email-closed" | "rate-limited" | "unavailable" | null>(null);
   const [awaitingVerification, setAwaitingVerification] = useState(false);
-  const previousCallback = useRef(callbackError ? entry : null);
   useLayoutEffect(() => {
-    if (!callbackError || previousCallback.current === entry) return;
-    previousCallback.current = entry;
+    if (!callbackError) return;
+    let history = callbackHistory[mode].get(document);
+    if (!history) {
+      history = { seen: new Set(), current: null };
+      callbackHistory[mode].set(document, history);
+    }
+    if (history.seen.has(entry)) return;
+    history.seen.add(entry);
+    history.current = entry;
     inFlight.current = null;
     setMethod(null);
     setError(null);
     setAwaitingVerification(false);
-  }, [callbackError, entry]);
+  }, [callbackError, entry, mode]);
 
   const registration = mode === "sign-up";
   const registrationUnavailable = registration && registrationFlags === null;
@@ -87,11 +100,9 @@ function CredentialForm({
   function begin(method: "email" | "google") {
     const attempt = Symbol();
     inFlight.current = attempt;
-    if (callbackError) {
-      const dismissed = dismissedCallbacks.get(document) ?? new Set<string>();
-      dismissed.add(entry);
-      dismissedCallbacks.set(document, dismissed);
-    }
+    // Starting from a clean URL also supersedes earlier callback landings.
+    const history = callbackHistory[mode].get(document);
+    if (history) history.current = null;
     setError(null);
     setMethod(method);
     return attempt;
