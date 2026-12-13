@@ -1,7 +1,7 @@
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
 import { useTranslation } from "react-i18next";
-import { proseBlankLeaves, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
+import { visibleProseBlocks, includeVisualWhitespace, spoilerBlankLeaf, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { VisualTableCell, type OpenCellSource } from "./visual-table-cell";
@@ -34,7 +34,7 @@ interface VisualEditorProps {
   ): void;
   onSelection(selection: EditorSelection | null): void;
   onInsertParagraph(selection: EditorSelection | null): void;
-  onBackspaceParagraph(selection: EditorSelection): boolean;
+  onJoinParagraph(selection: EditorSelection, direction: "backward" | "forward"): boolean;
   onEditTechnical(range?: EditorSelection): void;
   onReplaceRange(range: EditorSelection, source: string): void;
   onOpenCellSource: OpenCellSource;
@@ -294,7 +294,7 @@ function sourceRange(node: VisualNode): EditorSelection | null {
 }
 
 function VisualTextLeaf({
-  text, range, raw, sourceGap, disabled, onTextEdit, onSelection, onInsertParagraph, onBackspaceParagraph,
+  text, range, raw, sourceGap, disabled, onTextEdit, onSelection, onInsertParagraph, onJoinParagraph,
   resolveSurfaceSelection,
 }: {
   text: string;
@@ -305,7 +305,7 @@ function VisualTextLeaf({
   onTextEdit: VisualEditorProps["onTextEdit"];
   onSelection: VisualEditorProps["onSelection"];
   onInsertParagraph: VisualEditorProps["onInsertParagraph"];
-  onBackspaceParagraph: VisualEditorProps["onBackspaceParagraph"];
+  onJoinParagraph: VisualEditorProps["onJoinParagraph"];
   resolveSurfaceSelection(): EditorSelection | null;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -374,7 +374,7 @@ function VisualTextLeaf({
       onMouseUp={reportSelection}
       onFocus={reportSelection}
       onKeyDown={(event) => {
-        if ((event.key !== "Enter" && event.key !== "Backspace")
+        if ((event.key !== "Enter" && event.key !== "Backspace" && event.key !== "Delete")
           || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
         const selection = window.getSelection();
         const active = selection?.rangeCount ? selection.getRangeAt(0) : null;
@@ -385,11 +385,13 @@ function VisualTextLeaf({
         const surfaceSelection = resolveSurfaceSelection();
         const selected = surfaceSelection ?? (sourceStart === null || sourceEnd === null
           ? null : { start: range.start + sourceStart, end: range.start + sourceEnd });
-        if (event.key === "Backspace") {
-          if (selected && sourceStart === 0 && sourceEnd === 0 && onBackspaceParagraph(selected)) event.preventDefault();
-        } else {
+        if (event.key === "Enter") {
           event.preventDefault();
           onInsertParagraph(selected);
+        } else if (selected && offsets && offsets.start === offsets.end && selected.start === selected.end) {
+          const backward = event.key === "Backspace";
+          if (offsets.start === (backward ? 0 : currentText.length)
+            && onJoinParagraph(selected, backward ? "backward" : "forward")) event.preventDefault();
         }
       }}
     />
@@ -399,7 +401,7 @@ function VisualTextLeaf({
 function VisualNodeView({
   node, markdown, disabled, baseOffset, ...actions
 }: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number } & Pick<
-VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
+VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onJoinParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
   const { t } = useTranslation("common");
   const children = node.children?.map((child, index) =>
@@ -649,9 +651,9 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
             position: { start: { offset: start }, end: { offset: end } } }],
         });
         const documentEnd = !spoilerBody && index === segments.length - 1;
-        const children = (root.children ?? []).flatMap(node => [node,
-          ...proseBlankLeaves(segment.source, node, documentEnd).map(leaf => blankParagraph(leaf.start, leaf.end, true)),
-        ]);
+        const blocks = visibleProseBlocks(segment.source, root.children ?? [], documentEnd);
+        const children = blocks.map(block => "slot" in block
+          ? blankParagraph(block.slot.start, block.slot.end, true) : block.node);
         if (emptySource) children.push(blankParagraph(0, blankEnd));
         else if (emptyParagraph && children.at(-1) === root.children?.at(-1)) {
           children.push(blankParagraph(offset, offset));

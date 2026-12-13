@@ -790,8 +790,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       replaceSourceRange({ start: 0, end: value.length }, value.split(findText).join(replaceText));
     }
 
-    function applyVisualStructureEdit(next: { markdown: string; selection: EditorSelection }, before: EditorSelection) {
-      historyRef.current = recordEditorEdit(historyRef.current, next.markdown, before, next.selection);
+    function applyVisualStructureEdit(next: EditorSnapshot, before: EditorSelection) {
+      historyRef.current = recordEditorEdit(historyRef.current, next.markdown, before, next.selection,
+        historyRef.current.current.excludedAttachments, next.proseInput);
       pendingVisualSelectionRef.current = next.selection;
       visualSelectionRef.current = next.selection;
       visualSelectionKnownRef.current = true;
@@ -800,14 +801,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     function insertVisualParagraph(selection: EditorSelection | null) {
-      const next = selection && splitVisualParagraph(value, selection);
+      const next = selection && splitVisualParagraph(value, selection, snapshot.proseInput);
       if (!selection || !next) { switchAuthoring("advanced", selection ?? undefined, false); return; }
       if (next.markdown === value) { restoreVisualSelection(next.selection); return; }
       applyVisualStructureEdit(next, selection);
     }
 
-    function backspaceVisualParagraph(selection: EditorSelection): boolean {
-      const next = joinVisualParagraph(value, selection);
+    function joinParagraph(selection: EditorSelection, direction: "backward" | "forward"): boolean {
+      const next = joinVisualParagraph(value, selection, direction, snapshot.proseInput);
       if (!next) return false;
       applyVisualStructureEdit(next, selection);
       return true;
@@ -1266,7 +1267,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                   ? mentionTokenAtCaret(value, selection.end) : null);
               }}
               onInsertParagraph={insertVisualParagraph}
-              onBackspaceParagraph={backspaceVisualParagraph}
+              onJoinParagraph={joinParagraph}
               onEditTechnical={(range) => switchAuthoring("advanced", range)}
               onReplaceRange={replaceSourceRange}
               onOpenCellSource={(address, origin) => {
