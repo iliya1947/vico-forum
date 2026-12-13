@@ -8,6 +8,7 @@ import type { ForumNotificationSummary } from "../../db/forum-repository";
 import type { NotificationOpenActionError } from "../routes/notifications";
 import {TopicQuickActions} from "../admin/quick-actions";
 import { TopicTitleEditor } from "./topic-title-editor";
+import { TopicReadMarker } from "./topic-read-marker";
 import { TopicWatchControl, type TopicWatchState } from "./topic-watch-control";
 import { TopicBookmarkControl, type TopicBookmarkState } from "./topic-bookmark-control";
 import { PersonalFilterControl, type PersonalFilterState } from "./personal-filter-control";
@@ -21,9 +22,9 @@ import { AttentionNextPage } from "./attention-next-page";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useRevalidator, useBlocker } from "react-router";
+import { Form, Link, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useRevalidator, useBlocker } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useHeaderAuthUser } from "../auth/auth-controls";
+import { useHeaderAuthSessionStamp, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, recordAttentionIndex } from "../settings/administrator-preferences";
 import { TechnicalDetails } from "../settings/technical-details";
 
@@ -2359,6 +2360,7 @@ export function TopicView({
   canMoveTopic = false,
   canUseAdminPanel = false,
   topicReadState,
+  readAdmission,
   actionData,
 }: {
   locale: string;
@@ -2402,6 +2404,7 @@ export function TopicView({
   canMoveTopic?: boolean;
   canUseAdminPanel?: boolean;
   topicReadState: ForumTopicReadState | null;
+  readAdmission?: { sessionStamp: string; windowKey: string } | null;
   actionData?: TopicViewActionData;
 }) {
   const [editRecovery, setEditRecovery] = useState<{
@@ -2647,8 +2650,7 @@ export function TopicView({
     && (closedReplyResponseVersion === null || closedReplyResponseVersion === topic.closureVersion);
   const replyPublicationAllowed = canParticipate && !closedReplyErrorActive
     && !freshDeniedReply && !deniedReplyRefreshing;
-  const readStateFetcher = useFetcher();
-  const markedReadSnapshot = useRef<{ key: string; snapshot: object } | null>(null);
+  const headerSessionStamp = useHeaderAuthSessionStamp();
   const mountedTopicIdRef = useRef(topic.id);
 
   useEffect(() => {
@@ -2800,19 +2802,6 @@ export function TopicView({
     ? (topicReadState.firstUnreadPostId && threadWindow.pagePostIds.includes(topicReadState.firstUnreadPostId)
       ? threadWindow.pagePostIds.slice().reverse().find(id => visiblePagePostIds.has(id)) : undefined)
     : topic.posts.at(-1)?.id) : undefined;
-  useEffect(() => {
-    // Never advance beyond the latest post actually delivered in this page
-    // snapshot. A separate read-state query may already observe a concurrent post.
-    const latestPostId = deliveredLatestPostId;
-    if (!latestPostId || !watchActorId) return;
-    const snapshot = JSON.stringify([watchActorId, topic.id, latestPostId]);
-    if (markedReadSnapshot.current?.key === snapshot && markedReadSnapshot.current.snapshot === topicSnapshot) return;
-    markedReadSnapshot.current = { key: snapshot, snapshot: topicSnapshot };
-    void readStateFetcher.submit(
-      { intent: "markTopicRead", editorActorId: watchActorId, postId: latestPostId },
-      { method: "post" },
-    );
-  }, [deliveredLatestPostId, readStateFetcher, topic.id, topicSnapshot, watchActorId]);
 
   const completedEditOperationId = editRecovery?.topicId === topic.id && editRecovery.post.id === editingPostId
     ? editRecovery.completedOperationId : undefined;
@@ -2930,6 +2919,11 @@ export function TopicView({
       units={currentGenerationUnits}
     >
       <ForumShell locale={locale} variant="topic">
+        {canShowTopicPrivateSnapshot && watchActorId && headerSessionStamp
+          && readAdmission?.sessionStamp === headerSessionStamp &&
+          <TopicReadMarker key={JSON.stringify([watchActorId, headerSessionStamp, topic.id])}
+            actorId={watchActorId} sessionStamp={headerSessionStamp} windowKey={readAdmission.windowKey}
+            postId={deliveredLatestPostId && visiblePagePostIds.has(deliveredLatestPostId) ? deliveredLatestPostId : undefined} />}
       {topicCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
         <div className="topic-breadcrumb-row">
           <Breadcrumbs
