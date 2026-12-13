@@ -1178,6 +1178,8 @@ export function HelpSolutionsView({
       : undefined;
   const mutationError = currentAction && "error" in currentAction ? currentAction.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
+  const askButton = useRef<HTMLButtonElement>(null);
+  const questionTitle = useRef<HTMLInputElement>(null);
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
   const questionCancelNotice = useAttachmentCancellationNotice(questionScope);
@@ -1280,9 +1282,14 @@ export function HelpSolutionsView({
             <button
               type="button"
               className="help-solutions-ask-toggle"
-              aria-expanded={questionComposerOpen}
-              aria-controls="help-question-create-form"
-              onClick={() => setQuestionComposerOpen((open) => !open)}
+              ref={askButton}
+              aria-expanded={questionEditorMounted}
+              aria-controls={questionEditorMounted ? "help-question-create-form" : undefined}
+              disabled={isQuestionFormBusy}
+              onClick={() => {
+                setQuestionComposerOpen(true);
+                questionTitle.current?.focus();
+              }}
             >
               {t("helpSolutionsAskHeading")}
             </button>
@@ -1420,6 +1427,8 @@ export function HelpSolutionsView({
                 <label htmlFor="help-question-title">{t("helpSolutionsQuestionTitleLabel")}</label>
                 <input
                   id="help-question-title"
+                  ref={questionTitle}
+                  autoFocus={!similarAction}
                   name="title"
                   required
                   defaultValue={similarAction?.draft.title}
@@ -1441,7 +1450,11 @@ export function HelpSolutionsView({
                   publicationDisabled={!canAskQuestion}
                   onPublicationReadyChange={setQuestionReady}
                   actions={<>
-                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => { setCancelledAction(actionData); setQuestionComposerOpen(false); }}>{t("postEditCancel")}</button>
+                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => {
+                      setCancelledAction(actionData);
+                      setQuestionComposerOpen(false);
+                      askButton.current?.focus();
+                    }}>{t("postEditCancel")}</button>
                     <button type="submit" name="intent" value="createHelpQuestion" disabled={isQuestionFormBusy || !questionReady || !canAskQuestion}>
                       {t(isQuestionSubmitting ? "helpSolutionsAskSubmitting" : "helpSolutionsAskSubmit")}
                     </button>
