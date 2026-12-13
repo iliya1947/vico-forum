@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { complaintQueueContext } from "../complaints/queue-context";
 import { complaintCommand, complaintCommandFailure, complaintHttpError, complaintReviewer, complaintPrivateHeaders } from "../complaints/queue.server";
@@ -13,7 +15,7 @@ export async function loader({params,context}:{params:{locale?:string};context:R
     const actor=await complaintReviewer(context,"forum.complaint.priority.manage");
     const settings=await context.get(complaintQueueContext).readPrioritySettings(actor);
     const canReview=await authorizationForRequest(context).forUser(actor).has("forum.complaint.review");
-    return data({locale:params.locale??"en",settings,canReview},{headers:complaintPrivateHeaders});
+    return data({owner:await presentationOwner(context,actor,"complaint-priority-settings",params),locale:params.locale??"en",settings,canReview},{headers:complaintPrivateHeaders});
   } catch(error) { return complaintHttpError(error); }
 }
 export async function action({request,context}:{request:Request;context:RouterContextProvider}) {
@@ -31,5 +33,8 @@ export async function action({request,context}:{request:Request;context:RouterCo
     return data({ok:true as const},{headers:complaintPrivateHeaders});
   } catch(error) { return complaintCommandFailure(error); }
 }
-export default function ComplaintPrioritySettingsRoute() { return <ComplaintPrioritySettingsView {...useLoaderData<typeof loader>()}/>; }
+export default function ComplaintPrioritySettingsRoute() {
+  return <PrivateDocument kind="complaint-priority-settings"><ComplaintPrioritySettingsRouteContent/></PrivateDocument>;
+}
+function ComplaintPrioritySettingsRouteContent() { return <ComplaintPrioritySettingsView {...useLoaderData<typeof loader>()}/>; }
 export const ErrorBoundary=ForumRouteError;

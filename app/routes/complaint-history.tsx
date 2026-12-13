@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { strictPageQuery } from "../complaints/page-query";
 import { useLoaderData,type RouterContextProvider } from "react-router";
 import { complaintQueueContext } from "../complaints/queue-context";
@@ -11,8 +13,11 @@ export async function loader({params,context,url}:{params:{caseId?:string;locale
   const actor=await complaintReviewer(context);
   const page=strictPageQuery(url.searchParams,["page"]);
   const timeline=await context.get(complaintQueueContext).readHistoryTimeline(actor,complaintId(params.caseId),page);
-  return {locale:params.locale??"en",timeline};
+  return {owner:await presentationOwner(context,actor,"complaint-history",params,url.searchParams),locale:params.locale??"en",timeline};
  }catch(error){return complaintHttpError(error);}
 }
-export default function ComplaintHistoryRoute(){return <ComplaintTimelineView {...useLoaderData<typeof loader>()}/>;}
+export default function ComplaintHistoryRoute() {
+  return <PrivateDocument kind="complaint-history"><ComplaintHistoryRouteContent/></PrivateDocument>;
+}
+function ComplaintHistoryRouteContent(){return <ComplaintTimelineView {...useLoaderData<typeof loader>()}/>;}
 export const ErrorBoundary=ForumRouteError;

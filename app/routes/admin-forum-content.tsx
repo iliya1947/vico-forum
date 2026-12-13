@@ -1,3 +1,5 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { presentationOwner } from "../auth/private-document.server";
 import { data, Link, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
 import { requireAdminAccess } from "../admin/access.server";
@@ -30,12 +32,15 @@ export async function loader({ request, params, context }: {
   }
   const query = hiddenQueueQuery(appQuery);
   const page = await readHiddenQueue(context, query);
-  return data({ locale: params.locale ?? "en", access, query, page }, {
+  return data({owner:await presentationOwner(context,access.actorId,"admin-forum-content",params,appQuery), locale: params.locale ?? "en", access, query, page }, {
     headers: hiddenQueuePrivateHeaders,
   });
 }
 
 export default function AdminHiddenContentRoute() {
+  return <PrivateDocument kind="admin-forum-content"><AdminHiddenContentRouteContent/></PrivateDocument>;
+}
+function AdminHiddenContentRouteContent() {
   const { locale, access, query, page } = useLoaderData<typeof loader>();
   const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();

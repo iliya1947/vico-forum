@@ -1,3 +1,6 @@
+import { PrivateDocument } from "../auth/private-document-view";
+import { documentFeedback } from "../auth/private-document";
+import { presentationOwner, presentationScope } from "../auth/private-document.server";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useActionData, useLoaderData, useFormAction, useNavigation, type RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
@@ -19,7 +22,7 @@ import { ForumRouteError } from "../forum/ui";
 export { headers, meta } from "./admin";
 
 type Failure = AuthorizationFailure;
-type ActionFeedback = { actorId: string; ok?: true; error?: Failure };
+type ActionFeedback = { scope:Awaited<ReturnType<typeof presentationScope>>; actorId: string; ok?: true; error?: Failure };
 async function manager(context: RouterContextProvider) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthenticated", { status: 401, headers: { "Cache-Control": "private, no-store" } });
@@ -43,7 +46,7 @@ export async function loader({ params, context }: { params: { locale?: string };
   const { capability, resolver, actorId } = await manager(context);
   try {
     const [state, resolved] = await Promise.all([capability.readManagementState(), resolver.resolve()]);
-    return { locale: params.locale ?? "en", ...state, permissions: PERMISSION_CATALOG,
+    return {owner:await presentationOwner(context,actorId,"authorization-admin",params), locale: params.locale ?? "en", ...state, permissions: PERMISSION_CATALOG,
       canManageElevated: isBoundOwner(actorId, context.get(authorizationOwnerContext)),
       canMutateAuthorization: canMutateAuthorization(actorId, context.get(authorizationOwnerContext)),
       access: { ...adminAccess(new Set(resolved.effectivePermissions)), actorId } };
@@ -56,23 +59,24 @@ export async function loader({ params, context }: { params: { locale?: string };
   }
 }
 
-export async function action({ request, context }: { request: Request; context: RouterContextProvider }) {
+export async function action({ request, context, params={} }: { params?:{locale?:string}; request: Request; context: RouterContextProvider }) {
   const { actorId, capability } = await manager(context);
+  const scope=await presentationScope(context,actorId,"authorization-admin",params);
   if (!canMutateAuthorization(actorId, context.get(authorizationOwnerContext))) {
-    return Response.json({ actorId, error: "forbidden" } satisfies ActionFeedback, { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ actorId, scope, error: "forbidden" } satisfies ActionFeedback, { status: 403, headers: { "Cache-Control": "private, no-store" } });
   }
-  if (!requireSameOrigin(request)) return Response.json({ actorId, error: "forbidden" } satisfies ActionFeedback, { status: 403 });
+  if (!requireSameOrigin(request)) return Response.json({ actorId, scope, error: "forbidden" } satisfies ActionFeedback, { status: 403 });
   let form: FormData;
-  try { form = await readBoundedFormData(request); } catch { return Response.json({ actorId, error: "invalid" } satisfies ActionFeedback, { status: 400 }); }
+  try { form = await readBoundedFormData(request); } catch { return Response.json({ actorId, scope, error: "invalid" } satisfies ActionFeedback, { status: 400 }); }
   const expectedActors = form.getAll("expectedActorId");
   const expectedActor = expectedActors.length === 1 ? expectedActors[0] : null;
   if (typeof expectedActor !== "string" || !expectedActor) {
-    return Response.json({ actorId, error: "invalid" } satisfies ActionFeedback, {
+    return Response.json({ actorId, scope, error: "invalid" } satisfies ActionFeedback, {
       status: 400, headers: { "Cache-Control": "private, no-store" },
     });
   }
   if (expectedActor !== actorId) {
-    return Response.json({ actorId, error: "conflict" } satisfies ActionFeedback, {
+    return Response.json({ actorId, scope, error: "conflict" } satisfies ActionFeedback, {
       status: 409, headers: { "Cache-Control": "private, no-store" },
     });
   }
@@ -85,7 +89,7 @@ export async function action({ request, context }: { request: Request; context: 
     else if (intent === "assignRole") await capability.assignUserRole(actorId, required(form, "userId"), required(form, "roleId"));
     else if (intent === "override") { const effect = required(form, "effect"); await capability.setUserOverride(actorId, required(form, "userId"), required(form, "permission"), effect === "inherit" ? null : effect); }
     else throw new InvalidAuthorizationInputError();
-    return { actorId, ok: true } satisfies ActionFeedback;
+    return { actorId, scope, ok: true } satisfies ActionFeedback;
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) {
       throw new Response("Unauthenticated", { status: 401,
@@ -100,7 +104,7 @@ export async function action({ request, context }: { request: Request; context: 
       : undefined;
     if (!mapped) throw error;
     const [name, status] = mapped;
-    return Response.json({ actorId, error: name } satisfies ActionFeedback, { status, headers: { "Cache-Control": "private, no-store" } });
+    return Response.json({ actorId, scope, error: name } satisfies ActionFeedback, { status, headers: { "Cache-Control": "private, no-store" } });
   }
 }
 function required(form: FormData, name: string) { const value = requiredFormText(form, name); if (!value) throw new InvalidAuthorizationInputError(); return value; }
@@ -108,6 +112,9 @@ function required(form: FormData, name: string) { const value = requiredFormText
 export const ErrorBoundary = ForumRouteError;
 
 export default function AuthorizationAdmin() {
+  return <PrivateDocument kind="authorization-admin"><AuthorizationAdminContent/></PrivateDocument>;
+}
+function AuthorizationAdminContent() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<ActionFeedback>();
   const navigation = useNavigation();
@@ -115,5 +122,5 @@ export default function AuthorizationAdmin() {
   const pending = navigation.state !== "idle" && navigation.formMethod?.toUpperCase() === "POST"
     && navigation.formAction === formAction;
   return <AuthorizationAdminView {...data}
-    pending={pending} result={result?.actorId === data.access.actorId ? result : undefined} />;
+    pending={pending} result={documentFeedback(result,data.owner)} />;
 }
