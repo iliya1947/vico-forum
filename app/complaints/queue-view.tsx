@@ -1,7 +1,8 @@
+import {CommandNotice,useComplaintCommand} from "./use-complaint-command";
 import { AttentionNextPage } from "../forum/attention-next-page";
 import {complaintStaffFeedback} from "./staff-feedback";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Link, useFetcher, useLocation, useRevalidator } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { forumTopicPath, forumPostPath } from "../forum/paths";
@@ -109,33 +110,25 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
 
 export function ComplaintTriageView({accountId,locale,item}:{accountId:string;locale:string;item:ComplaintQueueCase}) {
   const {t}=useTranslation("common");
-  const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
-  const nonce=useRef("");
-  // A rejected POST retains the same operation even after an earlier successful command.
-  useEffect(()=>{nonce.current="";},[item.version]);
-  useEffect(()=>{if(fetcher.data?.ok)nonce.current="";},[fetcher.data?.ok]);
+  const command=useComplaintCommand(JSON.stringify([accountId,item.id]));
   return <ForumShell locale={locale} variant="attention"><section className="complaint-triage">
     <Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link>
     <h1>{t("complaintTriageHeading")}</h1>
     <Link to={complaintReviewPath(locale,item.id)}>{t("complaintOpenCase")}</Link>
     <ComplaintCaseSummary locale={locale} item={item} openLink={false}/>
-    <fetcher.Form key={item.version} method="post" className="complaint-priority-form" onSubmit={event=>{
-      const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
-      if(!nonce.current)nonce.current=crypto.randomUUID();
-      input.value=nonce.current;
-    }}>
+    <command.Form key={item.version} method="post" className="complaint-priority-form" onSubmit={event=>{command.submit(event);}}>
       <input type="hidden" name="expectedUserId" value={accountId}/>
-      <input type="hidden" name="operationId" defaultValue=""/>
       <input type="hidden" name="expectedVersion" value={item.version}/>
-      <fieldset disabled={fetcher.state!=="idle"}>
+      <fieldset disabled={!command.ready||command.busy}>
         <label>{t("complaintPriorityLabel")}<select name="priority" defaultValue={item.priorityOverride??"auto"}>
           <option value="auto">{t("complaintPriorityAutomatic")} ({t(`complaintPriority${item.automaticPriority}`)})</option>
           {([1,2,3] as const).map(priority=><option key={priority} value={priority}>{t(`complaintPriority${priority}`)}</option>)}
         </select></label><button type="submit">{t("complaintPrioritySave")}</button>
       </fieldset>
-    </fetcher.Form>
-    {fetcher.state==="idle"&&fetcher.data?.ok&&<p role="status">{t("complaintPrioritySaved")}</p>}
-    {fetcher.state==="idle"&&fetcher.data?.error&&<p role="alert">{t(complaintStaffFeedback("priority",fetcher.data.error,"complaintTriageConflict"))}</p>}
+      <CommandNotice command={command}/>
+    </command.Form>
+    {!command.busy&&!command.feedback&&command.acknowledged&&<p role="status">{t("complaintPrioritySaved")}</p>}
+    {!command.busy&&!command.feedback&&command.error&&<p role="alert">{t(complaintStaffFeedback("priority",command.error,"complaintTriageConflict"))}</p>}
     <p>{t("complaintTriageBoundary")}</p>
   </section></ForumShell>;
 }

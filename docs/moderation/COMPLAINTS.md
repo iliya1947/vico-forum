@@ -229,6 +229,14 @@ Package 5 adds transactional initial Decision result notifications; sanctions ar
 version until a deliberate acknowledgement of a changed Case, and form retries
 retain their operation nonce.
 
+The Note, Decision, priority, participant Appeal and Resolve Appeal submit controls
+require a ready client handler. Admitted staff forms prepare on mount; the
+participant Appeal prepares on editor focus. Nothing is sent during preparation.
+One accepted submit captures the current fields and an operation ID together.
+Only a matching reply confirms it. A manual retry of an unconfirmed command
+retains its ID and exact fields; it is not a queue or an automatic retry. These
+rules do not change the initial complaint form, permissions or Case version checks.
+
 The Case reuses shared `TopicQuickActions` descriptors and existing canonical
 `/:locale/topics/:topicId` admin/Help mutations, with an opt-in private inline
 success transport that avoids navigating away. Normal topic forms retain redirect

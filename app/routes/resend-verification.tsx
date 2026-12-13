@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { data, Link, useLoaderData } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
@@ -17,12 +17,14 @@ export function loader({ request, params }: { request: Request; params: { locale
 export default function ResendVerificationPage() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
   const { t } = useTranslation("common");
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const busy = useRef(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy.current) return;
+    if (!ready || busy.current) return;
     const email = String(new FormData(event.currentTarget).get("email") ?? "").trim();
     if (!email) return;
     busy.current = true;
@@ -41,10 +43,11 @@ export default function ResendVerificationPage() {
       <h1 id="resend-heading">{t(result === "ok" ? "authVerificationPending" : "authVerificationResendHeading")}</h1>
       {result === "ok" ? <p role="status">{t("authVerificationPendingBody")}</p> :
         <form method="post" className="credential-form" onSubmit={submit}>
+          {!ready && <p role="status">{t("commandNeedsScripts")}</p>}
           <label>{t("authEmailAddress")}
-            <input name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} required disabled={pending} />
+            <input name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} required disabled={!ready || pending} />
           </label>
-          <button className="auth-action credential-submit" type="submit" disabled={pending}>
+          <button className="auth-action credential-submit" type="submit" disabled={!ready || pending}>
             {t(pending ? "authPending" : "authVerificationResend")}
           </button>
         </form>}

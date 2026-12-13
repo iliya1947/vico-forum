@@ -1,11 +1,12 @@
+import {CommandNotice,useComplaintCommand} from "./use-complaint-command";
 import { AttentionNextPage } from "../forum/attention-next-page";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useState} from "react";
 import {Link,useFetcher} from "react-router";
 import {useTranslation} from "react-i18next";
 import type {AppealReviewPage} from "../../db/complaint-appeal-read";
 import type {ReviewPages,ReviewPage,ReviewContextPost,ReviewFullPost} from "./review-contract";
 import {ForumShell} from "../forum/ui";
-import {appealFeedbackKey,type AppealCommandError} from "./appeal-feedback";
+import {appealFeedbackKey} from "./appeal-feedback";
 
 export const appealReviewUrl=(locale:string,caseId:string,appealId:string)=>
  `/${encodeURIComponent(locale)}/attention/complaints/${encodeURIComponent(caseId)}/appeals/${encodeURIComponent(appealId)}`;
@@ -37,16 +38,10 @@ export function ComplaintAppealReviewView({locale,result,accountId}:{locale:stri
  const {t}=useTranslation("common");const {appeal,caseReview:item}=result;
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const base=appealReviewUrl(locale,item.id,appeal.id);
- const resolve=useFetcher<{ok?:true;operationId?:string;error?:AppealCommandError}>();
+ const resolve=useComplaintCommand(JSON.stringify([accountId,item.id,appeal.id]));
  const [outcome,setOutcome]=useState<"upheld"|"overturned">("upheld");
- const [reasoning,setReasoning]=useState("");const nonce=useRef("");const acknowledged=useRef("");
- useEffect(()=>{if(resolve.data?.ok&&resolve.data.operationId===nonce.current&&acknowledged.current!==nonce.current){
-   acknowledged.current=nonce.current;nonce.current="";setReasoning("");
- }},[resolve.data]);
- const submit=(e:FormEvent<HTMLFormElement>)=>{
-  const target=e.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
-  if(!nonce.current)nonce.current=crypto.randomUUID();target.value=nonce.current;
- };
+ const [reasoning,setReasoning]=useState("");
+ useEffect(()=>{if(resolve.acknowledged)setReasoning("");},[resolve.acknowledged]);
  return <ForumShell locale={locale} variant="attention">
   <section className="complaint-review">
    <nav><Link to={`/${encodeURIComponent(locale)}/attention?mode=complaints&group=group2`}>{t("complaintAppealsHeading")}</Link></nav>
@@ -93,22 +88,22 @@ export function ComplaintAppealReviewView({locale,result,accountId}:{locale:stri
       a.outcome==="upheld"?t("complaintHistoryAppealUpheld"):t("complaintHistoryAppealOverturned")}</p>
     <p dir="auto">{a.argument}</p>{a.reasoning?<p dir="auto">{a.reasoning}</p>:null}
    </li>)}</ol>
-   {appeal.status==="pending"?<resolve.Form method="post" onSubmit={submit}>
+   {appeal.status==="pending"?<resolve.Form method="post" onSubmit={event=>resolve.submit(event)}>
     <input type="hidden" name="intent" value="resolve"/>
     <input type="hidden" name="expectedUserId" value={accountId}/>
-    <input type="hidden" name="operationId" defaultValue=""/>
     <label>{t("complaintAppealResolution")}
-      <select name="outcome" value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
+      <select name="outcome" disabled={!resolve.ready||resolve.busy} value={outcome} onChange={e=>setOutcome(e.target.value as typeof outcome)}>
        <option value="upheld">{t("complaintHistoryAppealUpheld")}</option>
        <option value="overturned">{t("complaintHistoryAppealOverturned")}</option>
       </select>
     </label>
-    <label>{t("complaintReviewReasoning")}<textarea name="reasoning" required dir="auto"
+    <label>{t("complaintReviewReasoning")}<textarea name="reasoning" readOnly={!resolve.ready||resolve.busy} required dir="auto"
       value={reasoning} onChange={e=>setReasoning(e.target.value)}/></label>
-    <button type="submit" disabled={resolve.state!=="idle"}>{t("complaintAppealResolve")}</button>
+    <button type="submit" disabled={!resolve.ready||resolve.busy}>{t("complaintAppealResolve")}</button>
+    <CommandNotice command={resolve}/>
    </resolve.Form>:<p>{t("complaintHistoryAppealResolved")}</p>}
-   {resolve.data?.error?<p role="alert">{t(appealFeedbackKey(resolve.data.error,"resolve"))}</p>:null}
-   {resolve.data?.ok?<p role="status">{t("complaintAppealResolved")}</p>:null}
+   {!resolve.feedback&&resolve.error?<p role="alert">{t(appealFeedbackKey(resolve.error,"resolve"))}</p>:null}
+   {!resolve.feedback&&resolve.acknowledged?<p role="status">{t("complaintAppealResolved")}</p>:null}
   </section>
  </ForumShell>;
 }

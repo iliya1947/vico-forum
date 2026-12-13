@@ -1,5 +1,6 @@
+import {CommandNotice,useComplaintCommand} from "./use-complaint-command";
 import { AttentionNextPage } from "../forum/attention-next-page";
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState} from "react";
 import {Link,useFetcher,useRevalidator} from "react-router";
 import {complaintStaffFeedback} from "./staff-feedback";
 import {useTranslation} from "react-i18next";
@@ -60,32 +61,25 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
 }
 export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
  const {t}=useTranslation("common");
- const note=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
- const decision=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
+ const scope=JSON.stringify([accountId,item.id]);
+ const note=useComplaintCommand(scope,"staff","note");
  const revalidator=useRevalidator();
  const [noteDraft,setNoteDraft]=useState("");
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
  const [reviewedVersion,setReviewedVersion]=useState(item.version);
- const noteNonce=useRef(""),decisionNonce=useRef(""),lastAck=useRef("");
+ const decision=useComplaintCommand(JSON.stringify([accountId,item.id,reviewedVersion]),"staff","decision");
  const noteEditGeneration=useRef(0);
  const noteSent=useRef<{operationId:string;generation:number}|null>(null);
  useEffect(()=>{
-  if(note.data?.ok&&note.data.intent==="note"&&note.data.operationId===noteNonce.current&&lastAck.current!==note.data.operationId){
-   lastAck.current=note.data.operationId;
-   const sent=noteSent.current;
-   noteNonce.current="";
+  const sent=noteSent.current;
+  if(sent&&note.acknowledged===sent.operationId){
    noteSent.current=null;
-   if(sent&&sent.operationId===note.data.operationId&&sent.generation===noteEditGeneration.current)setNoteDraft("");
+   if(sent.generation===noteEditGeneration.current)setNoteDraft("");
   }
- },[note.data]);
+ },[note.acknowledged]);
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const stale=item.version!==reviewedVersion;
- const onSubmitNonce=(ref:{current:string})=>(event:FormEvent<HTMLFormElement>)=>{
-  const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
-  if(!ref.current)ref.current=crypto.randomUUID();
-  input.value=ref.current;
- };
  return <ForumShell locale={locale} variant="attention">
  <section className="complaint-review">
   <nav><Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link></nav>
@@ -129,43 +123,43 @@ export function ComplaintReviewView({accountId,locale,item}:{accountId:string;lo
    <ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="notes" pages={pages} value={item.notes}/>
    <note.Form method="post" onSubmit={event=>{
-    if(note.state!=="idle"){event.preventDefault();return;}
-    onSubmitNonce(noteNonce)(event);
-    noteSent.current={operationId:noteNonce.current,generation:noteEditGeneration.current};
+    const operationId=note.submit(event);
+    if(operationId)noteSent.current={operationId,generation:noteEditGeneration.current};
    }}>
     <input type="hidden" name="expectedUserId" value={accountId}/>
-    <input type="hidden" name="intent" value="note"/><input type="hidden" name="operationId" defaultValue=""/>
-    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
-    <button type="submit" disabled={note.state!=="idle"}>{t("complaintReviewNoteSave")}</button>
+    <input type="hidden" name="intent" value="note"/>
+    <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" readOnly={!note.ready} value={noteDraft} onChange={e=>{noteEditGeneration.current++;setNoteDraft(e.currentTarget.value);}}/></label>
+    <button type="submit" disabled={!note.ready||note.busy}>{t("complaintReviewNoteSave")}</button>
+    <CommandNotice command={note}/>
    </note.Form>
-   {note.state==="idle"&&note.data?.ok?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
-   {note.state==="idle"&&note.data?.error?<p role="alert">{t(complaintStaffFeedback("note",note.data.error,"complaintStaffNoteConflict"))}</p>:null}
+   {!note.busy&&!note.feedback&&note.acknowledged?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
+   {!note.busy&&!note.feedback&&note.error?<p role="alert">{t(complaintStaffFeedback("note",note.error,"complaintStaffNoteConflict"))}</p>:null}
   </section>
   <section>
    <h2>{t("complaintReviewDecision")}</h2>
    {item.decision?<article><strong>{item.decision.outcome==="confirmed"?t("complaintReviewConfirmed"):t("complaintReviewNotConfirmed")}</strong>
      <p dir="auto">{item.decision.reasoning}</p><p>{item.decision.reviewerName} · {moment(item.decision.createdAt)}</p></article>
-    :<decision.Form method="post" onSubmit={onSubmitNonce(decisionNonce)}>
+    :<decision.Form method="post" onSubmit={event=>decision.submit(event,!stale)}>
       <input type="hidden" name="expectedUserId" value={accountId}/>
-      <input type="hidden" name="intent" value="decision"/><input type="hidden" name="operationId" defaultValue=""/>
+      <input type="hidden" name="intent" value="decision"/>
       <input type="hidden" name="expectedVersion" value={reviewedVersion}/>
-      <label>{t("complaintReviewOutcome")}<select name="outcome" value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>
+      <label>{t("complaintReviewOutcome")}<select name="outcome" disabled={!decision.ready} value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>
        <option value="confirmed">{t("complaintReviewConfirmed")}</option>
        <option value="not-confirmed">{t("complaintReviewNotConfirmed")}</option>
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
-      <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.state!=="idle"} onClick={()=>{
-       if(decision.state!=="idle")return;
-       if(decision.data?.error==="conflict")decision.reset();
+      <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" readOnly={!decision.ready} rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
+      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.busy} onClick={()=>{
+       if(decision.busy)return;
+       if(decision.error==="conflict")decision.reset();
        setReviewedVersion(item.version);
-       decisionNonce.current="";
       }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
-      <button type="submit" disabled={stale||decision.state!=="idle"}>{t("complaintReviewResolve")}</button>
+      <button type="submit" disabled={!decision.ready||stale||decision.busy}>{t("complaintReviewResolve")}</button>
+      <CommandNotice command={decision}/>
      </decision.Form>}
-   {decision.state==="idle"&&decision.data?.error&&!(stale&&decision.data.error==="conflict")?
-    <p role="alert">{t(complaintStaffFeedback("decision",decision.data.error,"complaintReviewChanged"))}
-     {decision.data.error==="conflict"&&!item.decision?<button type="button" disabled={revalidator.state!=="idle"}
+   {!decision.busy&&!decision.feedback&&decision.error&&!(stale&&decision.error==="conflict")?
+    <p role="alert">{t(complaintStaffFeedback("decision",decision.error,"complaintReviewChanged"))}
+     {decision.error==="conflict"&&!item.decision?<button type="button" disabled={revalidator.state!=="idle"}
       onClick={()=>void revalidator.revalidate()}>{t("measuresRefresh")}</button>:null}
     </p>:null}
   </section>
