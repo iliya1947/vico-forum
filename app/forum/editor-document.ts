@@ -536,6 +536,8 @@ function* proseSurfaces(source: string, start = 0): Generator<{ source: string; 
   }
 }
 
+type ProseSlot = EditorSelection & { leading: EditorSelection[]; collapse: EditorSelection[] };
+
 // mdast omits empty paragraphs. Read complete lines in this one prose gap:
 // each pair of separators can expose one Auto input, provided enough EOLs
 // remain to keep the following prose (two) or technical boundary (one) intact.
@@ -557,10 +559,19 @@ function proseGap(source: string, node: PositionedNode, documentEnd: boolean) {
   if (!rows.length) return null;
   const count = rows.length - Number(terminal);
   const reserve = terminal ? (documentEnd ? 0 : 1) : 2;
-  const leaves: EditorSelection[] = [];
+  const leaves: ProseSlot[] = [];
+  const lineEnding = (row: typeof rows[number]): EditorSelection => ({ start: row.end, end: row.end + row.eol.length });
   for (let index = 2; index <= count - reserve; index += 2) {
-    const { start, end } = rows[index]!;
-    leaves.push({ start, end });
+    const row = rows[index]!, prior = rows[index - 1]!;
+    const leading = [lineEnding(rows[index - 2]!), lineEnding(prior)];
+    // Exactly these complete lines made the slot visible. Reversing one
+    // boundary must remove one slot, even with an odd last EOL at EOF.
+    // Keep authored whitespace on a blank line rather than indenting a
+    // populated neighbour, and never consume a reserved technical EOL.
+    const collapse = row.eol && (rows[index + 1]?.eol || (terminal && documentEnd))
+      ? [leading[1]!, lineEnding(row)]
+      : row.start !== row.end || prior.start !== prior.end ? [leading[1]!] : leading;
+    leaves.push({ start: row.start, end: row.end, leading, collapse });
   }
   // If the first slot is not present yet, reuse its existing whole EOLs.
   const left = Math.min(count, 2);
@@ -572,7 +583,7 @@ function proseGap(source: string, node: PositionedNode, documentEnd: boolean) {
 // parsed block (even a noneditable one), so edits cannot cross a boundary.
 type ProseBlock<T extends PositionedNode> =
   | { node: T; gap: ReturnType<typeof proseGap> }
-  | { slot: EditorSelection };
+  | { slot: ProseSlot };
 
 export function visibleProseBlocks<T extends PositionedNode>(source: string, nodes: readonly T[], documentEnd: boolean) {
   const blocks: ProseBlock<T>[] = [];
@@ -584,11 +595,19 @@ export function visibleProseBlocks<T extends PositionedNode>(source: string, nod
   return blocks;
 }
 
+// Simple exposes the label of an explicit inline link, never its target
+// or the text of an autolink. A gap may meet that existing editable leaf.
+function hasEditableLinkLabel(source: string, node: PositionedNode): boolean {
+  const start = node.position?.start.offset;
+  return node.type === "link" && start !== undefined && source[start] === "[";
+}
+
 function paragraphTextEdge(source: string, node: PositionedNode, side: "start" | "end",
-  owned: EditorSelection | undefined, base: number): number | undefined {
+  owned: EditorSelection | undefined, base: number, includeLinkLabel = false): number | undefined {
   if (node.type !== "paragraph") return;
   let leaf = side === "start" ? node.children?.[0] : node.children?.at(-1);
-  while (leaf && ["strong", "emphasis", "delete"].includes(leaf.type)) {
+  while (leaf && (["strong", "emphasis", "delete"].includes(leaf.type)
+    || (includeLinkLabel && hasEditableLinkLabel(source, leaf)))) {
     leaf = side === "start" ? leaf.children?.[0] : leaf.children?.at(-1);
   }
   const range = leaf?.type === "text" ? nodeRange(leaf) : null;
@@ -727,36 +746,14 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
     for (let index = 1; index < blocks.length; index++) {
       const rightBlock = blocks[index]!, leftBlock = blocks[index - 1]!;
       if ("slot" in leftBlock || "slot" in rightBlock) {
-        const leftEnd = "slot" in leftBlock ? leftBlock.slot.end : paragraphTextEdge(segment.source, leftBlock.node, "end", owned, base);
-        const rightStart = "slot" in rightBlock ? rightBlock.slot.start : paragraphTextEdge(segment.source, rightBlock.node, "start", owned, base);
+        const leftEnd = "slot" in leftBlock ? leftBlock.slot.end : paragraphTextEdge(segment.source, leftBlock.node, "end", owned, base, true);
+        const rightStart = "slot" in rightBlock ? rightBlock.slot.start : paragraphTextEdge(segment.source, rightBlock.node, "start", owned, base, true);
         if (leftEnd === undefined || rightStart === undefined || local !== (direction === "backward" ? rightStart : leftEnd)) continue;
-        // Limit the edit to two complete line endings between these blocks.
-        // Whitespace on the surrounding source lines, inline closers, direction
-        // markers, and any surplus EOL before the following block stay in place.
-        const from = "slot" in leftBlock ? leftBlock.slot.end : nodeRange(leftBlock.node)!.end;
-        const to = "slot" in rightBlock ? rightBlock.slot.start : nodeRange(rightBlock.node)!.start;
-        const separator = segment.source.slice(from, to);
-        if (!/^[ \t\r\n]*$/u.test(separator)) return null;
-        const breaks = [...separator.matchAll(/\r?\n/gu)].slice(0, 2);
-        if (breaks.length !== 2) return null;
-        let removals = breaks.map(match => ({ start: base + from + match.index,
-          end: base + from + match.index + match[0].length }));
-        // Collapsing an interior slot should leave its horizontal input on
-        // a blank separator, not turn the next paragraph into indented code
-        // or silently attach the slot's spaces to the preceding text.
-        const slot = "slot" in leftBlock && !("slot" in rightBlock) ? leftBlock.slot
-          : "slot" in rightBlock && !("slot" in leftBlock) ? rightBlock.slot : undefined;
-        if (slot) {
-          const before = segment.source.slice(0, slot.start).match(/(\r?\n)[ \t]*(\r?\n)$/u);
-          const after = /^(\r?\n)[ \t]*(\r?\n)/u.exec(segment.source.slice(slot.end));
-          if (before && (after || slot.start !== slot.end || /[ \t]/u.test(before[0]))) {
-            const priorEol = { start: base + slot.start - before[2]!.length, end: base + slot.start };
-            // At document/technical ends, retain the only separating EOLs
-            // when needed to keep authored horizontal input on its own line.
-            removals = after ? [priorEol, { start: base + slot.end, end: base + slot.end + after[1]!.length }]
-              : [priorEol];
-          }
-        }
+        // Between two slots, combine their input on one still-editable row.
+        // Otherwise use the same slot boundary computed by the renderer.
+        const ranges = "slot" in rightBlock ? ("slot" in leftBlock ? rightBlock.slot.leading : rightBlock.slot.collapse)
+          : "slot" in leftBlock ? leftBlock.slot.collapse : [];
+        const removals = ranges.map(({ start, end }) => ({ start: base + start, end: base + end }));
         const result = applySourceEditPlan(markdown, removals, new Map());
         const seam = "slot" in leftBlock && !("slot" in rightBlock) ? rightStart : leftEnd;
         const caret = result.mapOffset(base + seam, false);
@@ -1174,8 +1171,7 @@ function visualTextNodeRanges(markdown: string, root: PositionedNode, owned: Edi
     }
     // Link labels are editable only for explicit [label](target) links.
     if (node.type === "link") {
-      const start = node.position?.start.offset;
-      if (start !== undefined && markdown[start] === "[") {
+      if (hasEditableLinkLabel(markdown, node)) {
         for (const child of node.children ?? []) visit(child);
       }
       return;
