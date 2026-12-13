@@ -989,6 +989,7 @@ export const canonicalEnglishCatalog = {
     measuresNoAppeals: message("measuresNoAppeals", "No appeals submitted.", "AP-10 measures: measuresNoAppeals."),
     measuresTimeline: message("measuresTimeline", "Measure history", "AP-10 measures: measuresTimeline."),
     measuresSaved: message("measuresSaved", "Change saved.", "AP-10 measures: measuresSaved."),
+    measuresUnchanged: message("measuresUnchanged", "No change. The measure already matches.", "AP-10 successful measure change that made no state transition."),
     measuresRefresh: message("measuresRefresh", "Refresh current status", "AP-10 measures: reload private status and permissions, never replay a submitted operation."),
     measuresAppealBody: message("measuresAppealBody", "Appeal explanation", "AP-10 measures: measuresAppealBody."),
     measuresAppealSubmit: message("measuresAppealSubmit", "Submit appeal", "AP-10 measures: measuresAppealSubmit."),

@@ -23,7 +23,7 @@ export type AuthorizationFailure =
 
 export interface AuthorizationManagementProps {
   locale: string;
-  access: AdminAccess;
+  access: AdminAccess & { actorId: string };
   permissions: readonly PermissionKey[];
   roles: readonly AuthorizationRoleDetails[];
   users: readonly AuthorizationUserDetails[];
@@ -48,6 +48,7 @@ export function AuthorizationManagementContent({
   const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;
+  const actorField = <input type="hidden" name="expectedActorId" value={access.actorId} />;
   const submit = inline ? {
     action: inline.action, navigate: false as const, fetcherKey: inline.fetcherKey,
     onSubmit: (event: FormEvent<HTMLFormElement>) => { if (pending) event.preventDefault(); },
@@ -86,6 +87,7 @@ export function AuthorizationManagementContent({
           </div>
 
           {canMutateAuthorization ? <Form method="post" className="admin-create-role" {...submit}>
+            {actorField}
             <input type="hidden" name="intent" value="createRole" />
             <label>
               <span>{t("roleSlug")}</span>
@@ -124,6 +126,7 @@ export function AuthorizationManagementContent({
 
                 {canMutateAuthorization && !role.isSystem ? (
                   <Form method="post" className="admin-rename-role" {...submit}>
+                    {actorField}
                     <input type="hidden" name="intent" value="renameRole" />
                     <input type="hidden" name="roleId" value={role.id} />
                     <label>
@@ -135,6 +138,7 @@ export function AuthorizationManagementContent({
                 ) : null}
 
                 {canMutateAuthorization ? <Form method="post" className="admin-permissions-form" {...submit}>
+                  {actorField}
                   <input type="hidden" name="intent" value="roleGrants" />
                   <input type="hidden" name="roleId" value={role.id} />
                   <fieldset disabled={pending}>
@@ -168,6 +172,7 @@ export function AuthorizationManagementContent({
                   !role.grants.includes(BLOCK_MANAGE_PRIVILEGED_PERMISSION)) ? (
                   <div className="admin-danger-zone">
                     <Form method="post" {...submit}>
+                      {actorField}
                       <input type="hidden" name="intent" value="deleteRole" />
                       <input type="hidden" name="roleId" value={role.id} />
                       <button className="admin-danger-action" type="submit" disabled={pending}>{t("deleteRole")}</button>
@@ -209,7 +214,8 @@ export function AuthorizationManagementContent({
 
                 <AuthorizationUserControls userId={user.id} authorization={user.authorization}
                   roles={roles} permissions={permissions} canManageElevated={canManageElevated}
-                  canMutateAuthorization={canMutateAuthorization} inline={inline} pending={pending} elevatedRoleIds={roles.filter(role=>role.grants.includes(
+                  canMutateAuthorization={canMutateAuthorization} inline={inline} pending={pending}
+                  expectedActorId={access.actorId} elevatedRoleIds={roles.filter(role=>role.grants.includes(
                     BLOCK_MANAGE_PRIVILEGED_PERMISSION)).map(role=>role.id)}/>
               </article>
             ))}
