@@ -25,7 +25,7 @@ interface VisualNode {
 
 interface VisualEditorProps {
   markdown: string;
-  spoilerInput?: EditorSelection;
+  proseInput?: EditorSelection;
   disabled?: boolean;
   onTextEdit(
     range: EditorSelection,
@@ -399,7 +399,7 @@ function VisualTextLeaf({
 function VisualNodeView({
   node, markdown, disabled, baseOffset, ...actions
 }: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number } & Pick<
-VisualEditorProps, "spoilerInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
+VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onBackspaceParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
   const { t } = useTranslation("common");
   const children = node.children?.map((child, index) =>
@@ -464,7 +464,7 @@ VisualEditorProps, "spoilerInput" | "onTextEdit" | "onSelection" | "onInsertPara
     case "text": {
       const parsedRange = sourceRange(node);
       if (!parsedRange) return node.value ?? "";
-      const range = includeVisualWhitespace(markdown, parsedRange, actions.spoilerInput, baseOffset);
+      const range = includeVisualWhitespace(markdown, parsedRange, actions.proseInput, baseOffset);
       const prefix = markdown.slice(range.start, parsedRange.start);
       const suffix = markdown.slice(parsedRange.end, range.end);
       return <VisualTextLeaf
@@ -642,7 +642,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         // A blank prose segment starts with a zero-width slot. After typing,
         // only its authored prefix is editable; its original tail and EOL stay put.
         const slot = spoilerBody && emptySource ? spoilerBlankLeaf(segment.source,
-          sourceBase + segment.span.start, actions.spoilerInput) : null;
+          sourceBase + segment.span.start, actions.proseInput) : null;
         const blankEnd = slot ? slot.end - slot.start : offset;
         const blankParagraph = (start: number, end: number, sourceGap?: true): VisualNode => ({
           type: "paragraph", children: [{ type: "text", sourceGap, value: segment.source.slice(start, end),
@@ -659,7 +659,7 @@ export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: n
         const renderedRoot = { ...root, children };
         return <VisualNodeView key={index} node={renderedRoot} markdown={segment.source}
           baseOffset={sourceBase + segment.span.start} disabled={disabled}
-          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} spoilerInput={spoilerBody ? actions.spoilerInput : undefined} />;
+          resolveSurfaceSelection={resolveSurfaceSelection} {...actions} />;
       })}
     </section>
     </visualSpellcheckContext.Provider>

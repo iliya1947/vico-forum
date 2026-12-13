@@ -471,12 +471,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       nextValue: string,
       beforeOverride?: EditorSelection | null,
       afterOverride?: EditorSelection,
-      spoilerInput?: EditorSelection,
+      proseInput?: EditorSelection,
     ) {
       const before = beforeOverride ?? sourceSelection() ?? historyRef.current.current.selection;
       const after = afterOverride ?? pendingSelectionRef.current ?? before;
       historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after,
-        historyRef.current.current.excludedAttachments, spoilerInput);
+        historyRef.current.current.excludedAttachments, proseInput);
       if (authoringMode === "simple") {
         pendingVisualSelectionRef.current = after;
         pendingSelectionRef.current = null;
@@ -492,10 +492,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       const selection = sourceSelection();
       if (!selection) return;
       const input = authoringMode === "simple" && visualSelectionKnownRef.current
-        ? snapshot.spoilerInput : undefined;
+        ? snapshot.proseInput : undefined;
       const changed = setParagraphDirection(value, selection, direction, input);
       if (changed && changed.markdown !== value) {
-        commitSource(changed.markdown, selection, changed.selection, changed.spoilerInput);
+        commitSource(changed.markdown, selection, changed.selection, changed.proseInput);
       }
     }
 
@@ -1256,7 +1256,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         <div className={"markdown-editor-workspace is-" + mode}>
           {authoringMode === "simple" && mode !== "preview" ? (
             <VisualMarkdownEditor
-              markdown={value} spoilerInput={snapshot.spoilerInput} disabled={disabled} spellCheck={spellCheck}
+              markdown={value} proseInput={snapshot.proseInput} disabled={disabled} spellCheck={spellCheck}
               onTextEdit={updateVisualText}
               onSelection={(selection) => {
                 visualSelectionKnownRef.current = true;

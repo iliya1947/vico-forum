@@ -20,8 +20,8 @@ export interface EditorSnapshot {
   markdown: string;
   selection: EditorSelection;
   excludedAttachments?: readonly string[];
-  /** Last native spoiler input ending in horizontal text; never includes an untouched source tail. */
-  spoilerInput?: EditorSelection;
+  /** Last supported prose input ending in horizontal text; never includes an untouched source tail. */
+  proseInput?: EditorSelection;
 }
 
 export interface EditorHistory {
@@ -192,9 +192,9 @@ export function replaceEditorAttachmentId(history: EditorHistory, oldId: string,
   const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
     const plan = plans.get(snapshot.markdown)!;
     const excluded = snapshot.excludedAttachments;
-    const input = snapshot.spoilerInput;
+    const input = snapshot.proseInput;
     return { markdown: plan.markdown,
-      ...(input ? { spoilerInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
+      ...(input ? { proseInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
       selection: { start: plan.position(snapshot.selection.start), end: plan.position(snapshot.selection.end) },
       excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded };
   };
@@ -243,7 +243,7 @@ export function setParagraphDirection(
   markdown: string,
   selection: EditorSelection,
   direction: ParagraphDirection,
-  spoilerInput?: EditorSelection,
+  proseInput?: EditorSelection,
 ): EditorSnapshot | null {
   const bounded = validSelection(selection, markdown.length);
   const scope = spoilerEditScope(markdown, bounded);
@@ -251,7 +251,7 @@ export function setParagraphDirection(
   if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
   const changed = setProseParagraphDirection(scope.source, {
     start: bounded.start - scope.start, end: bounded.end - scope.start,
-  }, direction, { base: scope.start, input: spoilerInput });
+  }, direction, { base: scope.start, input: proseInput });
   if (!changed) return null;
   return { ...changed, markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
     selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
@@ -310,7 +310,7 @@ function setProseParagraphDirection(
     const map = (at: number) => at <= from ? at : at >= to ? at + token.length - (to - from)
       : from + Math.min(at - from, token.length);
     return { markdown: markdown.slice(0, from) + token + markdown.slice(to),
-      ...(authored ? { spoilerInput: authored } : {}),
+      ...(authored ? { proseInput: authored } : {}),
       selection: { start: map(bounded.start), end: map(bounded.end) } };
   }
   const start = target.position.start.offset!;
@@ -422,7 +422,7 @@ export function recordEditorEdit(
   before: EditorSelection,
   after: EditorSelection,
   excludedAttachments = history.current.excludedAttachments,
-  spoilerInput?: EditorSelection,
+  proseInput?: EditorSelection,
 ): EditorHistory {
   const previous = {
     ...history.current,
@@ -433,7 +433,7 @@ export function recordEditorEdit(
   }
   return {
     current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments,
-      ...(spoilerInput ? { spoilerInput } : {}) },
+      ...(proseInput ? { proseInput } : {}) },
     past: [...history.past.slice(-(MAX_UNDO_STEPS - 1)), previous],
     future: [],
   };
@@ -573,14 +573,21 @@ export function proseBlankLeaves(source: string, node: PositionedNode, documentE
   return proseGap(source, node, documentEnd)?.leaves ?? [];
 }
 
-function isProseBlankInput(markdown: string, { start, end }: EditorSelection): boolean {
-  if (!/^[ \t]*$/u.test(markdown.slice(start, end))) return false;
+/** Admission is local to the same surface and source coordinates as the renderer.
+ * Both parsed ordinary leaves and extra blank slots use the normal edit transaction. */
+function ordinaryProseInput(markdown: string, { start, end }: EditorSelection, owned?: EditorSelection): boolean {
+  const blank = /^[ \t]*$/u.test(markdown.slice(start, end));
   for (const surface of proseSurfaces(markdown)) {
-    const base = surface.start;
+    const base = surface.start, documentEnd = base + surface.source.length === markdown.length;
     if (start < base || end > base + surface.source.length) continue;
     const root = parseForumMarkdown(surface.source) as PositionedNode;
-    if (root.children?.some(node => proseBlankLeaves(surface.source, node, base + surface.source.length === markdown.length)
-      .some(leaf => start === base + leaf.start && end === base + leaf.end))) return true;
+    for (const node of root.children ?? []) {
+      if (node.type !== "paragraph") continue;
+      if (blank && proseBlankLeaves(surface.source, node, documentEnd)
+        .some(leaf => start === base + leaf.start && end === base + leaf.end)) return true;
+      if (visualTextNodeRanges(surface.source, node, owned, base)
+        .some(leaf => start >= base + leaf.start && end <= base + leaf.end)) return true;
+    }
   }
   return false;
 }
@@ -1112,7 +1119,10 @@ export function editableVisualTextRanges(markdown: string, owned?: EditorSelecti
   // Markdown parsers omit whitespace-only paragraphs. The visual surface still
   // exposes this range so native typing can continue after an initial space.
   if (/^[\t ]+$/u.test(markdown)) return [{ start: 0, end: markdown.length }];
-  const root = parseForumMarkdown(markdown) as PositionedNode;
+  return visualTextNodeRanges(markdown, parseForumMarkdown(markdown) as PositionedNode, owned, base);
+}
+
+function visualTextNodeRanges(markdown: string, root: PositionedNode, owned: EditorSelection | undefined, base: number) {
   const ranges: EditorSelection[] = [];
   function visit(node: PositionedNode): void {
     if (node.type === "text") {
@@ -1171,33 +1181,27 @@ export function editVisualText(
   const { start, end } = range;
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
     start < 0 || end < start || end > markdown.length) return null;
-  if (isProseBlankInput(markdown, range)) {
-    const next = markdown.slice(0, start) + replacement + markdown.slice(end);
-    const caret = start + replacement.length;
-    return recordEditorEdit(history, next, range, selectionAfter ?? { start: caret, end: caret });
-  }
   const scope = spoilerEditScope(markdown, range);
   if (scope === false) return null;
+  const ordinary = ordinaryProseInput(markdown, range, history.current.proseInput);
   let separator = "";
-  let spoilerInput: EditorSelection | undefined;
   if (scope) {
-    const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.spoilerInput);
+    const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.proseInput);
     if (slot) {
       if (start !== slot.start || end !== slot.end) return null;
-    } else if (!editableVisualTextRanges(scope.source, history.current.spoilerInput, scope.start)
+    } else if (!ordinary && !editableVisualTextRanges(scope.source, history.current.proseInput, scope.start)
       .some(span => start >= scope.start + span.start && end <= scope.start + span.end)) return null;
     // Never consume the blank source tail or the line ending before the closer.
     if (end === scope.start + scope.source.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
-    if (/[\t ]$/u.test(replacement)) {
-      spoilerInput = { start, end: start + replacement.length };
-    }
-  } else if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
+  } else if (!ordinary && markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
     .some((span) => start >= span.start && end <= span.end)) return null;
+  const proseInput = (scope || ordinary) && /[\t ]$/u.test(replacement)
+    ? { start, end: start + replacement.length } : undefined;
   const next = markdown.slice(0, start) + replacement + separator + markdown.slice(end);
   const cursor = start + replacement.length;
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
     : range;
   return recordEditorEdit(history, next, before, selectionAfter ?? { start: cursor, end: cursor },
-    history.current.excludedAttachments, spoilerInput);
+    history.current.excludedAttachments, proseInput);
 }
