@@ -13,10 +13,21 @@ const subscribeToDocument = () => () => {};
 const hasDocument = () => true;
 const noDocument = () => false;
 type PositionScope = Pick<BookmarkPagePresentation, "actorId" | "sessionStamp">;
-type PositionEntry = PositionScope & { key: string; href: string };
-// The last observed entry outlives list/session and route remounts in this
-// document. A different history entry, even at the same URL, is not this one.
-const lastPosition = new WeakMap<Document, PositionEntry>();
+// A Document can traverse many older entries. Remember only positively admitted
+// positions, not a tab-wide owner. Unknown/evicted, unmarked entries stay direct.
+const positionLimit = 64;
+const positions = new WeakMap<Document, Map<string, PositionScope>>();
+
+function rememberPosition(doc: Document, entry: string, actorId: string, sessionStamp: string) {
+  const seen = positions.get(doc) ?? new Map<string, PositionScope>();
+  if (!positions.has(doc)) positions.set(doc, seen);
+  seen.delete(entry);
+  seen.set(entry, { actorId, sessionStamp });
+  if (seen.size > positionLimit) {
+    const oldest = seen.keys().next();
+    if (!oldest.done) seen.delete(oldest.value);
+  }
+}
 
 function foreignBookmarkPosition(state: unknown, href: string, scope: PositionScope): boolean {
   if (!state || typeof state !== "object" || !("vicoBookmarkPosition" in state)) return false;
@@ -35,8 +46,9 @@ function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) 
   const href = location.pathname + location.search;
   const older = new URLSearchParams(location.search).has("beforeSavedAt");
   const { actorId, sessionStamp, locale } = page;
-  const previous = client ? lastPosition.get(document) : undefined;
-  const changedInEntry = previous?.key === location.key && previous.href === href
+  const entry = JSON.stringify([location.key, href]);
+  const previous = client && older ? positions.get(document)?.get(entry) : undefined;
+  const changedInEntry = previous !== undefined
     && (previous.actorId !== actorId || previous.sessionStamp !== sessionStamp);
   const reset = client && admitted && older && (changedInEntry || foreignBookmarkPosition(location.state, href, page));
   const replacing = useRef<string | null>(null);
@@ -50,8 +62,8 @@ function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) 
       return;
     }
     replacing.current = null;
-    if (older) lastPosition.set(document, { key: location.key, href, actorId, sessionStamp });
-  }, [client, admitted, reset, location.key, older, href, actorId, sessionStamp, locale, navigate]);
+    if (older) rememberPosition(document, entry, actorId, sessionStamp);
+  }, [client, admitted, reset, location.key, older, entry, actorId, sessionStamp, locale, navigate]);
   return { older, reset };
 }
 
