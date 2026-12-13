@@ -1,0 +1,11 @@
+# U01/U02/U09/U10/U34 — какие точные сценарии не закрыты
+6 Astra, закреплённый коммит `00519eb6b26eee4fe212185142b5db96ca57b0f4`. Сверены 86 маршрутов, 33 явно названных intent и локальные доказательства. Сверка не новый runtime PASS.
+
+| Раздел | Осталось проверить |
+|---|---|
+| U01/U02 | Корень: cookie/Accept-Language, недействующее предпочтение, порядок q и bootstrap на GET/HEAD. Framework alias/case 308, inactive/disabled 307, сохранение пути/query и прямой RU. Обычная отсутствующая страница и отсутствующий объект. Дочерний read503/500 отдельно от известного locale middleware503. Degraded non-EN GET/HEAD и обычный отказ ранее открытой формы без автоматического повтора. Финальные Worker cookies/cache/Retry-After отдельно. EN↔HE уже проверены. |
+| U09 | Соединённая UI→SQL→следующая страница отдельно Section create, Help create, Reply; сейчас части из разных стендов. Help exact/changed retry, отсутствие квитанции и обычное восстановление, 429/503/задержки. Reply: родитель отсутствует/выбран/сменился, вне окна, Cancel и тема закрылась до отправки. Help tags/retry и граничные title/body. Legacy reply без intent/operation отдельно. Текущий Section tags-copy не повторять. |
+| U10 | Inline и отдельная форма поста: Save/no-op/Cancel, anchor/reload и уход с черновиком. Post409→принять→503→retry отдельно от уже подтверждённого title recovery. Title no-op/Cancel/validation/нет квитанции. Исправление исходной локали title/post: собственный/штатный другой экран, изменилось/нет/устарело/недоступно и последующее чтение. History loading/list/collapse/reopen, новая ревизия и native UI. |
+| U34 | Разрешённые обычные Admin redirects (settings/forum/users), legacy admin detail→profile, Help mode=attention, старые hash-only ссылки внутри/вне окна. Подлинный полный возврат Forgot/Resend, не только href. Именованные drafts/rules/help/about/feedback заглушки. Текущий Sign up и Privacy уже проверены. Retired registration alias — продуктовый вопрос, нарушения требования не установлено. Реальный Worker/session отдельно. |
+
+Не повторять native locale503, legacy guest401, tags-copy, позднюю потерю цитаты и различие href шапки восстановления. Всё только на изолированных безопасных вымышленных данных. SHA-256 исходного crosswalk `80c27eabb1ef7bddd2369d24ff002ca568c886c1e6905f37ceb293b2c1e6b4da`.

@@ -1,0 +1,17 @@
+# U30 — six independent source reports and bounded Chromium
+
+Exact pin `00519eb6b26eee4fe212185142b5db96ca57b0f4`. Six x-high models reviewed the same isolated source question, without prior peer reports. All six submitted. End-to-end remains OPEN.
+
+| Root | Independent reporters for this U30 pass | Classification |
+|---|---|---|
+| U30-fallback-order: accepted explicit fallback chain can keep English before another configured language; current later fallback cannot win | 6.2 Astra | Source-confirmed, conditional on a valid multi-fallback registry; defaults unaffected. `registry.ts:74-101`, `resolver.ts:24-29`, `resource-loader.ts:25-31`, `UI_TRANSLATION.md:108-144`. |
+| U30-initials: some avatar/icon initials slice a supplementary Unicode character | 6.2 Astra | Source-confirmed in Inbox/category/topic card, unlike shared ForumAvatar. `app/forum/views.tsx:491,835,1036`, `avatar.tsx:7-12`. Previously known from attributed Astra evidence; do not count again as new. |
+| U30-intl: rendered counts bypass locale number formatting | 6.2 Astra, 6.1 Sol | Source-confirmed in different count renderers; one shared contract root, no incorrect arithmetic. `app/forum/views.tsx:130-144,731-736,1970-1975`; `LOCALES.md:32-53`. |
+| U30-rtl-arrow: fixed right arrow for unlabeled before/after Hebrew statuses | 6.2 Sol | Source-confirmed directional presentation; no measured browser and no incorrect persisted event. `app/admin/history.tsx:74-81`, `manual-values.ts:3078-3079`. |
+| U05-title-dir: Popular/Tag headings drop original language/direction | 6.2 Astra, 6.2 Sol | Previously recorded U05, no new root. |
+| U30-raw-rescue: compiled-only failure permits one fresh raw read, silently excluding later non-English fallback locales even with healthy raw source | 6 Sol, 6.1 Terra | Source-confirmed behavior, configured chain/outage conditional. No live incident or bootstrap EN/RU/HE failure claimed. `db/hyperdrive-ui-translations.ts:80-100`, `resource-loader.ts:32-67`. |
+
+- Per-pass exclusivity: fallback order, initials, and RTL arrow are recorded in exactly one of the six U30 reports. This is not a whole-audit uniqueness claim; initials were found by that same model earlier. 6 Astra found no additional defect in the core path, and recorded coverage/boundaries.
+- Additional OPEN observations, not counted above: deployed durable convergence for obsolete derived bundles (6 Sol, 6.1 Sol, 6 Astra, 6.2 Sol); no established manual-only publication/invalidation path (6.2 Sol, 6.1 Terra); per-request repeated English hashing (6.2 Astra, 6.2 Sol; no measured timing); native language picker pre-hydration (previous U19). Worker has no UI machine generation policy on this pin, an explicit deployment boundary, not a locale display defect.
+- Static census: all 1,997 common keys present in EN/RU/HE and review-hash inventory, recomputed fingerprints match. An early missing-key count was retracted: quoted properties had been overlooked. Literal-call census does not cover dynamic keys or linguistic correctness.
+- Real loader/render fixture [local SSR/hydration](U30-LOCAL-SSR-BUNDLE-FALLBACK.md): four EN/HE scenarios, correct direction, current compiled, stale/missing fallback; no hydration errors within tested scope. No live DB/provider/CI/product action. Actual Framework transport, more locales and RTL mixed content, observation of no provider calls, fresh/deployed bundle lifecycle and all consumers remain open.
