@@ -1,3 +1,4 @@
+import { reportRouteError } from "../server-logging";
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { readBoundedFormData } from "./bounded-form.server";
@@ -345,7 +346,14 @@ export async function topicAction({ request, params, context }: {
           { headers: { "Cache-Control": "private, no-store" } });
       } catch (error) {
         if (!(error instanceof ForumStateConflictError) && !(error instanceof ConcurrentRevisionError)) throw error;
-        const current = await forumReaderForRequest(context).readTopicPage(topicId, { postId: null });
+        // This writer already refused the expected revision. The enhanced editor
+        // reads a baseline separately; a failed supplemental read never changes that verdict.
+        const refusal = () => data({operation:"topicTitleEdit" as const, error:"conflict" as const},
+          {status:409,headers:{"Cache-Control":"private, no-store"}});
+        if (formData.getAll("titleReadback").length===1 && formData.get("titleReadback")==="separate") return refusal();
+        let current;
+        try {current = await forumReaderForRequest(context).readTopicPage(topicId, { postId: null });}
+        catch (readError) {reportRouteError(readError);return refusal();}
         if (!current) return mutationFailure("notFound", 404);
         if (current.authorId !== actorId) return mutationFailure("forbidden", 403);
         return data({ operation: "topicTitleEdit" as const, error: "conflict" as const,

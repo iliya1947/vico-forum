@@ -50,7 +50,7 @@ export type TopicTitleEditResult = {
   operation: "topicTitleEdit";
 } & ({ ok: true; revisionId: string } | {
   error: "conflict";
-  currentTitle: { id: string; originalContent: string };
+  currentTitle?: { id: string; originalContent: string };
 });
 
 export interface HelpQuestionDraft {

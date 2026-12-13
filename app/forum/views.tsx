@@ -7,6 +7,7 @@ import { ComplaintResolvedHistoryList } from "../complaints/history-view";
 import type { ForumNotificationSummary } from "../../db/forum-repository";
 import type { NotificationOpenActionError } from "../routes/notifications";
 import {TopicQuickActions} from "../admin/quick-actions";
+import { useTopicEditorRead, visibleTopicRange, type TopicEditorRead } from "./topic-editor-read";
 import { TopicTitleEditor } from "./topic-title-editor";
 import { TopicReadMarker } from "./topic-read-marker";
 import { TopicWatchControl, type TopicWatchState } from "./topic-watch-control";
@@ -22,7 +23,7 @@ import { AttentionNextPage } from "./attention-next-page";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
-import { Form, Link, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useRevalidator, useBlocker } from "react-router";
+import { Form, Link, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useBlocker } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthSessionStamp, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, recordAttentionIndex } from "../settings/administrator-preferences";
@@ -2323,7 +2324,15 @@ function TopicPostNavigation({ href, ...props }: { href: string } & Omit<Compone
   return href.startsWith("#") ? <a {...props} href={href}/> : <Link {...props} to={href}/>;
 }
 
-export function TopicView({
+export function TopicView(props: Omit<Parameters<typeof TopicSurface>[0], "editorRead">) {
+  const actor = useHeaderAuthUser()?.id ?? null;
+  const stamp = useHeaderAuthSessionStamp();
+  const read = useTopicEditorRead(props.topic, props.locale, actor, stamp, actor === props.watchActorId ? props.readAdmission?.sessionStamp : undefined);
+  return <TopicSurface {...props} {...(read.fresh ?? {})} actionData={props.actionData} editorRead={read}/>;
+}
+
+function TopicSurface({
+  editorRead,
   locale,
   topic: loadedTopic,
   titlePresentation,
@@ -2363,6 +2372,7 @@ export function TopicView({
   readAdmission,
   actionData,
 }: {
+  editorRead: TopicEditorRead;
   locale: string;
   topic: ForumTopicPage;
   titlePresentation: ContentTranslationPresentation;
@@ -2511,13 +2521,13 @@ export function TopicView({
   const routing = useAdministrativeRouting();
   const location = useLocation();
   const navigate = useNavigate();
-  const revalidator = useRevalidator();
+
   const headerActorId = useHeaderAuthUser()?.id ?? null;
   // A returning actor cannot re-trust the same loader snapshot after a viewer
   // switch or sign-out. Only a fresh public GET can reopen the inspector link.
   // The private inspection route independently enforces fresh authorization.
   const loaderData = useMatches().at(-1)?.loaderData;
-  const topicSnapshot = loaderData && typeof loaderData === "object" ? loaderData : topic;
+  const topicSnapshot = editorRead.fresh ?? (loaderData && typeof loaderData === "object" ? loaderData : topic);
   const matchesTopicSnapshot = useOwnerSnapshot(topicSnapshot, watchActorId ?? undefined);
   const canShowTopicPrivateSnapshot = watchActorId !== null && matchesTopicSnapshot;
   const canOpenHiddenInspection = canManageVisibility && canShowTopicPrivateSnapshot;
@@ -2530,7 +2540,9 @@ export function TopicView({
   const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
   const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
   useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
-  const replyScope = JSON.stringify([topic.id, headerActorId]);
+  const replyScope = editorRead.scope;
+  const titleOpener = useRef<HTMLButtonElement>(null);
+  const [titleDraft, setTitleDraft] = useState<{scope:string; text:string; revisionId:string; dirty:boolean} | null>(null);
   const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
@@ -2539,7 +2551,6 @@ export function TopicView({
   }, [canParticipate, replyScope]);
   const replyEditorMounted = canParticipate || retainedReplyScope === replyScope;
   const [closedReplyResponseVersion, setClosedReplyResponseVersion] = useState<number | null>(null);
-  const lastClosedReplyResponse = useRef<unknown>(null);
   const bestAnswerMenu = useRef<HTMLDetailsElement>(null);
   const solutionConfirmation = useRef<HTMLElement>(null);
   const attemptedBestAnswer = useRef<{ scope: string; postId: string; locationKey: string } | null>(null);
@@ -2623,33 +2634,20 @@ export function TopicView({
     solutionConfirmation.current?.focus({ preventScroll: true });
   }, [location.key, navigation.state, promptedBestAnswerPostId, replyScope, solutionNavigationType]);
 
-  // 409 does not guarantee loader revalidation. Refresh once; never resubmit the reply.
-  useEffect(() => {
-    if (navigation.state !== "idle" || forumWriteError !== "topicClosed"
-      || !actionData || lastClosedReplyResponse.current === actionData) return;
-    lastClosedReplyResponse.current = actionData;
-    setClosedReplyResponseVersion(topic.closureVersion);
-    void revalidator.revalidate();
-  }, [navigation.state, forumWriteError, actionData, topic.closureVersion, revalidator]);
-  // A denied stale reply does not reliably revalidate its route on HTTP 403.
-  // Refresh permission/restriction presentation once without replaying the POST or
-  // unmounting the already-open editor (which retains text and explicit Cancel).
-  const lastDeniedReplyResponse = useRef<unknown>(null);
-  const [deniedReplyRefreshing, setDeniedReplyRefreshing] = useState(false);
-  // Prevent a repeat submit before the 403 effect runs and throughout its loader refresh.
-  const freshDeniedReply = forumWriteError === "forbidden" && !!actionData
-    && replyPublicationRef.current?.scope === replyScope
-    && lastDeniedReplyResponse.current !== actionData;
-  useEffect(() => {
-    if (navigation.state !== "idle" || !freshDeniedReply) return;
-    lastDeniedReplyResponse.current = actionData;
-    setDeniedReplyRefreshing(true);
-    void revalidator.revalidate().finally(() => setDeniedReplyRefreshing(false));
-  }, [navigation.state, freshDeniedReply, actionData, revalidator]);
+  const knownReplyRefusal = forumWriteError === "topicClosed" || forumWriteError === "forbidden"
+    || forumWriteError === "unauthenticated";
+  const lastReplyRefusal = useRef<unknown>(null);
+  const freshReplyRefusal = knownReplyRefusal && actionData && lastReplyRefusal.current !== actionData
+    && replyPublicationRef.current?.scope === replyScope;
+  useLayoutEffect(() => {
+    if (!freshReplyRefusal || navigation.state !== "idle") return;
+    lastReplyRefusal.current = actionData;
+    if (forumWriteError === "topicClosed") setClosedReplyResponseVersion(topic.closureVersion);
+    if (forumWriteError==="forbidden" || forumWriteError==="topicClosed" || forumWriteError==="unauthenticated") editorRead.begin("reply",forumWriteError);
+  }, [freshReplyRefusal, navigation.state, actionData, forumWriteError, topic.closureVersion, editorRead]);
   const closedReplyErrorActive = forumWriteError === "topicClosed"
     && (closedReplyResponseVersion === null || closedReplyResponseVersion === topic.closureVersion);
-  const replyPublicationAllowed = canParticipate && !closedReplyErrorActive
-    && !freshDeniedReply && !deniedReplyRefreshing;
+  const replyPublicationAllowed = canParticipate && !closedReplyErrorActive && !freshReplyRefusal && !editorRead.masked;
   const headerSessionStamp = useHeaderAuthSessionStamp();
   const mountedTopicIdRef = useRef(topic.id);
 
@@ -2790,7 +2788,7 @@ export function TopicView({
     } catch { /* An invalid fragment does not alter what this page displays. */ }
   }
   useEffect(() => {
-    if (legacyTarget) {
+    if (legacyTarget && !editorRead.masked) {
       const params = new URLSearchParams(location.search);
       params.delete("before"); params.delete("after"); params.delete("replies"); params.delete("afterReply"); params.set("post", legacyTarget);
       void navigate({ pathname: location.pathname, search: "?" + params, hash: location.hash }, { replace: true });
@@ -2800,7 +2798,7 @@ export function TopicView({
   const visiblePostIds = new Set(topic.posts.filter(post => post.kind !== "hidden").map(post => post.id));
   // Use the actually delivered main range, not the URL that selected it.
   // Anchors, pinned answers and extra direct replies can sit outside the page.
-  const visibleReadRange = threadWindow?.pagePostIds.filter(id => visiblePostIds.has(id));
+  const visibleReadRange = threadWindow ? visibleTopicRange(topic) : undefined;
   const deliveredLatestPostId = canShowTopicPrivateSnapshot && topicReadState && !legacyTarget ? (threadWindow
     ? (topicReadState.firstUnreadPostId && threadWindow.pagePostIds.includes(topicReadState.firstUnreadPostId)
       ? visibleReadRange?.at(-1) : undefined)
@@ -2919,14 +2917,21 @@ export function TopicView({
   return (
     <ContentGenerationNavigationBoundary
       pageIdentity={JSON.stringify([locale, topic.id])}
-      units={currentGenerationUnits}
+      units={editorRead.masked ? [] : currentGenerationUnits}
     >
       <ForumShell locale={locale} variant="topic">
+        {editorRead.masked && <div role="status">
+          <p>{t(editorRead.phase==="reading" ? "topicDraftReadPending" : editorRead.phase==="denied" ? "topicDraftReadDenied" : "topicDraftReadUnavailable")}</p>
+          {editorRead.reason && (editorRead.purpose==="reply" || !editorRead.retainLocal) && <p role="alert">{t(editorRead.purpose==="title" && editorRead.reason==="conflict" ? "topicTitleEditConflict" : `forumWriteError_${editorRead.reason}`)}</p>}
+          {editorRead.phase==="denied" && <a href={location.pathname+location.search}>{t("topicDraftOpenAgain")}</a>}
+          {editorRead.phase==="unavailable" && <button type="button" onClick={editorRead.retry}>{t("topicDraftReadRetry")}</button>}
+        </div>}
         {canShowTopicPrivateSnapshot && watchActorId && headerSessionStamp
           && readAdmission?.sessionStamp === headerSessionStamp &&
           <TopicReadMarker key={JSON.stringify([watchActorId, headerSessionStamp, topic.id])}
             actorId={watchActorId} sessionStamp={headerSessionStamp} windowKey={JSON.stringify(visibleReadRange ?? null)}
-            postId={deliveredLatestPostId && visiblePostIds.has(deliveredLatestPostId) ? deliveredLatestPostId : undefined} />}
+            postId={editorRead.phase==="idle" && deliveredLatestPostId && visiblePostIds.has(deliveredLatestPostId) ? deliveredLatestPostId : undefined} />}
+        {!editorRead.masked && <>
       {topicCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
         <div className="topic-breadcrumb-row">
           <Breadcrumbs
@@ -3084,6 +3089,13 @@ export function TopicView({
             {threadWindow.next ? <Link rel="next" to={pageHref("after", threadWindow.next)}>{t("attentionCaseNext")}</Link> : null}
           </nav>
         ) : null}
+        </>}
+        {(!editorRead.masked || editorRead.retainLocal) && titleDraft?.scope===editorRead.scope && headerActorId && <TopicTitleEditor
+          key={editorRead.scope} topicId={topic.id} actorId={headerActorId} locale={locale}
+          title={topic.title} canEdit={canEditOwnTitle} draft={titleDraft} editorRead={editorRead}
+          onChange={next => setTitleDraft({...next,scope:editorRead.scope})}
+          onClose={() => {setTitleDraft(null); requestAnimationFrame(()=>titleOpener.current?.focus());}}/>}
+        {!editorRead.masked && <>
         {orderedPosts.length === 0 ? (
           <div className="topic-empty">
             <EmptyState>{t("postsEmpty")}</EmptyState>
@@ -3285,11 +3297,9 @@ export function TopicView({
                       <div className="topic-question-heading">
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
-                          {headerActorId && <TopicTitleEditor
-                            key={JSON.stringify([topic.id, headerActorId])}
-                            topicId={topic.id} actorId={headerActorId} locale={locale}
-                            title={topic.title} canEdit={canEditOwnTitle}
-                          />}
+                          {headerActorId && canEditOwnTitle && !titleDraft && <button type="button" ref={titleOpener} onClick={() => {
+                            setTitleDraft({scope:editorRead.scope,text:topic.title.originalContent,revisionId:topic.title.id,dirty:false});
+                          }}>{t("topicTitleEdit")}</button>}
                           {titleGenerationUnit && (
                             <div className="topic-generation-status">
                               <ContentGenerationUnitStatus unit={titleGenerationUnit} />
@@ -3554,10 +3564,11 @@ export function TopicView({
           </ol>
         )}
 
-        {canParticipate && !replyComposerOpen ? (
+        </>}
+        {!editorRead.masked && canParticipate && !replyComposerOpen ? (
           <button type="button" className="forum-composer-resume" onClick={focusReplyForm}>{t("replyHeading")}</button>
         ) : null}
-        {replyEditorMounted && (
+        {replyEditorMounted && (!editorRead.masked || (editorRead.retainLocal && replyComposerOpen)) && (
           <Form
             hidden={!replyComposerOpen}
             method="post"
@@ -3586,7 +3597,7 @@ export function TopicView({
               <p>{t("replyHelp")}</p>
             </header>
 
-            {activeReplyTarget && (
+            {!editorRead.masked && activeReplyTarget && (
               <div className="reply-target-banner">
                 <span>{t("replyingToMessage", { number: messageNumberById.get(activeReplyTarget.postId) ?? activeReplyTarget.ordinal })}</span>
                 <button
@@ -3603,7 +3614,7 @@ export function TopicView({
             )}
 
             {!replyPublicationAllowed ? (
-              <p className="topic-reply-paused" role="status">{t(topic.isClosed ? "topicReplyPaused" : "topicReplyUnavailable")}</p>
+              <p className="topic-reply-paused" role="status">{t(!editorRead.masked && topic.isClosed ? "topicReplyPaused" : "topicReplyUnavailable")}</p>
             ) : null}
             <div className="forum-write-fields">
               <div className="forum-write-field">
@@ -3615,19 +3626,21 @@ export function TopicView({
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
                   clipboardTargetKey={activeReplyTarget?.postId ?? null}
                   onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
-                  allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
+                  allowAttachmentUploads={canUploadAttachments && (!editorRead.fresh || canParticipate) && !freshReplyRefusal && !editorRead.masked}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
                   publicationDisabled={!replyPublicationAllowed}
                   onPublicationReadyChange={setReplyReady}
                   actions={<>
                     <button type="button" disabled={isReplySubmitting} onClick={() => {
-                      replyEditorRef.current?.cancelOperation();
+                      // With unknown authority discard only the local form. Its
+                      // unmount releases local state; no DELETE or later cleanup is queued.
+                      if (!editorRead.masked) replyEditorRef.current?.cancelOperation();
                       replyPublicationRef.current = null;
                       setReplyTarget(null);
                       setQuoteSelectionErrorPostId(null);
                       setReplyComposerOpen(false);
-                    }}>{t("postEditCancel")}</button>
+                    }}>{t(editorRead.masked ? "topicDraftDiscardLocal" : "postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
                       {t(isReplySubmitting ? "replySubmitting" : "replySubmit")}
                     </button>

@@ -11,6 +11,7 @@ export default [
     route("categories/:categoryId", "routes/category.tsx"),
     route("sections/:sectionId", "routes/section.tsx"),
     route("topics/:topicId", "routes/topic.tsx"),
+    route("topics/:topicId/editor-baseline/:purpose/:attempt", "routes/topic-editor-baseline.ts"),
     route("topics/:topicId/complaints", "routes/complaint-submit.ts"),
     route("attention/complaints/settings", "routes/complaint-priority-settings.tsx"),
     route("attention/complaints/:caseId", "routes/complaint-triage.tsx"),
