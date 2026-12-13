@@ -13,30 +13,28 @@ const subscribeToDocument = () => () => {};
 const hasDocument = () => true;
 const noDocument = () => false;
 type PositionScope = Pick<BookmarkPagePresentation, "actorId" | "sessionStamp">;
-// A Document can traverse many older entries. Remember only positively admitted
-// positions, not a tab-wide owner. Unknown/evicted, unmarked entries stay direct.
-const positionLimit = 64;
-const positions = new WeakMap<Document, Map<string, PositionScope>>();
+// Router may restore an earlier direct entry for the lifetime of its Document.
+// Only unmarked, admitted older entries need an observation; the Older link
+// already carries its own scope. Neither source is an admission check.
+const directPositions = new WeakMap<Document, Map<string, PositionScope>>();
 
-function rememberPosition(doc: Document, entry: string, actorId: string, sessionStamp: string) {
-  const seen = positions.get(doc) ?? new Map<string, PositionScope>();
-  if (!positions.has(doc)) positions.set(doc, seen);
-  seen.delete(entry);
-  seen.set(entry, { actorId, sessionStamp });
-  if (seen.size > positionLimit) {
-    const oldest = seen.keys().next();
-    if (!oldest.done) seen.delete(oldest.value);
+function rememberDirectPosition(doc: Document, entry: string, actorId: string, sessionStamp: string) {
+  let seen = directPositions.get(doc);
+  if (!seen) {
+    seen = new Map();
+    directPositions.set(doc, seen);
   }
+  if (!seen.has(entry)) seen.set(entry, { actorId, sessionStamp });
 }
 
-function foreignBookmarkPosition(state: unknown, href: string, scope: PositionScope): boolean {
-  if (!state || typeof state !== "object" || !("vicoBookmarkPosition" in state)) return false;
+function markerMatchesScope(state: unknown, href: string, scope: PositionScope): boolean | undefined {
+  if (!state || typeof state !== "object" || !("vicoBookmarkPosition" in state)) return undefined;
   const mark = state.vicoBookmarkPosition;
-  if (!mark || typeof mark !== "object" || !("href" in mark) || mark.href !== href) return false;
+  if (!mark || typeof mark !== "object" || !("href" in mark) || mark.href !== href) return undefined;
   // A marker for this specific position proves app provenance, independently
   // of whether its original scope is still available. It never admits rows.
-  return !("actorId" in mark) || !("sessionStamp" in mark)
-    || mark.actorId !== scope.actorId || mark.sessionStamp !== scope.sessionStamp;
+  return "actorId" in mark && "sessionStamp" in mark
+    && mark.actorId === scope.actorId && mark.sessionStamp === scope.sessionStamp;
 }
 
 function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) {
@@ -47,10 +45,11 @@ function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) 
   const older = new URLSearchParams(location.search).has("beforeSavedAt");
   const { actorId, sessionStamp, locale } = page;
   const entry = JSON.stringify([location.key, href]);
-  const previous = client && older ? positions.get(document)?.get(entry) : undefined;
+  const marker = client && older ? markerMatchesScope(location.state, href, page) : undefined;
+  const previous = client && older && marker === undefined ? directPositions.get(document)?.get(entry) : undefined;
   const changedInEntry = previous !== undefined
     && (previous.actorId !== actorId || previous.sessionStamp !== sessionStamp);
-  const reset = client && admitted && older && (changedInEntry || foreignBookmarkPosition(location.state, href, page));
+  const reset = client && admitted && older && (changedInEntry || marker === false);
   const replacing = useRef<string | null>(null);
   useEffect(() => {
     if (!client || !admitted) return;
@@ -62,8 +61,8 @@ function useBookmarkPosition(page: BookmarkPagePresentation, admitted: boolean) 
       return;
     }
     replacing.current = null;
-    if (older) rememberPosition(document, entry, actorId, sessionStamp);
-  }, [client, admitted, reset, location.key, older, entry, actorId, sessionStamp, locale, navigate]);
+    if (older && marker === undefined) rememberDirectPosition(document, entry, actorId, sessionStamp);
+  }, [client, admitted, reset, location.key, older, marker, entry, actorId, sessionStamp, locale, navigate]);
   return { older, reset };
 }
 
