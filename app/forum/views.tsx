@@ -1863,6 +1863,9 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
   const waitingForOriginal=item.type==="signal"&&item.kind==="duplicate"&&!item.original;
   const pendingThis = pending.state !== "idle" && pending.formData?.get("caseId") === item.id
     && pending.formData?.get("topicId") === item.topicId;
+  const acceptIntent = item.type === "appeal" ? "acceptHelpDuplicateAppeal" : "acceptHelpSignal";
+  const rejectIntent = item.type === "appeal" ? "rejectHelpDuplicateAppeal" : "rejectHelpSignal";
+  const pendingIntent = pendingThis ? pending.formData?.get("intent") : null;
   const dateLabel = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   }).format(new Date(item.createdAt));
@@ -1915,14 +1918,16 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
           <input type="hidden" name="topicId" value={item.topicId} />
           <input type="hidden" name="caseId" value={item.id} />
           <button type="submit" name="intent"
-            value={item.type === "appeal" ? "rejectHelpDuplicateAppeal" : "rejectHelpSignal"}
+            value={rejectIntent}
             disabled={isPreview || !accountId || pendingThis}>
-            {t(item.type === "appeal" ? "helpDuplicateAppealReject" : "attentionCaseReject")}
+            {t(pendingIntent === rejectIntent ? "attentionCaseProcessing"
+              : item.type === "appeal" ? "helpDuplicateAppealReject" : "attentionCaseReject")}
           </button>
           <button type="submit" name="intent"
-            value={item.type === "appeal" ? "acceptHelpDuplicateAppeal" : "acceptHelpSignal"}
+            value={acceptIntent}
             disabled={isPreview || !accountId || pendingThis} className="attention-case-accept">
-            {pendingThis ? t("attentionCaseProcessing") : t(item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
+            {t(pendingIntent === acceptIntent ? "attentionCaseProcessing"
+              : item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
           </button>
         </Form>
       )}
@@ -3036,12 +3041,12 @@ export function TopicView({
             items={topic.section.id === HELP_SOLUTIONS_SERVICE_SECTION_ID
               ? [
                   { label: t("helpSolutionsHeading"), to: forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID) },
-                  { label: titlePresentation.content },
+                  { label: titlePresentation.content, lang: titlePresentation.contentLocale, dir: titlePresentation.contentDirection },
                 ]
               : [
                   { label: topic.section.category.name, to: forumCategoryPath(locale, topic.section.category.id) },
                   { label: topic.section.name, to: forumSectionPath(locale, topic.section.id) },
-                  { label: titlePresentation.content },
+                  { label: titlePresentation.content, lang: titlePresentation.contentLocale, dir: titlePresentation.contentDirection },
                 ]}
           />
 
