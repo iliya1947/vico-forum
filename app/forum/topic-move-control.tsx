@@ -181,7 +181,17 @@ export function TopicMoveForm({locale,context:newContext,contextReadId,onRefresh
             disabled={!pageFresh||busy||Boolean(pageError)}
             onChange={e=>{
               const value=e.currentTarget.value;
-              setRetained(items.find(item=>item.id===value)??null);
+              const target=items.find(item=>item.id===value)??null;
+              // A confirmed no-op left the source unchanged. A different explicit
+              // choice starts a new attempt; other outcomes still require fresh context.
+              if(target&&target.id!==context.currentSection.id&&attempt?.targetId===context.currentSection.id
+                &&success&&receipt&&"ok" in receipt&&receipt.changed===false
+                &&receipt.structureVersion===context.structureVersion&&receipt.locationVersion===context.locationVersion){
+                moveFetcher.reset();
+                submitted.current=false;
+                setAttempt(null);
+              }
+              setRetained(target);
               setSelected(value);
             }}>
             <option value="">{t("topicMoveDestination")}</option>
