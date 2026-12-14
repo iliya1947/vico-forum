@@ -196,6 +196,11 @@ export default function SettingsAccountRoute() {
     }
   }, [currentAccount]);
   const busy = navigation.state !== "idle";
+  const submission = navigation.formMethod === "POST" && navigation.formAction?.split("?", 1)[0] === settingsAccountPath(state.locale)
+    && navigation.formData?.get("expectedUserId") === state.accountId
+    && navigation.formData.get("expectedSessionId") === state.sessionId ? navigation.formData : null;
+  const pendingIntent = submission?.get("intent");
+  const changingPassword = pendingIntent === "change-password";
   const otherSessions = state.sessions.filter(session => !session.current);
   const mayCreatePassword = !state.hasPassword && state.linkedMethods.includes("google") && sessionAccess === "ready";
   const identityFields = <>
@@ -229,7 +234,7 @@ export default function SettingsAccountRoute() {
           googleAccountId={state.googleAccountId} canUnlinkGoogle={state.canUnlinkGoogle} pending={state.pendingEmailChange} /> : null}
         {state.hasPassword ? <section className="settings-account-section" aria-labelledby="settings-account-password">
           <h3 id="settings-account-password">{t("settingsSecurityPasswordHeading")}</h3>
-          <Form method="post" className="settings-account-form" aria-busy={busy || undefined}>
+          <Form method="post" className="settings-account-form" aria-busy={changingPassword || undefined}>
             {identityFields}
             <input type="hidden" name="intent" value="change-password" />
             <label htmlFor="settings-current-password">{t("settingsSecurityCurrentPassword")}</label>
@@ -238,7 +243,7 @@ export default function SettingsAccountRoute() {
             <label htmlFor="settings-new-password">{t("settingsSecurityNewPassword")}</label>
             <input id="settings-new-password" type="password" name="newPassword"
               autoComplete="new-password" required minLength={8} maxLength={128} disabled={busy} />
-            <button type="submit" disabled={busy}>{t(busy ? "authPending" : "settingsSecurityChangePassword")}</button>
+            <button type="submit" disabled={busy}>{t(changingPassword ? "authPending" : "settingsSecurityChangePassword")}</button>
           </Form>
         </section> : null}
         <section className="settings-account-section" aria-labelledby="settings-account-sessions">
@@ -259,14 +264,14 @@ export default function SettingsAccountRoute() {
                     {identityFields}
                     <input type="hidden" name="intent" value="revoke-one" />
                     <input type="hidden" name="sessionId" value={session.id} />
-                    <button type="submit" disabled={busy}>{t("settingsSecurityRevokeOne")}</button>
+                    <button type="submit" disabled={busy}>{t(pendingIntent === "revoke-one" && submission?.get("sessionId") === session.id ? "authPending" : "settingsSecurityRevokeOne")}</button>
                   </Form> : null}
                 </li>)}
               </ul>
               {otherSessions.length ? <Form method="post" className="settings-account-revoke-all">
                 {identityFields}
                 <input type="hidden" name="intent" value="revoke-others" />
-                <button type="submit" disabled={busy}>{t("settingsSecurityRevokeOthers")}</button>
+                <button type="submit" disabled={busy}>{t(pendingIntent === "revoke-others" ? "authPending" : "settingsSecurityRevokeOthers")}</button>
               </Form> : null}
             </>}
         </section>

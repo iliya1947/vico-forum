@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { data, redirect, useActionData, useLoaderData, useNavigation, Form, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -98,6 +99,29 @@ export async function action({ request, context }: Args) {
 
 const themeOptions = ["system", "light", "dark"] as const;
 
+function PreferredLocaleSelect({ saved, options, disabled, confirmed }: {
+  saved: string; options: { tag: string; nativeName: string; direction: "ltr" | "rtl" }[];
+  disabled: boolean; confirmed: string | null;
+}) {
+  const { t } = useTranslation("common");
+  const [draft, setDraft] = useState<string | null>(null);
+  const lastReceipt = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (confirmed && confirmed !== lastReceipt.current) {
+      lastReceipt.current = confirmed;
+      setDraft(null);
+    }
+  }, [confirmed]);
+  const value = draft === null ? saved : options.some(option => option.tag === draft) ? draft : "";
+  return <select id="settings-preferred-locale" name="locale" value={value}
+    onChange={event => setDraft(event.currentTarget.value)}
+    disabled={disabled} required>
+    <option value="" disabled>{t("settingsLocaleChoose")}</option>
+    {options.map(option => <option key={option.tag} value={option.tag}
+      dir={option.direction}>{option.nativeName}</option>)}
+  </select>;
+}
+
 export default function SettingsUserRoute() {
   const state = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
@@ -149,12 +173,8 @@ export default function SettingsUserRoute() {
           <input type="hidden" name="localeReceipt" defaultValue="" />
           <input type="hidden" name="expectedUserId" value={state.accountId} />
           <label htmlFor="settings-preferred-locale">{t("settingsPreferredLocale")}</label>
-          <select id="settings-preferred-locale" name="locale" defaultValue={savedLocale}
-            disabled={!state.localeAvailable || pending} required>
-            <option value="" disabled>{t("settingsLocaleChoose")}</option>
-            {state.availableLocales.map(option => <option key={option.tag} value={option.tag}
-              dir={option.direction}>{option.nativeName}</option>)}
-          </select>
+          <PreferredLocaleSelect saved={savedLocale} options={state.availableLocales}
+            disabled={!state.localeAvailable || pending} confirmed={localeReceipt.confirmed ? state.localeReceipt : null} />
           <button type="submit" disabled={!state.localeAvailable || pending}>
             {pending ? t("authPending") : t("settingsLocaleSave")}
           </button>
