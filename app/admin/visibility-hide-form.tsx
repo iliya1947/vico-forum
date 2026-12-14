@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useFetcher, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { forumTopicPath } from "../forum/paths";
 import type { VisibilityActionResult } from "../forum/visibility-actions.server";
@@ -21,6 +21,17 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
   const [verifying, setVerifying] = useState(false);
   const [reasonEdited, setReasonEdited] = useState(false);
   const isPost = postId !== undefined;
+  const location = useLocation();
+  const path = forumTopicPath(locale, topicId);
+  const actionQuery = new URLSearchParams({ visibilityAction: "1" });
+  if (isPost && location.pathname === path) {
+    const windowParams = [...new URLSearchParams(location.search)].filter(([key]) =>
+      key === "before" || key === "after" || key === "post");
+    if (windowParams.length === 1) {
+      const [key, anchor] = windowParams[0]!;
+      if (anchor && anchor.length <= 1024 && !anchor.includes("\u0000")) actionQuery.set(key, anchor);
+    }
+  }
   const outcome = fetcher.state === "idle" ? fetcher.data : undefined;
   const visibilityOutcome = outcome !== null && typeof outcome === "object"
     && "operation" in outcome && outcome.operation === "contentVisibility";
@@ -66,7 +77,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
       setVerifying(false);
     }
   }
-  return <fetcher.Form method="post" action={`${forumTopicPath(locale, topicId)}?visibilityAction=1`}
+  return <fetcher.Form method="post" action={`${path}?${actionQuery}`}
     className="topic-admin-form visibility-hide-form"
     aria-busy={fetcher.state !== "idle"}
     onSubmit={(event) => {

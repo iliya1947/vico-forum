@@ -1,4 +1,5 @@
-import { Link, useLocation, useRevalidator } from "react-router";
+import { useLayoutEffect, useRef } from "react";
+import { Link, useLocation, useNavigationType, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { ProfileOwnerData } from "./sections";
 import { HistoryEntry } from "../super-admin/history-entry";
@@ -28,13 +29,24 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
 }) {
   const { t } = useTranslation("common");
   const location = useLocation();
+  const navigationType = useNavigationType();
+  const previousLocationKey = useRef(location.key);
+  const sessionsHeading = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (navigationType === "PUSH" && location.key !== previousLocationKey.current
+      && location.state?.sessionsFirstPageFrom === previousLocationKey.current) {
+      sessionsHeading.current?.focus({ preventScroll: true });
+    }
+    previousLocationKey.current = location.key;
+  }, [location.key, location.state, navigationType]);
   const base = forumProfilePath(locale, targetId);
-  const page = (key: "sessionsBefore" | "historyBefore", cursor: string) => {
+  const page = (key: "sessionsBefore" | "historyBefore", cursor: string | null) => {
     const params = new URLSearchParams(location.search);
-    params.set(key, cursor);
+    if (cursor === null) params.delete(key);
+    else params.set(key, cursor);
     params.delete("edit");
     params.delete("saved");
-    return base + "?" + params.toString() + "#" + (key === "sessionsBefore" ? "owner-sessions" : "owner-history");
+    return base + (params.size ? "?" + params.toString() : "") + "#" + (key === "sessionsBefore" ? "owner-sessions" : "owner-history");
   };
   const account = owner.account.status === "ready" ? owner.account.value : null;
   return <>
@@ -68,7 +80,7 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
         </dl>
         <OwnerLifecycleControl locale={locale} viewerId={owner.viewerId} account={account!}/>
         <section id="owner-sessions" aria-labelledby="owner-sessions-heading">
-          <h3 id="owner-sessions-heading">{t("settingsSecuritySessions")}</h3>
+          <h3 id="owner-sessions-heading" ref={sessionsHeading} tabIndex={-1}>{t("settingsSecuritySessions")}</h3>
           <p>{t("profileOwnerSessionsNote")}</p>
           <p>{t("superAdminSa02ActiveSessions")}: {new Intl.NumberFormat(locale).format(BigInt(account!.sessionCounts.active))}
             {" · "}{t("superAdminSa02ExpiredSessions")}: {new Intl.NumberFormat(locale).format(BigInt(account!.sessionCounts.expiredRetained))}</p>
@@ -82,7 +94,10 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
                 <div><dt>{t("profileOwnerSessionDevice")}</dt><dd><bdi dir="auto">{session.deviceLabel ?? t("sessionDeviceNotRecorded")}</bdi></dd></div>
                 <div><dt>{t("profileOwnerSessionIp")}</dt><dd><bdi>{session.recordedIp ?? t("superAdminHistoryUnknown")}</bdi></dd></div>
               </dl>
-            </li>)}</ol> : <p>{t("profileOwnerNone")}</p>}
+            </li>)}</ol> : BigInt(account!.sessionCounts.active) > 0n || BigInt(account!.sessionCounts.expiredRetained) > 0n ? <>
+            <p>{t("forumDiscoveryEmptyPage")}</p>
+            <Link to={page("sessionsBefore", null)} state={{ sessionsFirstPageFrom: location.key }}>{t("forumDiscoveryFirstPage")}</Link>
+          </> : <p>{t("profileOwnerNone")}</p>}
           {account!.nextSessionsCursor ?
             <Link to={page("sessionsBefore", account!.nextSessionsCursor)}>{t("profileOwnerOlderSessions")}</Link> : null}
         </section>
