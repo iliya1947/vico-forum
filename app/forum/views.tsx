@@ -462,21 +462,24 @@ export function NotificationsView({
   );
 }
 
-function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:string}) {
+function ForumSearchForm({locale,initialQuery,queryTruncated}:{locale:string;initialQuery:string;queryTruncated:boolean}) {
   const { t } = useTranslation("common");
   const [query, setQuery] = useState(initialQuery);
+  const [showTruncation, setShowTruncation] = useState(queryTruncated);
   const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
   return <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search"
     onSubmit={event=>{if(tooLong)event.preventDefault();}}>
     <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
     <div className="forum-search-row">
       <input id="forum-search-query" name="q" type="search" value={query}
-        onChange={event=>setQuery(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+        onChange={event=>{setQuery(event.currentTarget.value);setShowTruncation(false);}} aria-invalid={tooLong||undefined}
         aria-describedby={tooLong?"forum-search-query-limit":undefined} autoComplete="off" dir="auto"
         placeholder={t("searchInputPlaceholder")}/>
       <button type="submit">{t("searchSubmit")}</button>
     </div>
-    {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
+    {tooLong?<p id="forum-search-query-limit" role="alert">
+      {t("searchTooLong")}{showTruncation ? <>{" "}{t("searchQueryTruncated")}</> : null}
+    </p>:null}
   </Form>;
 }
 
@@ -543,11 +546,13 @@ export function SearchView({
   query,
   results,
   queryTooLong = false,
+  queryTruncated = false,
 }: {
   locale: string;
   query: string;
   results: readonly (ForumSearchResult & { titleDirection: "ltr" | "rtl" | "auto" })[];
   queryTooLong?: boolean;
+  queryTruncated?: boolean;
 }) {
   const { t } = useTranslation("common");
   const location = useLocation();
@@ -561,7 +566,7 @@ export function SearchView({
         <p>{t("searchIntro")}</p>
       </header>
 
-      <ForumSearchForm key={location.key} locale={locale} initialQuery={query}/>
+      <ForumSearchForm key={location.key} locale={locale} initialQuery={query} queryTruncated={queryTruncated}/>
 
       {queryTooLong ? null : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>

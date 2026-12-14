@@ -1464,6 +1464,7 @@ export const reviewedCommonFingerprints = {
   searchSubmit: "9f17da58983b2ddfe4b660869bf941153da6d9a2756ac405cfd9011f3aedd089",
   searchPrompt: "c3092658b7ece343af03fd6dcf308aecc8f3a195a3c46c5111ecc366ae9c4e9b",
   searchTooLong: "b385f0ee54cf0d1c57f9f6d464c960268aa3e63fa92564f63cce696e0008e05b",
+  searchQueryTruncated: "1e8783dc8743338eb5074614caf5e6844e92aabc3e61c6045b956b33bb827a87",
   searchNoResults: "e41888e9f84accfd4a78e438d88ade2f3a16e9b7239b74559d84007e90227725",
   searchResultsHeading: "31b95b363a159acdd547f675cb899a7a61190d0784ae413b29ebc8b0d8debc41",
   searchResultCount: "9d88817b7ce11121f125820fb843f719fc39c0f43216004f387a982f7589f9b4",

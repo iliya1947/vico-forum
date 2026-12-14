@@ -1431,6 +1431,7 @@ export const canonicalEnglishCatalog = {
     searchSubmit: message("searchSubmit", "Search", "Submit action for the global forum search form."),
     searchPrompt: message("searchPrompt", "Enter a search query to find forum topics.", "Initial search-page guidance before a query is submitted."),
     searchTooLong: message("searchTooLong", "Search queries can be up to 200 characters.", "Validation message for an overlong search query."),
+    searchQueryTruncated: message("searchQueryTruncated", "Only the beginning of this query is shown.", "Hint when the search box only displays the beginning of an overlong query from the URL."),
     searchNoResults: message("searchNoResults", "No topics found for “{{query}}”.", "Empty-state message when a forum search has no matching topics.", ["query"]),
     searchResultsHeading: message("searchResultsHeading", "Results for “{{query}}”", "Heading above forum search results.", ["query"]),
     searchResultCount: pluralMessage(

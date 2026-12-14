@@ -1391,6 +1391,7 @@ export const russianCommonValues = {
   searchSubmit: "Найти",
   searchPrompt: "Введите запрос, чтобы найти темы форума.",
   searchTooLong: "Поисковый запрос может содержать не более 200 символов.",
+  searchQueryTruncated: "В поле поиска показано только начало запроса.",
   searchNoResults: "По запросу «{{query}}» темы не найдены.",
   searchResultsHeading: "Результаты для «{{query}}»",
   searchResultCount: {
@@ -3466,6 +3467,7 @@ export const hebrewCommonValues = {
   searchSubmit: "חיפוש",
   searchPrompt: "הקלידו שאילתה כדי למצוא נושאים בפורום.",
   searchTooLong: "שאילתת חיפוש יכולה להכיל עד 200 תווים.",
+  searchQueryTruncated: "תיבת החיפוש מציגה רק את תחילת השאילתה.",
   searchNoResults: "לא נמצאו נושאים עבור „{{query}}“.",
   searchResultsHeading: "תוצאות עבור „{{query}}“",
   searchResultCount: {
