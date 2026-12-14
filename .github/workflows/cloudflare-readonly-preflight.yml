@@ -1,0 +1,106 @@
+name: Cloudflare read-only preflight
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  inventory:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    environment: production-worker
+    steps:
+      - name: Read Worker routing, version and Hyperdrive without changes
+        shell: bash
+        env:
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -eu
+          node --input-type=module <<'JS'
+          const account = process.env.CF_ACCOUNT ?? "";
+          const token = process.env.CF_TOKEN ?? "";
+          if (!/^[a-f0-9]{32}$/i.test(account) || !token || /[\r\n]/.test(token)) {
+            console.error("HOLD: missing or malformed Cloudflare configuration");
+            process.exit(1);
+          }
+          const worker = "/workers/scripts/vico-forum";
+          const hostname = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+          const id = /^[a-f0-9]{32}$/i;
+          const version = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+          let hold = false;
+          const lines = ["## Cloudflare read-only preflight", ""];
+          const stop = (reason) => { hold = true; lines.push("- HOLD: " + reason); };
+          const flag = (x) => x === true ? "enabled" : x === false ? "disabled" : "unknown";
+          async function read(label, path) {
+            try {
+              const response = await fetch("https://api.cloudflare.com/client/v4/accounts/" + account + path, {
+                method: "GET",
+                headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+                redirect: "error",
+                signal: AbortSignal.timeout(12000),
+              });
+              if (!response.ok) {
+                stop(label + ": HTTP " + response.status + " (no response body logged)");
+                return null;
+              }
+              const payload = await response.json();
+              if (payload?.success !== true || !payload.result || typeof payload.result !== "object") {
+                stop(label + ": unexpected Cloudflare response");
+                return null;
+              }
+              return payload.result;
+            } catch {
+              stop(label + ": connection or response error");
+              return null;
+            }
+          }
+          const [subdomain, routing, deployments, settings] = await Promise.all([
+            read("account workers.dev", "/workers/subdomain"),
+            read("Worker workers.dev and Version URLs", worker + "/subdomain"),
+            read("Worker deployments", worker + "/deployments"),
+            read("Worker settings", worker + "/settings"),
+          ]);
+          if (routing) {
+            lines.push("- workers.dev: " + flag(routing.enabled) + "; Version URLs: " + flag(routing.previews_enabled));
+            if (typeof routing.enabled !== "boolean" || typeof routing.previews_enabled !== "boolean") stop("route or preview flag not reported");
+          }
+          if (subdomain && typeof subdomain.subdomain === "string" && hostname.test(subdomain.subdomain)) {
+            lines.push("- Address from configuration: https://vico-forum." + subdomain.subdomain + ".workers.dev (not a live check)");
+          } else if (subdomain) stop("account subdomain not reported");
+          if (deployments) {
+            const list = deployments.deployments;
+            if (!Array.isArray(list) || list.length === 0) stop("no deployment recorded");
+            else {
+              const latest = list[0];
+              const shares = latest?.versions;
+              if (!Array.isArray(shares) || shares.length === 0 || shares.some(v => !version.test(v?.version_id ?? "") ||
+                  typeof v.percentage !== "number" || v.percentage < 0 || v.percentage > 100)) stop("unrecognized deployment format");
+              else lines.push("- Most recent deployment versions: " + shares.map(v => v.version_id + " (" + v.percentage + "%)").join(", "));
+            }
+          }
+          if (settings) {
+            const bindings = Array.isArray(settings.bindings) ? settings.bindings : [];
+            for (const name of ["HYPERDRIVE", "WEB_HYPERDRIVE"]) {
+              const matches = bindings.filter(b => b?.type === "hyperdrive" && b.name === name);
+              const bindingId = matches.length === 1 ? matches[0].id : null;
+              if (typeof bindingId !== "string" || !id.test(bindingId)) {
+                stop(name + ": missing or ambiguous binding");
+                continue;
+              }
+              const config = await read(name, "/hyperdrive/configs/" + bindingId);
+              if (config) {
+                if (config.id !== bindingId) stop(name + ": config ID does not match");
+                else lines.push("- " + name + ": binding and Hyperdrive config found; database connectivity not tested");
+              }
+            }
+          }
+          lines.push("", "Read only. No deployment, migrations, external sign-in, secrets or database contents tested.");
+          const summary = lines.join("\n") + "\n";
+          console.log(summary);
+          const { appendFileSync } = await import("node:fs");
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+          if (hold) process.exitCode = 1;
+          JS
