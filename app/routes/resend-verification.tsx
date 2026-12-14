@@ -39,15 +39,16 @@ export default function ResendVerificationPage() {
   return <ForumShell locale={locale}>
     <section className="credential-page" aria-labelledby="resend-heading">
       <h1 id="resend-heading">{t(result === "ok" ? "authVerificationPending" : "authVerificationResendHeading")}</h1>
-      {result === "ok" ? <p role="status">{t("authVerificationPendingBody")}</p> :
-        <form method="post" className="credential-form" onSubmit={submit}>
-          <label>{t("authEmailAddress")}
-            <input name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} required disabled={pending} />
-          </label>
-          <button className="auth-action credential-submit" type="submit" disabled={pending}>
-            {t(pending ? "authPending" : "authVerificationResend")}
-          </button>
-        </form>}
+      {result === "ok" ? <p role="status">{t("authVerificationPendingBody")}</p> : null}
+      <form method="post" className="credential-form" onSubmit={submit}>
+        <label>{t("authEmailAddress")}
+          <input name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} required
+            disabled={pending} onChange={() => setResult(null)} />
+        </label>
+        <button className="auth-action credential-submit" type="submit" disabled={pending}>
+          {t(pending ? "authPending" : "authVerificationResend")}
+        </button>
+      </form>
       {error ? <p role="alert" className="credential-error">{t(error)}</p> : null}
       <Link to={credentialPagePath(locale, "sign-in", returnTo)}>{t("authVerificationSignIn")}</Link>
     </section>

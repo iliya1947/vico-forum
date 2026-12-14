@@ -15,6 +15,7 @@ import { PersonalFilterControl, type PersonalFilterState } from "./personal-filt
 import {MessageQuickActions} from "../admin/message-quick-actions";
 import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
+import type { AttachmentCancellationOutcome } from "./editor-attachments";
 import { ForumAttachmentDisplay } from "./attachment-presentation";
 import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
@@ -60,6 +61,8 @@ import type {
   ForumMutationError,
   PostEditConflictData,
   PostEditSuccessData,
+  TopicWatchActionResult,
+  TopicBookmarkActionResult,
   HelpQuestionActionData,
   HelpSimilarQuestionsActionData,
   SourceLocaleCorrectionMutationError,
@@ -1132,16 +1135,34 @@ function formatCategorySectionActivity(activityAt: string, referenceTime: string
   }
 }
 
-function useAttachmentCancellationNotice(scope: string) {
-  const currentScope = useRef(scope);
-  currentScope.current = scope;
-  const [noticeScope, setNoticeScope] = useState<string | null>(null);
-  return {
-    unconfirmed: noticeScope === scope,
-    report: () => {
-      if (currentScope.current === scope) setNoticeScope(scope);
-    },
-  };
+function useAttachmentCancellationNotice(scope: string, composerOpen: boolean, editedPost: string | null = null) {
+  const latest = useRef<Promise<AttachmentCancellationOutcome> | null>(null);
+  const previous = useRef({ scope, composerOpen, editedPost });
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  useLayoutEffect(() => {
+    const old = previous.current;
+    previous.current = { scope, composerOpen, editedPost };
+    // Closing a composer must leave its pending acknowledgement observable.
+    // Starting a new one (or changing owners/targets) supersedes that feedback.
+    if (scope !== old.scope || (composerOpen && !old.composerOpen) || (editedPost && editedPost !== old.editedPost)) {
+      latest.current = null;
+      setUnconfirmed(false);
+    }
+  }, [scope, composerOpen, editedPost]);
+  function track(result: Promise<AttachmentCancellationOutcome>) {
+    latest.current = result;
+    setUnconfirmed(false);
+    void result.then(outcome => {
+      if (latest.current === result) setUnconfirmed(outcome === "unconfirmed");
+    });
+  }
+  function supersede() {
+    if (latest.current !== null) {
+      latest.current = null;
+      setUnconfirmed(false);
+    }
+  }
+  return { unconfirmed, track, supersede };
 }
 
 type HelpSolutionsQuestionPresentation = Omit<
@@ -1193,7 +1214,6 @@ export function HelpSolutionsView({
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
-  const questionCancelNotice = useAttachmentCancellationNotice(questionScope);
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1204,6 +1224,8 @@ export function HelpSolutionsView({
   }, [canAskQuestion, questionComposerOpen, questionScope]);
   const questionEditorMounted = questionComposerOpen
     && (canAskQuestion || retainedQuestionScope === questionScope);
+
+  const questionCancelNotice = useAttachmentCancellationNotice(questionScope, questionEditorMounted);
 
   const submittingHelpQuestion = navigation.state !== "idle";
   const submittingIntent = navigation.formData?.get("intent");
@@ -1472,7 +1494,7 @@ export function HelpSolutionsView({
                 <MarkdownEditor
                   id="help-question-body"
                   editorContextKey="help:new" editorLocale={locale}
-                  onAttachmentCancellationUnconfirmed={questionCancelNotice.report}
+                  onAttachmentCancellation={questionCancelNotice.track}
                   allowAttachmentUploads={canUploadAttachments}
                   publicationIntent="createHelpQuestion"
                   publicationPending={isQuestionSubmitting}
@@ -2095,7 +2117,6 @@ export function SectionView({
   const focusCreateTitle = useRef(false);
   const createTitleRef = useRef<HTMLInputElement>(null);
   const createScope = JSON.stringify([section.id, useHeaderAuthUser()?.id ?? null]);
-  const createCancelNotice = useAttachmentCancellationNotice(createScope);
   const [retainedCreateScope, setRetainedCreateScope] = useState<string | null>(
     canCreateTopic && composerOpen ? createScope : null,
   );
@@ -2104,6 +2125,7 @@ export function SectionView({
       ? createScope : composerOpen && current === createScope ? current : null);
   }, [canCreateTopic, composerOpen, createScope]);
   const createEditorMounted = showCreateEditor && composerOpen && (canCreateTopic || retainedCreateScope === createScope);
+  const createCancelNotice = useAttachmentCancellationNotice(createScope, !!createEditorMounted);
   useEffect(() => {
     if (!createEditorMounted || !focusCreateTitle.current) return;
     focusCreateTitle.current = false;
@@ -2277,7 +2299,7 @@ export function SectionView({
               <MarkdownEditor
                 id="create-topic-body"
                 editorContextKey={`section:${section.id}:new`} editorLocale={locale}
-                onAttachmentCancellationUnconfirmed={createCancelNotice.report}
+                onAttachmentCancellation={createCancelNotice.track}
                 allowAttachmentUploads={canUploadAttachments}
                 publicationIntent="createTopic"
                 publicationPending={isCreateTopicSubmitting}
@@ -2311,6 +2333,8 @@ export function SectionView({
 export type TopicViewActionData =
   | PostEditConflictData
   | PostEditSuccessData
+  | TopicWatchActionResult
+  | TopicBookmarkActionResult
   | ForumMutationError
   | SourceLocaleCorrectionMutationError
   | ContentGenerationActionResponse;
@@ -2572,11 +2596,20 @@ export function TopicView({
   const hasBlockSnapshot = blockedAuthorIds !== undefined;
   const blockSnapshotIsStale = hasBlockSnapshot && headerActorId !== (blockedActorId ?? null);
   const blockedAuthorSet = new Set(blockedAuthorIds ?? []);
-  const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
-  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
-  useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
+  const blockScope = blockSnapshotIsStale ? null : JSON.stringify([headerActorId, topic.id]);
+  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{
+    scope: string | null; posts: ReadonlyMap<string, string>;
+  }>(() => ({ scope: blockScope, posts: new Map() }));
+  // A reveal belongs to one post, for as long as that author remains blocked.
+  if (revealedBlockedPosts.scope !== blockScope) {
+    setRevealedBlockedPosts({ scope: blockScope, posts: new Map() });
+  } else if ([...revealedBlockedPosts.posts.values()].some(author => !blockedAuthorSet.has(author))) {
+    setRevealedBlockedPosts({
+      scope: blockScope,
+      posts: new Map([...revealedBlockedPosts.posts].filter(([, author]) => blockedAuthorSet.has(author))),
+    });
+  }
   const replyScope = JSON.stringify([topic.id, headerActorId]);
-  const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
   useEffect(() => {
@@ -2612,6 +2645,15 @@ export function TopicView({
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const editScope = JSON.stringify([topic.id, headerActorId]);
   const [editingPostScope, setEditingPostScope] = useState<string | null>(null);
+  const topicCancelNotice = useAttachmentCancellationNotice(replyScope, replyEditorMounted && replyComposerOpen,
+    editingPostScope === editScope ? editingPostId : null);
+  // Reply and Edit can both be open. Continuing either is a new interaction
+  // even if its composer did not need to be opened again.
+  const topicEditorActivity = {
+    onFocusCapture: topicCancelNotice.supersede,
+    onInputCapture: topicCancelNotice.supersede,
+    onDropCapture: topicCancelNotice.supersede,
+  };
   const [editBaseRevisionId, setEditBaseRevisionId] = useState<string | null>(null);
   const [editReady, setEditReady] = useState(false);
   const editEditorRef = useRef<MarkdownEditorHandle>(null);
@@ -2696,6 +2738,16 @@ export function TopicView({
   const replyPublicationAllowed = canParticipate && !closedReplyErrorActive
     && !freshDeniedReply && !deniedReplyRefreshing;
   const headerSessionStamp = useHeaderAuthSessionStamp();
+  // A document POST has route action data, not fetcher data. Keep its failure
+  // only on the returned page; the loader still owns both confirmed states.
+  const personalActionScope = JSON.stringify([location.key, topic.id, headerActorId, headerSessionStamp]);
+  const [documentFailure, setDocumentFailure] = useState(() =>
+    actionData && "error" in actionData && "operation" in actionData
+      && (actionData.operation === "topicWatch" || actionData.operation === "topicBookmark")
+      ? { result: actionData, scope: personalActionScope } : null);
+  if (documentFailure && (documentFailure.result !== actionData || documentFailure.scope !== personalActionScope)) {
+    setDocumentFailure(null);
+  }
   const mountedTopicIdRef = useRef(topic.id);
 
   useEffect(() => {
@@ -2922,7 +2974,7 @@ export function TopicView({
     });
     setReplyTarget({ scope: replyScope, postId, ordinal });
     setQuoteSelectionErrorPostId(null);
-    editor.insertText(quote);
+    editor.insertQuote(quote);
     if (!replyComposerOpen) { replyNeedsFocusRef.current = true; setReplyComposerOpen(true); }
     const heading = document.getElementById("reply-heading");
     if (typeof heading?.scrollIntoView === "function") {
@@ -2937,17 +2989,22 @@ export function TopicView({
 
   function quoteSelectedText(postId: string) {
     const postElement = document.getElementById(`post-${postId}`);
-    const bodyElement = postElement?.querySelector<HTMLElement>("[data-message-body]");
     const selection = window.getSelection();
     const range = selection && selection.rangeCount === 1 ? selection.getRangeAt(0) : null;
+
+    // Both endpoints must belong to ONE rendered text version of this post.
+    // The original's summary (including the translator's credit) is UI, not body text.
+    const bodies = postElement?.querySelectorAll<HTMLElement>(
+      "[data-message-body], details[open] > [data-original-message-body]",
+    );
+    const bodyElement = range && bodies && Array.from(bodies).find((body) =>
+      body.contains(range.startContainer) && body.contains(range.endContainer));
 
     if (
       !bodyElement
       || !range
       || selection?.isCollapsed
-      || !bodyElement.contains(range.startContainer)
-      || !bodyElement.contains(range.endContainer)
-      || [...bodyElement.querySelectorAll("[data-quote-clipped], .forum-markdown-spoiler:not([open]) > :not(summary)")]
+      || [...bodyElement.querySelectorAll("button, summary, .forum-code-toolbar, [data-quote-clipped], .forum-markdown-spoiler:not([open]) > :not(summary)")]
         .some((folded) => range.intersectsNode(folded))
     ) {
       setQuoteSelectionErrorPostId(postId);
@@ -3109,8 +3166,17 @@ export function TopicView({
         )}
 
         {/* These topic controls keep their fetchers when the first post is hidden or restored. */}
+        {documentFailure && (
+          <p className="forum-write-alert" role="alert">
+            {t(`forumWriteError_${documentFailure.result.error}`)}{" "}
+            {t(documentFailure.result.operation === "topicWatch" ? "topicWatchVerify" : "topicBookmarkVerify")}{" "}
+            <Link to={location.pathname + location.search + location.hash}>
+              {t(documentFailure.result.operation === "topicWatch" ? "topicWatchRefresh" : "topicBookmarkRefresh")}
+            </Link>
+          </p>
+        )}
         {originalPost && headerActorId ? (
-          <div className="topic-personal-controls">
+          <div className="topic-personal-controls" onSubmitCapture={documentFailure ? () => setDocumentFailure(null) : undefined}>
             {headerActorId && headerActorId === watchActorId && topicWatchState &&
               <TopicWatchControl key={JSON.stringify(["watch", topic.id, headerActorId])}
                 topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}
@@ -3194,7 +3260,7 @@ export function TopicView({
               const postPresentation = presentedPosts.get(post.id)!;
               const isBlockedAuthor = blockedAuthorSet.has(post.authorId);
               const isRevealed = !blockSnapshotIsStale && revealedBlockedPosts.scope === blockScope
-                && revealedBlockedPosts.ids.includes(post.id);
+                && revealedBlockedPosts.posts.get(post.id) === post.authorId;
               const postCollapsed = blockSnapshotIsStale || (isBlockedAuthor && !isRevealed);
               // Recovery only replaces a presentation for a different revision.
               // A conflict can also concern attachments, without changing the body.
@@ -3362,7 +3428,7 @@ export function TopicView({
                         <p>{t(blockSnapshotIsStale ? "personalFiltersRefreshing" : "blockedPostNotice")}</p>
                         {!blockSnapshotIsStale && (
                           <button type="button" onClick={() => setRevealedBlockedPosts(current => ({
-                            scope: blockScope, ids: [...(current.scope === blockScope ? current.ids : []), post.id],
+                            scope: blockScope, posts: new Map(current.scope === blockScope ? current.posts : []).set(post.id, post.authorId),
                           }))}>{t("blockedPostReveal")}</button>
                         )}
                       </div>
@@ -3392,7 +3458,7 @@ export function TopicView({
                     ) : null}
 
                     {!postCollapsed && editingPostId === post.id && editingPostScope === editScope ? (
-                      <Form method="post" className="forum-write-form topic-post-edit-form"
+                      <Form method="post" className="forum-write-form topic-post-edit-form" {...topicEditorActivity}
                         onSubmit={event => {
                           if (event.defaultPrevented) return;
                           if (!editablePostIds.includes(post.id) || editingPostScope !== editScope) {
@@ -3421,7 +3487,7 @@ export function TopicView({
                           editorContextKey={`post:${post.id}:edit`}
                           editorLocale={locale}
                           allowAttachmentUploads={canUploadAttachments}
-                          onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
+                          onAttachmentCancellation={topicCancelNotice.track}
                           publicationIntent="editPost"
                           publicationPending={isEditSubmitting}
                           publicationDisabled={!editablePostIds.includes(post.id)}
@@ -3607,6 +3673,7 @@ export function TopicView({
             hidden={!replyComposerOpen}
             method="post"
             className="forum-write-form topic-reply-form"
+            {...topicEditorActivity}
             aria-labelledby="reply-heading"
             aria-busy={isReplySubmitting}
             onSubmit={event => {
@@ -3659,7 +3726,7 @@ export function TopicView({
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
                   clipboardTargetKey={activeReplyTarget?.postId ?? null}
-                  onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
+                  onAttachmentCancellation={topicCancelNotice.track}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}

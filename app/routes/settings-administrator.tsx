@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -95,6 +96,9 @@ export default function SettingsAdministratorRoute() {
   const {values: prefs, temporary} = useAdministratorPreferenceSnapshot(accountId);
   const save = (changes: Parameters<typeof updateAdministratorPreferences>[1]) =>
     updateAdministratorPreferences(accountId, changes);
+  const adminSelect = useRef<HTMLSelectElement>(null);
+  const usingAdminFallback = !state.admin.includes(prefs.adminDefault);
+  const selectedAdmin = usingAdminFallback ? state.admin[0] : prefs.adminDefault;
   const modes = ATTENTION_MODES.filter(mode => state.attention[mode].length > 0);
   const selectedMode = modes.includes(prefs.attentionDefaultMode)
     ? prefs.attentionDefaultMode : modes[0];
@@ -120,11 +124,17 @@ export default function SettingsAdministratorRoute() {
           <option value="last">{t("settingsAdminUseLast")}</option>
         </select>
         <label htmlFor="settings-admin-default">{t("settingsAdminDefaultDestination")}</label>
-        <select id="settings-admin-default" disabled={!accountId}
-          value={state.admin.includes(prefs.adminDefault) ? prefs.adminDefault : state.admin[0]}
+        <select id="settings-admin-default" ref={adminSelect} disabled={!accountId} value={selectedAdmin}
           onChange={event => save({ adminDefault: event.currentTarget.value as AdminEntryId })}>
           {state.admin.map(id => <option key={id} value={id}>{t(adminLabels[id])}</option>)}
         </select>
+        {usingAdminFallback && selectedAdmin ? <button type="button" disabled={!accountId}
+          onClick={() => {
+            adminSelect.current?.focus();
+            save({ adminDefault: selectedAdmin });
+          }}>
+          {t("settingsAdminSaveDisplayedDefault")}
+        </button> : null}
         <Link className="settings-workspace-entry" to={selectAdminEntry(state.locale, state.admin, prefs, routing)}>
           {t("settingsAdminOpenAdmin")}
         </Link>

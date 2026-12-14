@@ -1242,6 +1242,7 @@ export const russianCommonValues = {
   settingsAdminOpenBehavior: "При входе открывать",
   settingsAdminUseDefault: "Выбранный раздел по умолчанию",
   settingsAdminUseLast: "Последний посещённый раздел",
+  settingsAdminSaveDisplayedDefault: "Сохранить показанный раздел как раздел по умолчанию",
   settingsAdminDefaultDestination: "Раздел админ-панели по умолчанию",
   settingsAdminOpenAdmin: "Открыть админ-панель",
   settingsAdminAttention: "Вход в «Требуют внимания»",
@@ -2076,6 +2077,8 @@ export const russianCommonValues = {
   authorizationError_forbidden: "У вас нет права управлять доступом.",
   authorizationError_notFound: "Выбранная роль или пользователь больше не существует.",
   authorizationError_conflict: "Эта роль назначена пользователям, поэтому её нельзя удалить.",
+  authorizationError_staleRoleGrants: "Права этой роли изменились после открытия формы. Ваши изменения не сохранены.",
+  authorizationReloadRoleGrants: "Загрузить текущие права",
   authorizationError_unavailable: "Управление правами доступа временно недоступно.",
 } as const satisfies CommonTranslationValues;
 
@@ -3318,6 +3321,7 @@ export const hebrewCommonValues = {
   settingsAdminOpenBehavior: "בכניסה לפתוח",
   settingsAdminUseDefault: "את ברירת המחדל שבחרתי",
   settingsAdminUseLast: "את המדור האחרון שבו ביקרתי",
+  settingsAdminSaveDisplayedDefault: "שמירת המדור המוצג כברירת המחדל שלי",
   settingsAdminDefaultDestination: "מדור ניהול כברירת מחדל",
   settingsAdminOpenAdmin: "פתיחת אזור הניהול",
   settingsAdminAttention: "כניסה לתשומת לב",
@@ -4144,5 +4148,7 @@ export const hebrewCommonValues = {
   authorizationError_forbidden: "אין לכם הרשאה לנהל הרשאות.",
   authorizationError_notFound: "התפקיד או המשתמש שנבחרו כבר אינם קיימים.",
   authorizationError_conflict: "התפקיד משויך למשתמשים ולכן אי אפשר למחוק אותו.",
+  authorizationError_staleRoleGrants: "הרשאות התפקיד הזה השתנו מאז פתיחת הטופס. השינויים שלך לא נשמרו.",
+  authorizationReloadRoleGrants: "טעינת ההרשאות העדכניות",
   authorizationError_unavailable: "ניהול ההרשאות אינו זמין זמנית.",
 } as const satisfies CommonTranslationValues;

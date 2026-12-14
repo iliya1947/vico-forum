@@ -20,15 +20,8 @@ import {
 } from "../localization/content-generation-view";
 import { ContentGenerationStatusStorageUnavailableError } from "../localization/content-generation-status";
 import type { ContentTranslationPresentation } from "../localization/content-translation-presentation";
-import type {
-  ForumMutationError,
-  PostEditConflictData,
-  PostEditSuccessData,
-  SourceLocaleCorrectionMutationError,
-} from "../forum/mutations.server";
-import type { ContentGenerationActionResponse } from "../localization/content-generation-response";
 import { ForumRouteError } from "../forum/ui";
-import { TopicView } from "../forum/views";
+import { TopicView, type TopicViewActionData } from "../forum/views";
 import { editorClientAction } from "../forum/editor-action";
 import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
@@ -334,7 +327,7 @@ export const loader = forumReadLoader(async function loader({ params, context, r
 
 export default function TopicRoute() {
   const data = useLoaderData<typeof loader>();
-  const actionData = useActionData<PostEditConflictData | PostEditSuccessData | ForumMutationError | SourceLocaleCorrectionMutationError | ContentGenerationActionResponse>();
+  const actionData = useActionData<TopicViewActionData>();
   return <TopicView {...data} actionData={actionData} />;
 }
 

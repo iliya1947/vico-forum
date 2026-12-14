@@ -26,6 +26,7 @@ type UploadEntry = {
     retrySourceBlocked?: boolean;
     publishedUrl: string | null;
 };
+export type AttachmentCancellationOutcome = "not-needed" | "confirmed" | "unconfirmed";
 export type AddInlineImage = (id: string, name: string) => void;
 
 interface Props {
@@ -234,7 +235,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
             .map(entry => entry.draftId !== operation ? { ...entry, status: "error" as const, progress: null, error: "unavailable" } : entry)]);
         return true;
     }
-    async function cancel(): Promise<"not-needed" | "confirmed" | "unconfirmed"> {
+    async function cancel(): Promise<AttachmentCancellationOutcome> {
         // The editor may close immediately. Only a typed acknowledgement confirms
         // closing the previous operation; it says nothing about physical cleanup.
         const operationHeaders = headers;

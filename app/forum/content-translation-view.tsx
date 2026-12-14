@@ -132,6 +132,7 @@ export function PostBodyTranslationControls({
       <div
         lang={presentation.originalLocale}
         dir={presentation.originalDirection}
+        data-original-message-body
         className="topic-message-translation-original-content"
       >
         <ForumMarkdown>{presentation.originalContent}</ForumMarkdown>

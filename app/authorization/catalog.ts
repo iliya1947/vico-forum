@@ -80,3 +80,8 @@ export const INITIAL_ROLE_GRANTS = {
 } as const satisfies Record<string, readonly PermissionKey[]>;
 
 export const AUTHORIZATION_MANAGE_PERMISSION: PermissionKey = "access.authorization.manage";
+
+/** Stable representation of the grants shown by a role editor, not an authority token. */
+export function roleGrantsSnapshot(grants: readonly PermissionKey[]): string {
+  return JSON.stringify([...grants].sort());
+}
