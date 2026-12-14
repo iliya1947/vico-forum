@@ -211,7 +211,9 @@ reads or writes another account's preferences.
 Default/last choices influence **entry links**, not direct destinations. Before
 resolving an entry, the chosen workspace ID or Attention mode/group is intersected
 with the actor's currently permitted choices and falls back to an accessible
-option after a grant change or revoke. Explicit `/:locale/admin` remains Admin
+option after a grant change or revoke. Displaying a fallback does not rewrite the stored
+Admin default. In Administrator settings the user can explicitly save that displayed
+section as the new default, even when it is the only available option. Explicit `/:locale/admin` remains Admin
 Overview; explicit Admin paths, Attention URL/query values and private-object
 deep links remain authoritative. The last-visited record is updated only for
 eligible workspace index paths or validated Attention mode/group, never a private

@@ -1257,6 +1257,7 @@ export const canonicalEnglishCatalog = {
     settingsAdminOpenBehavior: message("settingsAdminOpenBehavior", "On entry, open", "SET-04 administrator workspace preferences."),
     settingsAdminUseDefault: message("settingsAdminUseDefault", "My selected default", "SET-04 administrator workspace preferences."),
     settingsAdminUseLast: message("settingsAdminUseLast", "Last visited section", "SET-04 administrator workspace preferences."),
+    settingsAdminSaveDisplayedDefault: message("settingsAdminSaveDisplayedDefault", "Save the displayed section as my default", "Explicitly save the accessible section currently displayed instead of the unavailable stored Admin default."),
     settingsAdminDefaultDestination: message("settingsAdminDefaultDestination", "Default Admin section", "SET-04 administrator workspace preferences."),
     settingsAdminOpenAdmin: message("settingsAdminOpenAdmin", "Open Admin workspace", "SET-04 administrator workspace preferences."),
     settingsAdminAttention: message("settingsAdminAttention", "Needs attention entry", "SET-04 administrator workspace preferences."),

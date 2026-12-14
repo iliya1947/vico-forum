@@ -1310,6 +1310,7 @@ export const reviewedCommonFingerprints = {
   settingsAdminOpenBehavior: "affa83601eea4858baa4266b494bba9d2dce3dd9774dbd4701800b207a37e7b9",
   settingsAdminUseDefault: "49de15cb6b1e61cb4b6de4fc031b7cc45fe5f5c8822dbae5f0c3f049676c35de",
   settingsAdminUseLast: "a99501af24d65faa2aaa649275af06ede2f969545fcd0a93e4af0e63d773690a",
+  settingsAdminSaveDisplayedDefault: "6864dc3a9c55f43bf1020f6490d4e7aec0f69adfd514c93cf75ef5875615707e",
   settingsAdminDefaultDestination: "ef8ca44ee90c494d015d8315480f276355e24e8b721d4e8e53d918b62a3426d9",
   settingsAdminOpenAdmin: "c34c73f4a647e8a6261638fc1640833965b888c295ab8ce277bd0932622056be",
   settingsAdminAttention: "865afdde2e05d5dc13425784fc3deeec0557c9313d1ce0b6ed6cd9ae8bce8372",

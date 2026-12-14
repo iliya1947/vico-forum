@@ -2947,17 +2947,22 @@ export function TopicView({
 
   function quoteSelectedText(postId: string) {
     const postElement = document.getElementById(`post-${postId}`);
-    const bodyElement = postElement?.querySelector<HTMLElement>("[data-message-body]");
     const selection = window.getSelection();
     const range = selection && selection.rangeCount === 1 ? selection.getRangeAt(0) : null;
+
+    // Both endpoints must belong to ONE rendered text version of this post.
+    // The original's summary (including the translator's credit) is UI, not body text.
+    const bodies = postElement?.querySelectorAll<HTMLElement>(
+      "[data-message-body], details[open] > [data-original-message-body]",
+    );
+    const bodyElement = range && bodies && Array.from(bodies).find((body) =>
+      body.contains(range.startContainer) && body.contains(range.endContainer));
 
     if (
       !bodyElement
       || !range
       || selection?.isCollapsed
-      || !bodyElement.contains(range.startContainer)
-      || !bodyElement.contains(range.endContainer)
-      || [...bodyElement.querySelectorAll("[data-quote-clipped], .forum-markdown-spoiler:not([open]) > :not(summary)")]
+      || [...bodyElement.querySelectorAll("button, summary, .forum-code-toolbar, [data-quote-clipped], .forum-markdown-spoiler:not([open]) > :not(summary)")]
         .some((folded) => range.intersectsNode(folded))
     ) {
       setQuoteSelectionErrorPostId(postId);

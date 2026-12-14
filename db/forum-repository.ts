@@ -2402,12 +2402,10 @@ export class DrizzleForumRepository {
     });
     // Even stop-word-only titles can match an existing title exactly.
 
-    const patterns = terms.map((term) => `%${escapeSearchPattern(term)}%`);
-    const titlePatterns = terms.map(helpSimilarTitleTokenPattern);
-    const titleTermMatches = titlePatterns.map((pattern) =>
-      sql<boolean>`${forumTopicTitleRevisions.originalContent} ~* ${pattern}`,
+    const titleTermMatches = terms.map((term) =>
+      helpSimilarTermMatch(forumTopicTitleRevisions.originalContent, term, "title"),
     );
-    const tagTermMatches = terms.map((term, index) =>
+    const tagTermMatches = terms.map((term) =>
       usefulHelpSimilarTerm(term)
         ? sql<boolean>`exists (
             select 1
@@ -2415,13 +2413,13 @@ export class DrizzleForumRepository {
             inner join ${forumTags} on ${forumTags.key} = ${forumTopicTags.tagKey}
             where ${forumTopicTags.topicId} = ${forumTopics.id}
               and (
-                ${forumTags.name} ilike ${patterns[index]!} escape '!'
-                or ${forumTags.key} ilike ${patterns[index]!} escape '!'
+                ${helpSimilarTermMatch(forumTags.name, term, "text")}
+                or ${helpSimilarTermMatch(forumTags.key, term, "text")}
               )
           )`
         : sql<boolean>`false`,
     );
-    const bodyTermMatches = terms.map((term, index) =>
+    const bodyTermMatches = terms.map((term) =>
       usefulHelpSimilarTerm(term)
         ? sql<boolean>`exists (
             select 1
@@ -2431,13 +2429,13 @@ export class DrizzleForumRepository {
               and ${forumPostRevisions.id} = ${forumPosts.currentRevisionId}
             where ${forumPosts.topicId} = ${forumTopics.id}
               and not ${forumPosts.isHidden}
-              and ${forumPostRevisions.originalContent} ilike ${patterns[index]!} escape '!'
+              and ${helpSimilarTermMatch(forumPostRevisions.originalContent, term, "text")}
           )`
         : sql<boolean>`false`,
     );
 
     const titleQueryMatches = titleTerms.map((term) =>
-      sql<boolean>`${forumTopicTitleRevisions.originalContent} ~* ${helpSimilarTitleTokenPattern(term)}`,
+      helpSimilarTermMatch(forumTopicTitleRevisions.originalContent, term, "title"),
     );
     const titleQueryMatchCount = sql<number>`(${sql.join(
       titleQueryMatches.length > 0
@@ -5606,12 +5604,25 @@ function usefulHelpSimilarTerm(value: string): boolean {
   return semanticLength >= 3 || (semanticLength === 1 && /[+#]/u.test(value));
 }
 
-function helpSimilarTitleTokenPattern(value: string): string {
+function helpSimilarTermMatch(column: SQLWrapper, term: string, mode: "title" | "text") {
+  const cFamily = term === "c" || term === "c++" || term === "c#";
+  if (cFamily) {
+    // The draft lexer treats + and # as token characters. Keep that boundary
+    // distinction in stored text too, without promoting bare C to tag/body matching.
+    return sql<boolean>`normalize(${column}, NFKC) ~* ${helpSimilarTokenPattern(term, true)}`;
+  }
+  return mode === "title"
+    ? sql<boolean>`${column} ~* ${helpSimilarTokenPattern(term)}`
+    : sql<boolean>`${column} ilike ${"%" + escapeSearchPattern(term) + "%"} escape '!'`;
+}
+
+function helpSimilarTokenPattern(value: string, keepLanguagePunctuation = false): string {
   let escaped = value;
   for (const char of ["\\", "^", "$", ".", "*", "+", "?", "(", ")", "[", "]", "{", "}", "|"]) {
     escaped = escaped.split(char).join("\\" + char);
   }
-  return `(^|[^[:alnum:]_])${escaped}([^[:alnum:]_]|$)`;
+  const boundary = keepLanguagePunctuation ? "[^[:alnum:]_+#]" : "[^[:alnum:]_]";
+  return `(^|${boundary})${escaped}(${boundary}|$)`;
 }
 
 // Match the query's NFKC, trim, and whitespace rules in the database while
