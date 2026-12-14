@@ -666,6 +666,69 @@ export function visualClipboardBlockRange(markdown: string, selection: EditorSel
   return selection;
 }
 
+/**
+ * Insert an attributed blockquote without splicing a block into a Markdown
+ * delimiter, link, fence, table, etc. Keep all unselected source bytes and
+ * keep Undo's original selection; the caller records a single history edit.
+ */
+export function insertEditorQuote(markdown: string, selection: EditorSelection, quote: string) {
+  // Replacing a fraction of link/fence markup can silently destroy the
+  // neighbouring block. In that case insert alongside it, keeping the draft.
+  const protectedSelection = selection.start !== selection.end && !visualClipboardBlockRange(markdown, selection);
+  const draft = protectedSelection ? markdown : markdown.slice(0, selection.start) + markdown.slice(selection.end);
+  const point = { start: selection.start, end: selection.start };
+  const ordinary = protectedSelection ? null : visualClipboardBlockRange(draft, point);
+  function enclosingBlockStart() {
+    const segment = segmentTechnicalMarkdown(draft).find(part => part.span.start <= point.start && point.start <= part.span.end);
+    if (!segment) return 0;
+    let offset = segment.span.start;
+    if (segment.kind === "prose") {
+      const node = parseForumMarkdown(segment.source).children.find(child =>
+        (child.position?.start.offset ?? Infinity) <= point.start - offset
+          && point.start - offset <= (child.position?.end.offset ?? -1));
+      offset += node?.position?.start.offset ?? 0;
+    }
+    // mdast positions may start after the block's source indentation.
+    return offset ? Math.max(draft.lastIndexOf("\n", offset - 1), draft.lastIndexOf("\r", offset - 1)) + 1 : 0;
+  }
+  function insert(at: number) {
+    const before = draft.slice(0, at);
+    const eol = draft.match(/\r\n|\r|\n/u)?.[0] ?? "\n";
+    const lastBreak = /(?:\r\n|[\r\n])$/u.exec(before);
+    const gap = !before || (lastBreak && /[\r\n][ \t]*$/u.test(before.slice(0, lastBreak.index))) ? ""
+      : lastBreak ? eol : eol + eol;
+    const body = quote.replace(/\n/gu, eol);
+    const start = before.length + gap.length;
+    const suffix = draft.slice(at);
+    // Leave a writable paragraph before following markup. Otherwise the first
+    // keystroke after Quote can turn the next fence/list/blockquote into prose.
+    const emptyAfter = suffix.match(/^(?:(?:\r\n|\r(?!\n)|\n)){0,2}/u)?.[0] ?? "";
+    const lines = emptyAfter.match(/\r\n|[\r\n]/gu)?.length ?? 0;
+    const reserve = !suffix ? 0 : emptyAfter === suffix ? 1 : 2;
+    const tail = eol.repeat(Math.max(0, reserve - lines));
+    return { markdown: before + gap + body + tail + suffix, start, caret: start + body.length };
+  }
+  // Even an apparent top-level boundary at EOF can still be inside an
+  // unterminated fence or HTML block. Check where the renderer will parse '>'.
+  const planned = insert(ordinary?.start ?? enclosingBlockStart());
+  function parsedAsQuote(candidate: typeof planned) {
+    const surface = segmentTechnicalMarkdown(candidate.markdown).find(segment =>
+      segment.span.start <= candidate.start && candidate.start < segment.span.end);
+    return surface?.kind === "prose" && parseForumMarkdown(surface.source).children.some(node =>
+      node.type === "blockquote" && node.position?.start.offset === candidate.start - surface.span.start);
+  }
+  if (parsedAsQuote(planned)) return planned;
+  if (ordinary) {
+    const at = enclosingBlockStart();
+    if (at && at < planned.start) {
+      const fallback = insert(at);
+      if (parsedAsQuote(fallback)) return fallback;
+    }
+  }
+  // At the very beginning no pre-existing construct can absorb the quote.
+  return insert(0);
+}
+
 /** The end of a rich prose fragment may be inside Markdown closers. */
 export function clipboardProseEndInput(source: string): number | undefined {
   let block = (parseForumMarkdown(source) as PositionedNode).children?.at(-1);

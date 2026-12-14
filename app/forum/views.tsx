@@ -61,6 +61,8 @@ import type {
   ForumMutationError,
   PostEditConflictData,
   PostEditSuccessData,
+  TopicWatchActionResult,
+  TopicBookmarkActionResult,
   HelpQuestionActionData,
   HelpSimilarQuestionsActionData,
   SourceLocaleCorrectionMutationError,
@@ -2331,6 +2333,8 @@ export function SectionView({
 export type TopicViewActionData =
   | PostEditConflictData
   | PostEditSuccessData
+  | TopicWatchActionResult
+  | TopicBookmarkActionResult
   | ForumMutationError
   | SourceLocaleCorrectionMutationError
   | ContentGenerationActionResponse;
@@ -2734,6 +2738,16 @@ export function TopicView({
   const replyPublicationAllowed = canParticipate && !closedReplyErrorActive
     && !freshDeniedReply && !deniedReplyRefreshing;
   const headerSessionStamp = useHeaderAuthSessionStamp();
+  // A document POST has route action data, not fetcher data. Keep its failure
+  // only on the returned page; the loader still owns both confirmed states.
+  const personalActionScope = JSON.stringify([location.key, topic.id, headerActorId, headerSessionStamp]);
+  const [documentFailure, setDocumentFailure] = useState(() =>
+    actionData && "error" in actionData && "operation" in actionData
+      && (actionData.operation === "topicWatch" || actionData.operation === "topicBookmark")
+      ? { result: actionData, scope: personalActionScope } : null);
+  if (documentFailure && (documentFailure.result !== actionData || documentFailure.scope !== personalActionScope)) {
+    setDocumentFailure(null);
+  }
   const mountedTopicIdRef = useRef(topic.id);
 
   useEffect(() => {
@@ -2960,7 +2974,7 @@ export function TopicView({
     });
     setReplyTarget({ scope: replyScope, postId, ordinal });
     setQuoteSelectionErrorPostId(null);
-    editor.insertText(quote);
+    editor.insertQuote(quote);
     if (!replyComposerOpen) { replyNeedsFocusRef.current = true; setReplyComposerOpen(true); }
     const heading = document.getElementById("reply-heading");
     if (typeof heading?.scrollIntoView === "function") {
@@ -3152,8 +3166,17 @@ export function TopicView({
         )}
 
         {/* These topic controls keep their fetchers when the first post is hidden or restored. */}
+        {documentFailure && (
+          <p className="forum-write-alert" role="alert">
+            {t(`forumWriteError_${documentFailure.result.error}`)}{" "}
+            {t(documentFailure.result.operation === "topicWatch" ? "topicWatchVerify" : "topicBookmarkVerify")}{" "}
+            <Link to={location.pathname + location.search + location.hash}>
+              {t(documentFailure.result.operation === "topicWatch" ? "topicWatchRefresh" : "topicBookmarkRefresh")}
+            </Link>
+          </p>
+        )}
         {originalPost && headerActorId ? (
-          <div className="topic-personal-controls">
+          <div className="topic-personal-controls" onSubmitCapture={documentFailure ? () => setDocumentFailure(null) : undefined}>
             {headerActorId && headerActorId === watchActorId && topicWatchState &&
               <TopicWatchControl key={JSON.stringify(["watch", topic.id, headerActorId])}
                 topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}

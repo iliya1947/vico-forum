@@ -19,6 +19,7 @@ import {
   pastePlainTextIntoExistingCode,
   editVisualText,
   inlineCodeAffixes,
+  insertEditorQuote,
   insertVisualParagraph as splitVisualParagraph,
   joinVisualParagraph,
   longestBacktickRun,
@@ -56,7 +57,7 @@ export interface MarkdownEditorHandle {
   cancelOperation: () => void;
   resetAfterPublication: () => void;
   rebasePublishedAttachments: (completedOperationId?: string) => boolean;
-  insertText: (text: string) => void;
+  insertQuote: (quote: string) => void;
 }
 
 export interface MarkdownEditorProps {
@@ -1055,10 +1056,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         if (mode !== "write") setMode("write");
       },
-      insertText(text: string) {
+      insertQuote(quote: string) {
         const selection = sourceSelection() ?? historyRef.current.current.selection;
-        const nextValue = value.slice(0, selection.start) + text + value.slice(selection.end);
-        const caret = selection.start + text.length;
+        const { markdown: nextValue, caret } = insertEditorQuote(value, selection, quote);
         const after = { start: caret, end: caret };
         pendingSelectionRef.current = after;
         setMode("write");
