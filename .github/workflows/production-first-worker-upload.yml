@@ -1,4 +1,4 @@
-name: Production Worker first upload only
+name: Production Worker first launch
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
         type: string
         required: true
       upload_confirmation:
-        description: Enter production-worker-version-upload-confirmed
+        description: Enter production-worker-first-public-launch-confirmed to publish, or production-worker-version-upload-confirmed to upload only
         type: string
         required: true
 
@@ -58,7 +58,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed ]]
+          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed || "$UPLOAD_CONFIRMATION" == production-worker-first-public-launch-confirmed ]]
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           node .github/scripts/first-launch/first-launch-db-target.mjs
           node .github/scripts/verify-production-migration.mjs
@@ -83,9 +83,10 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version-file: .node-version
-      - name: Confirm existing bindings and closed Version URLs (GET only)
+      - name: Confirm bindings and close Version URLs only for explicitly approved public launch
         id: read
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
           DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -106,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed ]]
+          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed || "$UPLOAD_CONFIRMATION" == production-worker-first-public-launch-confirmed ]]
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
@@ -165,7 +166,7 @@ jobs:
           umask 077
           pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $GITHUB_SHA"
           node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
-      - name: Upload only and verify result
+      - name: Upload exact version and publish only when requested
         env:
           GITHUB_TOKEN: ${{ github.token }}
           CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}

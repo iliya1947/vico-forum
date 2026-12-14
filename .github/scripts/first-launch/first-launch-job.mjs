@@ -7,6 +7,7 @@ import {snapshotViteAssets} from './vite-static-snapshot.mjs';
 import {createUploader} from './combined-uploader.mjs';
 import {makeFirstLaunchMetadata,firstLaunchAssetManifest} from './first-launch-metadata.mjs';
 import {preflightCloudflare} from './first-launch-cloudflare-preflight.mjs';
+import {publishFirstVersion, verifyPublicForum} from './publish-first-version.mjs';
 import {assertVersionModules} from './cloudflare-readback.mjs';
 
 const SHA=/^[a-f\d]{40}$/;
@@ -28,8 +29,9 @@ if(process.argv[3]==='--local-only'){
   console.log(JSON.stringify({status:'PACKAGE_VERIFIED_LOCALLY',sha,modules:dry.proof.length,files:snap.files}));
 } else {
   const e=process.env;
+  const publicLaunch=e.UPLOAD_CONFIRMATION==='production-worker-first-public-launch-confirmed';
   if(e.GITHUB_ACTIONS!=='true'||e.GITHUB_REPOSITORY!==repo||e.GITHUB_REF!=='refs/heads/main'||e.GITHUB_SHA!==sha||e.GITHUB_RUN_ATTEMPT!=='1'||
-    !/^[1-9]\d*$/.test(e.GITHUB_RUN_ID??'')||e.UPLOAD_CONFIRMATION!=='production-worker-version-upload-confirmed')
+    !/^[1-9]\d*$/.test(e.GITHUB_RUN_ID??'')||!["production-worker-version-upload-confirmed","production-worker-first-public-launch-confirmed"].includes(e.UPLOAD_CONFIRMATION))
     fail('AUTHORIZED_FIRST_ATTEMPT_REQUIRED');
   if(e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)fail('DB_PREFLIGHT_NOT_FOR_THIS_RUN');
   if(e.CF_PREFLIGHT_SHA!==sha||e.CF_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)throw Error('CF_PREFLIGHT_NOT_FOR_THIS_RUN');
@@ -61,21 +63,22 @@ if(process.argv[3]==='--local-only'){
   const vget=stem+'/workers/'+name+'/versions/';
   const readOnly=new Set([base+'/subdomain',base+'/deployments']);
   let exactModuleReadbackPath;
+  let promotionArmed=false;
   const writeOnly=new Set([base+'/assets-upload-session',stem+'/assets/upload?base64=true',base+'/versions?bindings_inherit=strict']);
   const fetchCf=(input,init)=>{
     const url=new URL(input), path=url.pathname+url.search;
     const legacyPrefix=base+'/versions/';
     const byId=(!url.search&&url.pathname.startsWith(legacyPrefix)&&UUID.test(url.pathname.slice(legacyPrefix.length)))||path===exactModuleReadbackPath;
     if(url.origin!=='https://api.cloudflare.com'||url.username||url.password||url.hash||
-       !((init.method==='GET'&&(readOnly.has(path)||byId))||(init.method==='POST'&&writeOnly.has(path))))
+       !((init.method==='GET'&&(readOnly.has(path)||byId))||(init.method==='POST'&&(writeOnly.has(path)||(promotionArmed&&publicLaunch&&path===base+'/deployments')))))
       fail('UNAPPROVED_CLOUDFLARE_REQUEST');
     return fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(120000)});
   };
   const manifest=firstLaunchAssetManifest(snap.manifest);
   const metadata=makeFirstLaunchMetadata(dry.metadata,config,e);
   const uploader=createUploader({account,apiToken:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,readMain,expectedSha:sha,
-    artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset});
-  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings});
+    artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset,publicLaunch});
+  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch});
   const result=await uploader.run();
   let response;
   try {
@@ -89,5 +92,23 @@ if(process.argv[3]==='--local-only'){
     console.log(JSON.stringify({status:'HOLD_VERIFY_EXISTING_VERSION_DO_NOT_RETRY',id:result.id,sha}));
     fail('VERIFY_EXISTING_VERSION_WITHOUT_REUPLOAD');
   }
-  console.log(JSON.stringify({...result,modules:dry.proof.length,files:snap.files,traffic:'unchanged'}));
+  if (!publicLaunch) {
+    console.log(JSON.stringify({...result,modules:dry.proof.length,files:snap.files,traffic:'unchanged'}));
+  } else {
+    if(await readMain()!==sha)fail('MAIN_MOVED_AFTER_UPLOAD_NO_PROMOTION');
+    await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch});
+    promotionArmed=true;
+    try {
+      const deployment=await publishFirstVersion({account,token:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,
+        priorDeploymentId:result.priorDeploymentId,priorVersionId:result.priorVersionId,versionId:result.id});
+      promotionArmed=false;
+      console.log(JSON.stringify({status:'PUBLIC_DEPLOYMENT_CONFIRMED',sha,id:result.id,deployment}));
+      await verifyPublicForum({fetchImpl:fetch});
+      console.log(JSON.stringify({status:'PUBLIC_HTTPS_VERIFIED',sha,id:result.id,url:fixedUrl+'/'}));
+    } catch(error) {
+      promotionArmed=false;
+      console.log(JSON.stringify({status:'CHECK_EXISTING_DEPLOYMENT_DO_NOT_REPEAT',sha,id:result.id}));
+      throw error;
+    }
+  }
 }
