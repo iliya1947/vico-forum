@@ -57,7 +57,13 @@ export function accountSecurityEndpoints(service: AccountSecurityLifecycle, unav
     const sessionRequired = () => new APIError("UNAUTHORIZED", { message: "Unauthorized",
       code: accountRefusalCodes["session-required"], operation }, headers);
     try {
-      const current = await readOwnSession(ctx);
+      const current = await readOwnSession(ctx).catch(error => {
+        // Only this read precedes every invocation of perform.
+        if (unavailable(error)) throw new APIError("SERVICE_UNAVAILABLE", {
+          message: "Service unavailable", code: accountRefusalCodes["temporarily-unavailable"], operation,
+        }, headers);
+        throw error;
+      });
       if (!current) throw sessionRequired();
       try { observeResolvedActor?.(current.user.id); } catch { /* Passive recording. */ }
       if (ctx.headers?.get("x-vico-account-user") !== current.user.id ||
