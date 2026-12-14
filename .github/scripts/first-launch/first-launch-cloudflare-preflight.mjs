@@ -6,7 +6,7 @@ const worker="vico-forum";
 
 const directHost = hostname => hostname.replace(/^([^.]+)-pooler\./, "$1.");
 
-export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,allowDisableVersionUrls=false,fetchImpl=fetch}) {
+export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,allowDisableVersionUrls=false,confirmMainBeforeWrite,fetchImpl=fetch}) {
   if(!fingerprint.test(account??"")||typeof token!=="string"||!token||/[\r\n]/.test(token)||!/^[a-f0-9]{64}$/.test(expectedHostSha256)||!Array.isArray(bindings)||bindings.length!==2||
     Object.keys(roles).some(name=>bindings.filter(x=>x?.name===name&&x.type==="hyperdrive"&&fingerprint.test(x.id??"")).length!==1)||
     new Set(bindings.map(x=>x.id)).size!==2) throw Error("CLOUDFLARE_PREFLIGHT_INPUT_INVALID");
@@ -38,6 +38,7 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
     if(!allowDisableVersionUrls || !publicLaunch || state.enabled!==true ||
       (state.previews_enabled!==undefined&&state.previews_enabled!==null&&state.previews_enabled!==true))
       throw Error("VERSION_URL_STATE_UNEXPECTED");
+    if(typeof confirmMainBeforeWrite!=='function'||await confirmMainBeforeWrite()!==true)throw Error('MAIN_MOVED_BEFORE_VERSION_URL_UPDATE');
     let reply,receipt;
     try {
       reply=await fetchImpl(api+subdomain,{method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
