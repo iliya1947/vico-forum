@@ -129,6 +129,9 @@ const fields:Record<string,Label> = {
   currentHourAnonymousUsed:"superAdminSa02AnonymousUsed",
   hourlyCapacityPerPool:"superAdminSa02Capacity",
 };
+// Structure History projects these as source names, not labels or status values.
+const structureNameFields=new Set(["beforeName","afterName","beforeCategoryName",
+  "afterCategoryName","beforeSectionName","afterSectionName"]);
 const timestampFields=new Set(["recordingEpochStart","firstOccurredAt","lastOccurredAt",
   "updatedAt","lastEventAt","lastSeenAt","retainAtLeastUntil","sourceTransitionAt"]);
 const numericFields=new Set([
@@ -181,6 +184,7 @@ function Value({name,value,locale}: {name:string;value:OwnerHistoryValue;locale:
   if(name==="operation"&&value==="password-reset-request")return <span>{t("authCredentialSendLink")}</span>;
   if((name==="operation"||name==="reason"||name==="mailPurpose")&&value==="password-reset")return <span>{t("authCredentialReset")}</span>;
   if((name==="operation"||name==="reason"||name==="mailPurpose")&&value==="password-create")return <span>{t("authCredentialCreate")}</span>;
+  if(typeof value==="string"&&structureNameFields.has(name))return <bdi>{value}</bdi>;
   if(typeof value==="string"&&nativeLabels[value])return <span>{t(nativeLabels[value])}</span>;
   return <bdi>{String(value)}</bdi>;
 }

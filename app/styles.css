@@ -265,6 +265,11 @@ select {
   color: var(--color-accent);
 }
 
+/* Keep ordinary-size navigation text readable without recoloring its icons. */
+.home-shell .site-primary-nav .home-discovery-link > span:not([aria-hidden]) {
+  color: var(--color-discovery-label, var(--color-accent));
+}
+
 .home-shell .site-primary-nav .home-discovery-link::after {
   position: absolute;
   inset-inline: 0.58rem;
@@ -287,6 +292,12 @@ select {
 .home-shell .site-primary-nav .home-discovery-link:focus-visible > span,
 .home-shell .site-primary-nav .home-discovery-link:active > span {
   color: var(--color-accent-hover);
+}
+
+.home-shell .site-primary-nav .home-discovery-link:hover > span:not([aria-hidden]),
+.home-shell .site-primary-nav .home-discovery-link:focus-visible > span:not([aria-hidden]),
+.home-shell .site-primary-nav .home-discovery-link:active > span:not([aria-hidden]) {
+  color: var(--color-discovery-label, var(--color-accent-hover));
 }
 
 .home-shell .site-primary-nav .home-discovery-link:hover::after,
@@ -2789,6 +2800,7 @@ p {
   --color-border-strong: #cfc6bf;
   --color-accent: #fd6d29;
   --color-accent-hover: #c24b12;
+  --color-discovery-label: #b14614;
   --color-accent-soft: #fbf2ea;
   --color-on-accent: #ffffff;
   --color-action-on-accent: #101416;
@@ -2860,6 +2872,7 @@ p {
     --color-border-strong: #465158;
     --color-accent: #fd6d29;
     --color-accent-hover: #ff8a50;
+    --color-discovery-label: initial;
     --color-accent-soft: #232120;
     --color-on-accent: #101416;
     --color-action-on-accent: #ffffff;
@@ -2891,6 +2904,7 @@ p {
   --color-border-strong: #465158;
   --color-accent: #fd6d29;
   --color-accent-hover: #ff8a50;
+  --color-discovery-label: initial;
   --color-accent-soft: #232120;
   --color-on-accent: #101416;
   --color-action-on-accent: #ffffff;
@@ -9691,7 +9705,21 @@ a.topic-tag:focus-visible {
   color: var(--color-text);
   cursor: pointer;
 }
-.home-shell .markdown-editor-mentions button:focus-visible {
+.home-shell .markdown-editor-mention-candidate {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem;
+  min-inline-size: 0;
+}
+.home-shell .markdown-editor-mention-candidate a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding-inline: .25rem;
+  text-decoration: underline;
+}
+.home-shell .markdown-editor-mentions :is(button, a):focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }

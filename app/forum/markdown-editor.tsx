@@ -2,6 +2,7 @@ import { isEditorCompositionKey } from "./editor-keyboard";
 import {
   forwardRef,
   useEffect,
+  useId,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -156,6 +157,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const [replaceText, setReplaceText] = useState("");
     const [mentionToken, setMentionToken] = useState<MentionToken | null>(null);
     const [mentionCandidates, setMentionCandidates] = useState<Array<{ id: string; name: string }>>([]);
+    const mentionListId = useId();
+    const mentionNames = mentionCandidates.map(({ name }) => name.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase());
     const accountId = authUser?.id ?? null;
 
     useEffect(() => {
@@ -1438,13 +1441,28 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         </div>
         {mentionToken && mentionCandidates.length > 0 && !disabled && mode === "write" ? (
           <div className="markdown-editor-mentions" role="group" aria-label={t("editorMentionSuggestions")}>
-            {mentionCandidates.map((person) => (
-              <button type="button" key={person.id}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => chooseMention(person)}>
-                <bdi dir="auto">{person.name}</bdi>
-              </button>
-            ))}
+            {mentionCandidates.map((person, index) => {
+              const sameName = mentionNames.filter((name) => name === mentionNames[index]);
+              const number = sameName.length > 1
+                ? mentionNames.slice(0, index + 1).filter((name) => name === mentionNames[index]).length
+                : null;
+              const nameId = `${mentionListId}-name-${index}`;
+              const profileLabelId = `${mentionListId}-profile-${index}`;
+              return <span className="markdown-editor-mention-candidate" key={person.id}>
+                <button type="button"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => chooseMention(person)}>
+                  <bdi dir="auto" id={nameId}>{person.name}</bdi>
+                  {number !== null ? <> ({t("editorMentionCandidateNumber", { number })})</> : null}
+                </button>
+                {number !== null && editorLocale ? (
+                  <a href={forumProfilePath(editorLocale, person.id)} target="_blank" rel="noopener noreferrer"
+                    aria-labelledby={`${profileLabelId} ${nameId}`}>
+                    <span id={profileLabelId}>{t("editorMentionCandidateProfile", { number })}</span>
+                  </a>
+                ) : null}
+              </span>;
+            })}
           </div>
         ) : null}
         {attachments.details}

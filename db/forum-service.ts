@@ -15,6 +15,7 @@ import {
 } from "./forum-repository";
 
 export class InvalidForumContentError extends Error {}
+export class InvalidForumTagsError extends InvalidForumContentError {}
 
 export type SourceLocaleCorrectionScope = "own" | "any";
 export const HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH = 1000;
@@ -447,13 +448,13 @@ export function normalizeForumTags(values: readonly string[]): ForumTag[] {
     const name = value.normalize("NFKC").trim().replace(/\s+/gu, " ");
     if (!name) continue;
     if (name.length > 64 || name.includes("/")) {
-      throw new InvalidForumContentError("tag must be at most 64 characters and must not contain '/'");
+      throw new InvalidForumTagsError("tag must be at most 64 characters and must not contain '/'");
     }
     const key = name.toLocaleLowerCase("en-US");
     if (!byKey.has(key)) {
       byKey.set(key, { key, name });
       if (byKey.size > FORUM_TOPIC_TAG_MAX_COUNT) {
-        throw new InvalidForumContentError(
+        throw new InvalidForumTagsError(
           `topic must have at most ${FORUM_TOPIC_TAG_MAX_COUNT} unique tags`,
         );
       }
