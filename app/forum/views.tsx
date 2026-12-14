@@ -3035,6 +3035,12 @@ export function TopicView({
     }
     insertAttributedQuote(postId, escapeSelectedQuoteMarkdown(selectedText));
   }
+  const solutionLink = topic.bestAnswerPostId ? (
+    <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
+      {t("goToSolution")}
+    </TopicPostNavigation>
+  ) : null;
+
   return (
     <ContentGenerationNavigationBoundary
       pageIdentity={JSON.stringify([locale, topic.id])}
@@ -3242,7 +3248,10 @@ export function TopicView({
                     </header>
                     {isOriginalQuestion && (
                       <div className="topic-question-heading">
-                        <TopicTitlePresentation presentation={titlePresentation} />
+                        <div className="topic-question-heading-main">
+                          <TopicTitlePresentation presentation={titlePresentation} />
+                        </div>
+                        {bestAnswerPost && bestAnswerPost.kind !== "hidden" ? solutionLink : null}
                       </div>
                     )}
                     <div className="topic-message-body topic-message-filtered" role="note">
@@ -3257,18 +3266,20 @@ export function TopicView({
                         </Link>
                       </p>
                     ) : null}
-                    <div className="topic-message-relations">
-                      {parentNumber !== undefined && (
-                        <TopicPostNavigation href={postNavigationHref(post.parentPostId!)}>
-                          {t("replyToMessageNumberCompact", { number: parentNumber })}
-                        </TopicPostNavigation>
-                      )}
-                      {additionalReplyLinks(post.id)}
-                      {replyIds.map((id) => (
-                        <TopicPostNavigation key={id} href={postNavigationHref(id)}>
-                          {t("postNumber", { number: messageNumberById.get(id)! })}
-                        </TopicPostNavigation>
-                      ))}
+                    <div className="topic-message-footer">
+                      <div className="topic-message-relations">
+                        {parentNumber !== undefined && (
+                          <TopicPostNavigation href={postNavigationHref(post.parentPostId!)}>
+                            {t("replyToMessageNumberCompact", { number: parentNumber })}
+                          </TopicPostNavigation>
+                        )}
+                        {additionalReplyLinks(post.id)}
+                        {replyIds.map((id) => (
+                          <TopicPostNavigation key={id} href={postNavigationHref(id)}>
+                            {t("postNumber", { number: messageNumberById.get(id)! })}
+                          </TopicPostNavigation>
+                        ))}
+                      </div>
                     </div>
                   </li>
                 );
@@ -3437,11 +3448,7 @@ export function TopicView({
                           ) : null}
                         </div>
 
-                        {topic.bestAnswerPostId ? (
-                          <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
-                            {t("goToSolution")}
-                          </TopicPostNavigation>
-                        ) : null}
+                        {solutionLink}
                       </div>
                     ) : null}
 
