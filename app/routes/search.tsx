@@ -48,6 +48,7 @@ export const loader = forumReadLoader(async function loader({ request, params, c
     locale: params.locale ?? "en",
     query,
     queryTooLong,
+    queryTruncated: queryTooLong && query !== normalizedQuery,
     results: results.map(({
       id, title, sourceLocale, authorName, authorIdentityKind,
       postCount, activityAt, section, category, tags,

@@ -1,6 +1,7 @@
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { readBoundedFormData } from "./bounded-form.server";
+import { helpSimilarTitleInvalid, normalizeForumSearchQuery } from "./search-query";
 import { ConcurrentRevisionError, ForumStateConflictError, ForumPublicationReplayConflictError, type ForumVisibleThreadPost } from "../../db/forum-repository";
 import { data, redirect, type RouterContextProvider } from "react-router";
 import {
@@ -96,8 +97,8 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
   if (intent === "checkSimilarHelpQuestions") {
     const actor = authSessionForRequest(context)?.user.id;
     if (!actor) return mutationFailure("unauthenticated", 401);
-    const normalizedTitle = draft.title.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    if (!normalizedTitle || normalizedTitle.length > 200 || normalizedTitle.includes("\u0000")) {
+    const normalizedTitle = normalizeForumSearchQuery(draft.title);
+    if (!normalizedTitle || helpSimilarTitleInvalid(normalizedTitle)) {
       return helpSimilarQuestionsResult(actor, "invalid", draft, [], 400);
     }
     try {

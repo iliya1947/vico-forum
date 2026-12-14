@@ -19,6 +19,7 @@ import { ForumAttachmentDisplay } from "./attachment-presentation";
 import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import { AttentionNextPage } from "./attention-next-page";
+import { MAX_ATTENTION_PAGE } from "./attention-page-limit";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
@@ -403,6 +404,7 @@ export function NotificationsView({
   notifications,
   page=0,
   hasMore=false,
+  openUnavailable=false,
   openError,
   pageError,
 }: {
@@ -411,11 +413,13 @@ export function NotificationsView({
   page?:number;
   hasMore?:boolean;
   total?:number;
+  openUnavailable?:boolean;
   openError?: NotificationOpenActionError;
   pageError?: NotificationOpenActionError["error"];
 }) {
   const { t } = useTranslation("common");
   const navigation = useNavigation();
+  const canGoNext = hasMore && page < MAX_ATTENTION_PAGE;
   const formatter = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -429,6 +433,9 @@ export function NotificationsView({
       <header className="notifications-heading">
         <h1>{t("notifications")}</h1>
         <p>{t("notificationIntro")}</p>
+        {openUnavailable && !openError && !pageError && navigation.state === "idle" ? <p role="status">
+          {t("notificationUnavailable")}
+        </p> : null}
         {pageError && navigation.state === "idle" ? <p className="forum-write-alert" role="alert">
           {t(pageError === "unauthenticated" ? "forumWriteError_unauthenticated"
             : pageError === "origin" ? "forumWriteError_origin" : "notificationOpenFailed")}
@@ -445,9 +452,9 @@ export function NotificationsView({
             {notifications.map(notification => <NotificationRow key={notification.id}
               notification={notification} formatter={formatter} openError={openError} />)}
           </ul>
-          {(page>0||hasMore)?<nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
+          {(page>0||canGoNext)?<nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
             {page>0?<Link to={page===1?"?page=0":`?page=${page-1}`}>{t("attentionCasePrevious")}</Link>:null}
-            {hasMore?<Link to={`?page=${page+1}`}>{t("attentionCaseNext")}</Link>:null}
+            {canGoNext?<Link to={`?page=${page+1}`}>{t("attentionCaseNext")}</Link>:null}
           </nav>:null}
         </section>
       )}
@@ -455,21 +462,24 @@ export function NotificationsView({
   );
 }
 
-function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:string}) {
+function ForumSearchForm({locale,initialQuery,queryTruncated}:{locale:string;initialQuery:string;queryTruncated:boolean}) {
   const { t } = useTranslation("common");
   const [query, setQuery] = useState(initialQuery);
+  const [showTruncation, setShowTruncation] = useState(queryTruncated);
   const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
   return <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search"
     onSubmit={event=>{if(tooLong)event.preventDefault();}}>
     <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
     <div className="forum-search-row">
       <input id="forum-search-query" name="q" type="search" value={query}
-        onChange={event=>setQuery(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+        onChange={event=>{setQuery(event.currentTarget.value);setShowTruncation(false);}} aria-invalid={tooLong||undefined}
         aria-describedby={tooLong?"forum-search-query-limit":undefined} autoComplete="off" dir="auto"
         placeholder={t("searchInputPlaceholder")}/>
       <button type="submit">{t("searchSubmit")}</button>
     </div>
-    {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
+    {tooLong?<p id="forum-search-query-limit" role="alert">
+      {t("searchTooLong")}{showTruncation ? <>{" "}{t("searchQueryTruncated")}</> : null}
+    </p>:null}
   </Form>;
 }
 
@@ -536,11 +546,13 @@ export function SearchView({
   query,
   results,
   queryTooLong = false,
+  queryTruncated = false,
 }: {
   locale: string;
   query: string;
   results: readonly (ForumSearchResult & { titleDirection: "ltr" | "rtl" | "auto" })[];
   queryTooLong?: boolean;
+  queryTruncated?: boolean;
 }) {
   const { t } = useTranslation("common");
   const location = useLocation();
@@ -554,7 +566,7 @@ export function SearchView({
         <p>{t("searchIntro")}</p>
       </header>
 
-      <ForumSearchForm key={location.key} locale={locale} initialQuery={query}/>
+      <ForumSearchForm key={location.key} locale={locale} initialQuery={query} queryTruncated={queryTruncated}/>
 
       {queryTooLong ? null : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
@@ -1226,6 +1238,27 @@ export function HelpSolutionsView({
   const solutionsPath = helpPathForMode("solutions");
   const minePath = helpPathForMode("mine");
   const resetFiltersPath = helpPathForMode(mode, false);
+  const filterDraftScope = helpPathForMode(mode);
+  const draftFromApplied = () => ({
+    scope: filterDraftScope,
+    values: {
+      solution: filters.solution ?? "",
+      answers: filters.answers ?? "",
+      quality: filters.quality ?? "",
+      relation: filters.relation ?? "",
+    },
+  });
+  const [storedFilterDraft, setFilterDraft] = useState(draftFromApplied);
+  // Sync a committed navigation without replacing the focused select elements.
+  const routeFilterDraft = storedFilterDraft.scope === filterDraftScope ? storedFilterDraft : draftFromApplied();
+  // Do not restore a previously selected moderation option if it ceases to be available.
+  const filterDraft = !canViewSolutionModeration && routeFilterDraft.values.solution === "needs-review"
+    ? { ...routeFilterDraft, values: { ...routeFilterDraft.values, solution: "" } }
+    : routeFilterDraft;
+  if (filterDraft !== storedFilterDraft) setFilterDraft(filterDraft);
+  const setFilterDraftValue = (name: keyof typeof filterDraft.values, value: string) => {
+    setFilterDraft(current => ({ ...current, values: { ...current.values, [name]: value } }));
+  };
   const hasHelpFilters = Boolean(filters.solution || filters.answers || filters.quality || filters.relation);
   const allMode = mode === "all";
   const openMode = mode === "open";
@@ -1353,7 +1386,8 @@ export function HelpSolutionsView({
           {mode !== "all" ? <input type="hidden" name="mode" value={mode} /> : null}
           <label>
             <span>{t("helpSolutionsFilterSolution")}</span>
-            <select key={filters.solution ?? "any"} name="solution" defaultValue={filters.solution ?? ""}>
+            <select name="solution" value={filterDraft.values.solution}
+              onChange={event => setFilterDraftValue("solution", event.currentTarget.value)}>
               <option value="">{t("helpSolutionsFilterAny")}</option>
               <option value="open">{t("helpSolutionsFilterUnresolved")}</option>
               <option value="solved">{t("helpSolutionsFilterSolved")}</option>
@@ -1365,7 +1399,8 @@ export function HelpSolutionsView({
           </label>
           <label>
             <span>{t("helpSolutionsFilterAnswers")}</span>
-            <select key={filters.answers ?? "any"} name="answers" defaultValue={filters.answers ?? ""}>
+            <select name="answers" value={filterDraft.values.answers}
+              onChange={event => setFilterDraftValue("answers", event.currentTarget.value)}>
               <option value="">{t("helpSolutionsFilterAny")}</option>
               <option value="none">{t("helpSolutionsFilterNoAnswers")}</option>
               <option value="has">{t("helpSolutionsFilterHasAnswers")}</option>
@@ -1373,7 +1408,8 @@ export function HelpSolutionsView({
           </label>
           <label>
             <span>{t("helpSolutionsFilterQuality")}</span>
-            <select key={filters.quality ?? "any"} name="quality" defaultValue={filters.quality ?? ""}>
+            <select name="quality" value={filterDraft.values.quality}
+              onChange={event => setFilterDraftValue("quality", event.currentTarget.value)}>
               <option value="">{t("helpSolutionsFilterAny")}</option>
               <option value="normal">{t("helpSolutionsFilterNormal")}</option>
               <option value="needs-details">{t("helpSolutionsFilterNeedsDetails")}</option>
@@ -1381,7 +1417,8 @@ export function HelpSolutionsView({
           </label>
           <label>
             <span>{t("helpSolutionsFilterRelation")}</span>
-            <select key={filters.relation ?? "any"} name="relation" defaultValue={filters.relation ?? ""}>
+            <select name="relation" value={filterDraft.values.relation}
+              onChange={event => setFilterDraftValue("relation", event.currentTarget.value)}>
               <option value="">{t("helpSolutionsFilterAny")}</option>
               <option value="standalone">{t("helpSolutionsFilterStandalone")}</option>
               <option value="duplicate">{t("helpDuplicateBadge")}</option>
@@ -1670,7 +1707,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           <h2 id="attention-group-heading">{activeGroup.label}</h2>
           {actionData?.error ? (
             <p className="attention-case-error" role="alert">
-              {t(actionData.error === "conflict" || actionData.error === "notFound"
+              {t(actionData.error === "notFound"
                 ? "attentionCaseNoLongerPending" : "attentionCaseActionFailed")}
             </p>
           ) : null}
@@ -2475,17 +2512,22 @@ export function TopicView({
     if (after) params.set("afterReply", after);
     return forumTopicPath(locale, topic.id) + "?" + params + "#replies-" + encodeURIComponent(parent);
   };
+  const expandedReplyListFor = (id: string) => {
+    const list = threadWindow?.replyList;
+    return list?.parent === id && (list.ids.length > 0 || list.next) ? list : undefined;
+  };
   const additionalReplyLinks = (id: string) => {
     if (!threadWindow) return null;
-    const list = threadWindow.replyList;
-    if (list?.parent === id) return <nav id={"replies-" + id} aria-label={t("directReplies")}>
+    const list = expandedReplyListFor(id);
+    if (list) return <nav id={"replies-" + id} aria-label={t("directReplies")}>
       {list.ids.map(replyId => <TopicPostNavigation key={replyId} href={postNavigationHref(replyId)}>
         {t("postNumber", { number: messageNumberById.get(replyId)! })}
       </TopicPostNavigation>)}
       {list.next ? <Link rel="next" to={replyListPath(id, list.next)}>{t("attentionCaseNext")}</Link> : null}
     </nav>;
     return threadWindow.moreReplyParents.includes(id)
-      ? <Link to={replyListPath(id)}>{t("directReplies")}</Link> : null;
+      ? <Link id={threadWindow.replyList?.parent === id ? "replies-" + id : undefined}
+          to={replyListPath(id)}>{t("directReplies")}</Link> : null;
   };
   const moderatorBestAnswerCandidates = canManageAnySolution && !topic.duplicateOf
     ? topic.posts.flatMap((post) => {
@@ -2507,6 +2549,9 @@ export function TopicView({
     replies.push(post.id);
     directRepliesByParent.set(post.parentPostId, replies);
   }
+  // The expanded reply window replaces the compact in-thread links for that parent.
+  const inlineReplyIds = (parentId: string) => expandedReplyListFor(parentId)
+    ? [] : directRepliesByParent.get(parentId) ?? [];
   const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();
   const location = useLocation();
@@ -3096,7 +3141,7 @@ export function TopicView({
               const isBestAnswer = topic.bestAnswerPostId === post.id;
               if (post.kind === "hidden") {
                 const parentNumber = post.parentPostId ? messageNumberById.get(post.parentPostId) : undefined;
-                const replyIds = directRepliesByParent.get(post.id) ?? [];
+                const replyIds = inlineReplyIds(post.id);
                 return (
                   <li id={`post-${post.id}`} key={post.id}
                     className="forum-post topic-message moderation-hidden-post"
@@ -3145,7 +3190,7 @@ export function TopicView({
                 messageLinkFeedback?.postId === post.id ? messageLinkFeedback.state : null;
               const parentMessageNumber =
                 post.parentPostId ? messageNumberById.get(post.parentPostId) : undefined;
-              const directReplyIds = directRepliesByParent.get(post.id) ?? [];
+              const directReplyIds = inlineReplyIds(post.id);
               const postPresentation = presentedPosts.get(post.id)!;
               const isBlockedAuthor = blockedAuthorSet.has(post.authorId);
               const isRevealed = !blockSnapshotIsStale && revealedBlockedPosts.scope === blockScope

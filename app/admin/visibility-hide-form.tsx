@@ -1,7 +1,9 @@
+import { ReasonTextarea } from "../forum/reason-textarea";
 import { useEffect, useRef, useState } from "react";
-import { useFetcher, useRevalidator } from "react-router";
+import { useFetcher, useLocation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { forumTopicPath } from "../forum/paths";
+import { readTopicWindowQuery } from "../forum/topic-window-query";
 import type { VisibilityActionResult } from "../forum/visibility-actions.server";
 
 /** B7-B1b: visible-only Hide; private Restore uses separate inspection surfaces. */
@@ -21,6 +23,19 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
   const [verifying, setVerifying] = useState(false);
   const [reasonEdited, setReasonEdited] = useState(false);
   const isPost = postId !== undefined;
+  const location = useLocation();
+  const path = forumTopicPath(locale, topicId);
+  const actionQuery = new URLSearchParams({ visibilityAction: "1" });
+  if (isPost && location.pathname === path) {
+    const window = readTopicWindowQuery(new URLSearchParams(location.search));
+    if (window?.cursor && window.anchor) {
+      actionQuery.set(window.cursor, window.anchor);
+      if (window.replyList) {
+        actionQuery.set("replies", "1");
+        if (window.replyList.after !== null) actionQuery.set("afterReply", window.replyList.after);
+      }
+    }
+  }
   const outcome = fetcher.state === "idle" ? fetcher.data : undefined;
   const visibilityOutcome = outcome !== null && typeof outcome === "object"
     && "operation" in outcome && outcome.operation === "contentVisibility";
@@ -66,7 +81,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
       setVerifying(false);
     }
   }
-  return <fetcher.Form method="post" action={`${forumTopicPath(locale, topicId)}?visibilityAction=1`}
+  return <fetcher.Form method="post" action={`${path}?${actionQuery}`}
     className="topic-admin-form visibility-hide-form"
     aria-busy={fetcher.state !== "idle"}
     onSubmit={(event) => {
@@ -87,7 +102,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
     <input type="hidden" name="expectedRevisionId" value={revisionId}/>
     {postId !== undefined ? <input type="hidden" name="postId" value={postId}/> : null}
     <label>{t("visibilityHideReason")}
-      <textarea name="reason" rows={2} required maxLength={2000}
+      <ReasonTextarea countMode="raw" name="reason" rows={2} required
         onChange={() => setReasonEdited(true)}/>
     </label>
     <button type="submit" disabled={fetcher.state !== "idle" || conflicted || denied || unconfirmed || verifying || confirmed}>

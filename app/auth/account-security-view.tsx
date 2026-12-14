@@ -77,7 +77,7 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
     setConfirming(false);
     void command("confirm-email-change", { token, callbackURL: `/${encodeURIComponent(locale)}` });
   }
-  const needsCheck = result === "unconfirmed" || result === "session-required" || result === "account-changed";
+  const needsCheck = result === "temporarily-unavailable" || result === "unconfirmed" || result === "session-required" || result === "account-changed";
   const disabled = !hydrated || !enabled || pendingRequest || needsCheck;
   return <section className="settings-account-section" aria-labelledby="account-email-heading">
     <h3 id="account-email-heading">{t("authAccountEmail")}</h3>
@@ -86,6 +86,7 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
       {" "}<time dateTime={pending.expiresAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(pending.expiresAt))}</time></p> : null}
     {result ? <p role={result === "ok" ? "status" : "alert"}>
       {t(result === "ok" ? "authAccountRequestDone" : result === "rate-limited" ? "authVerificationRateLimited"
+        : result === "temporarily-unavailable" ? "settingsSecurityUnavailable"
         : result === "unconfirmed" ? "authAccountOutcomeUnconfirmed" : result === "session-required" ? "settingsSecurityUnauthenticated"
         : result === "account-changed" ? "settingsLocaleConflict" : "authAccountConflict")}
       {needsCheck ? <>{" "}

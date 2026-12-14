@@ -1,3 +1,4 @@
+import { ReasonTextarea } from "../forum/reason-textarea";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Form, Link, useNavigation, useRevalidator } from "react-router";
@@ -338,7 +339,7 @@ export function OwnMeasureDetail({locale,measure,appealId,feedback}:{
         <input type="hidden" name="intent" value="appeal"/>
         <input type="hidden" name="appealId" value={appealId}/>
         <label htmlFor="measure-appeal-body">{t("measuresAppealBody")}</label>
-        <textarea id="measure-appeal-body" name="body" rows={5} required maxLength={2000} dir="auto"/>
+        <ReasonTextarea countMode="trimmed" id="measure-appeal-body" name="body" rows={5} required dir="auto"/>
         <button type="submit" disabled={pending}>{t("measuresAppealSubmit")}</button>
       </Form>}
       <AppealsAndTimeline measure={measure} locale={locale}/>
@@ -399,7 +400,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
           <input type="hidden" name="measureId" value={createId}/>
           <input type="hidden" name="targetId" value={target.id}/>
           <label htmlFor="measure-create-reason">{t("measuresReason")}</label>
-          <textarea id="measure-create-reason" name="reason" required rows={4} maxLength={2000} dir="auto"/>
+          <ReasonTextarea countMode="trimmed" id="measure-create-reason" name="reason" required rows={4} dir="auto"/>
           <MeasureExpiryField ready={expiryReady}/>
           <RestrictionChoices allowAdministration={maySelectAdministrativeRestrictions}/>
           <button type="submit" disabled={pending||!expiryReady}>{t("measuresCreate")}</button>
@@ -446,7 +447,7 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
       </select>
     </label>:<input type="hidden" name="remedy" value=""/>}
     <label>{t("measuresExplanation")}
-      <textarea name="explanation" required rows={3} maxLength={2000} dir="auto"/>
+      <ReasonTextarea countMode="trimmed" name="explanation" required rows={3} dir="auto"/>
     </label>
     {changing&&<>
       <MeasureExpiryField initial={measure.expiresAt} ready={expiryReady}/>
@@ -486,7 +487,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
           <input type="hidden" name="operationId" value={changeId}/>
           <input type="hidden" name="expectedVersion" value={measure.version}/>
           <label htmlFor="measure-change-reason">{t("measuresExplanation")}</label>
-          <textarea id="measure-change-reason" name="reason" required maxLength={2000} rows={3} dir="auto"/>
+          <ReasonTextarea countMode="trimmed" id="measure-change-reason" name="reason" required rows={3} dir="auto"/>
           <MeasureExpiryField initial={measure.expiresAt} ready={expiryReady}/>
           <RestrictionChoices selected={measure.restrictions}
             allowAdministration={maySelectAdministrativeRestrictions}/>
@@ -498,7 +499,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
           <input type="hidden" name="operationId" value={liftId}/>
           <input type="hidden" name="expectedVersion" value={measure.version}/>
           <label htmlFor="measure-lift-reason">{t("measuresExplanation")}</label>
-          <textarea id="measure-lift-reason" name="reason" required maxLength={2000} rows={3} dir="auto"/>
+          <ReasonTextarea countMode="trimmed" id="measure-lift-reason" name="reason" required rows={3} dir="auto"/>
           <button type="submit" disabled={pending}>{t("measuresLift")}</button>
         </Form>
       </>}

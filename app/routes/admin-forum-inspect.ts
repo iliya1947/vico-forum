@@ -1,5 +1,6 @@
 import { data, type HeadersArgs, type RouterContextProvider } from "react-router";
 import { requireAdminAccess } from "../admin/access.server";
+import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { authorizationForRequest } from "../authorization/request-context";
 import { adminObjectId } from "../admin/forum.server";
 import { hiddenInspectionQuery } from "../admin/visibility-queue-path";
@@ -36,8 +37,11 @@ export async function loader({ request, params, context }: {
       resolver.has("forum.post.history.read"),
       resolver.has("forum.topic.move"),
     ]);
-  }catch{
-    throw new Response("Unavailable",{status:503,headers:hiddenQueuePrivateHeaders});
+  } catch (error) {
+    if (error instanceof AuthorizationUnavailableError) {
+      throw new Response("Unavailable", { status: 503, headers: hiddenQueuePrivateHeaders });
+    }
+    throw new Response("Internal Server Error", { status: 500, headers: hiddenQueuePrivateHeaders });
   }
   // A denied actor must not be given a history-cursor query oracle.
   if((query.has("revisions")||query.has("beforeRevisionAt")||query.has("beforeRevisionId"))

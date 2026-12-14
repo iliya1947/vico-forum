@@ -6,7 +6,7 @@ import {complaintAppealContext} from "../complaints/appeal-context";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
 import {strictPageQuery} from "../complaints/page-query";
 import type { ComplaintResolvedHistoryPage } from "../../db/complaint-history-read";
-import { redirect, useActionData, useLoaderData, type RouterContextProvider } from "react-router";
+import { redirect, useActionData, useLoaderData, type RouterContextProvider, type ShouldRevalidateFunctionArgs } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
@@ -37,6 +37,14 @@ const SECURITY_GROUPS = new Set<AttentionGroup>(["attachments", "group2", "group
 
 export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
   return localizedRouteTitle(matches, "helpSolutionsNeedsAttentionMode");
+}
+
+export function shouldRevalidate({ actionStatus, formData, formAction, currentUrl, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) {
+  const intent = formData?.get("intent");
+  if (actionStatus === 409 && formAction?.split("?", 1)[0] === currentUrl.pathname
+    && (intent === "acceptHelpSignal" || intent === "rejectHelpSignal"
+      || intent === "acceptHelpDuplicateAppeal" || intent === "rejectHelpDuplicateAppeal")) return true;
+  return defaultShouldRevalidate;
 }
 
 function signalPermission(kind: HelpSignalKind) {
@@ -181,8 +189,17 @@ export async function loader({ request, params, context, url }: {
     try {
       const visibility = { signalKinds: kinds, appeals: canViewDuplicateDispute };
       const reader = forumReaderForRequest(context);
+      if (!requestedGroup || !SIGNAL_GROUPS.has(requestedGroup)) {
+        const groupCounts = await reader.readHelpAttentionCounts(visibility);
+        const available: ForumAttentionQueueGroup[] = visibility.appeals ? [...kinds, "appeals"] : kinds;
+        const selected = available.find((item) => groupCounts[item] > 0) ?? available[0] ?? "needs-details";
+        // Pin an implicit landing once, so a later revalidation keeps this queue even if counts change.
+        const destination = new URLSearchParams({ mode: "signals", group: selected });
+        if (pageIndex > 0) destination.set("page", String(pageIndex));
+        throw redirect(forumAttentionPath(params.locale ?? "en") + "?" + destination, { headers: headers() });
+      }
       const [cases, groupCounts] = await Promise.all([
-        reader.readHelpAttentionCases(group as ForumAttentionQueueGroup, visibility, pageIndex),
+        reader.readHelpAttentionCases(requestedGroup as ForumAttentionQueueGroup, visibility, pageIndex),
         reader.readHelpAttentionCounts(visibility),
       ]);
       counts = groupCounts;
