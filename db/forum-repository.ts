@@ -1372,7 +1372,8 @@ export class DrizzleForumRepository {
       month: sql<number>`count(*)::int`.as("month_count"),
       latest: sql<Date>`max(${forumPosts.createdAt})`.mapWith(forumPosts.createdAt).as("latest"),
     }).from(forumPosts).innerJoin(forumTopics, eq(forumPosts.topicId, forumTopics.id))
-      .where(and(gte(forumPosts.createdAt, cutoff30d), eq(forumTopics.isHidden, false), eq(forumPosts.isHidden, false)))
+      .where(and(gte(forumPosts.createdAt, cutoff30d), lte(forumPosts.createdAt, referenceTime),
+        eq(forumTopics.isHidden, false), eq(forumPosts.isHidden, false)))
       .groupBy(forumTopics.id));
     // If a period has any activity, its greatest timestamp is necessarily
     // also the greatest timestamp for that topic in the wider period.
