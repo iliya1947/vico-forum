@@ -2572,9 +2572,19 @@ export function TopicView({
   const hasBlockSnapshot = blockedAuthorIds !== undefined;
   const blockSnapshotIsStale = hasBlockSnapshot && headerActorId !== (blockedActorId ?? null);
   const blockedAuthorSet = new Set(blockedAuthorIds ?? []);
-  const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
-  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
-  useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
+  const blockScope = blockSnapshotIsStale ? null : JSON.stringify([headerActorId, topic.id]);
+  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{
+    scope: string | null; posts: ReadonlyMap<string, string>;
+  }>(() => ({ scope: blockScope, posts: new Map() }));
+  // A reveal belongs to one post, for as long as that author remains blocked.
+  if (revealedBlockedPosts.scope !== blockScope) {
+    setRevealedBlockedPosts({ scope: blockScope, posts: new Map() });
+  } else if ([...revealedBlockedPosts.posts.values()].some(author => !blockedAuthorSet.has(author))) {
+    setRevealedBlockedPosts({
+      scope: blockScope,
+      posts: new Map([...revealedBlockedPosts.posts].filter(([, author]) => blockedAuthorSet.has(author))),
+    });
+  }
   const replyScope = JSON.stringify([topic.id, headerActorId]);
   const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
@@ -3194,7 +3204,7 @@ export function TopicView({
               const postPresentation = presentedPosts.get(post.id)!;
               const isBlockedAuthor = blockedAuthorSet.has(post.authorId);
               const isRevealed = !blockSnapshotIsStale && revealedBlockedPosts.scope === blockScope
-                && revealedBlockedPosts.ids.includes(post.id);
+                && revealedBlockedPosts.posts.get(post.id) === post.authorId;
               const postCollapsed = blockSnapshotIsStale || (isBlockedAuthor && !isRevealed);
               // Recovery only replaces a presentation for a different revision.
               // A conflict can also concern attachments, without changing the body.
@@ -3362,7 +3372,7 @@ export function TopicView({
                         <p>{t(blockSnapshotIsStale ? "personalFiltersRefreshing" : "blockedPostNotice")}</p>
                         {!blockSnapshotIsStale && (
                           <button type="button" onClick={() => setRevealedBlockedPosts(current => ({
-                            scope: blockScope, ids: [...(current.scope === blockScope ? current.ids : []), post.id],
+                            scope: blockScope, posts: new Map(current.scope === blockScope ? current.posts : []).set(post.id, post.authorId),
                           }))}>{t("blockedPostReveal")}</button>
                         )}
                       </div>

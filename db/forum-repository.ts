@@ -5445,12 +5445,15 @@ export class DrizzleForumRepository {
       if (!input.body.trim() && input.attachmentIds.length === 0 && retained.length === 0)
         throw new ForumStateConflictError("post requires body or attachments");
       const removed = existing.filter((item) => !retained.includes(item.id)).map((item) => item.id);
-      const [currentBody] = await tx.select({ originalContent: forumPostRevisions.originalContent })
+      const [currentBody] = await tx.select({
+        originalContent: forumPostRevisions.originalContent, sourceLocale: forumPostRevisions.sourceLocale,
+      })
         .from(forumPostRevisions).where(and(
           eq(forumPostRevisions.postId, input.postId), eq(forumPostRevisions.id, post.revisionId),
         ));
       if (!currentBody) throw new ForumEntityNotFoundError("current body revision does not exist");
-      if (currentBody.originalContent === input.body && !removed.length && !input.attachmentIds.length) {
+      const bodyUnchanged = currentBody.originalContent === input.body;
+      if (bodyUnchanged && !removed.length && !input.attachmentIds.length) {
         // Preserve generation retirement and replay evidence, but don't create
         // an immutable revision or consume the edit budget for an exact no-op.
         await this.finishPublishedDraft(tx, input.actorId, draft, input.postId, changes);
@@ -5467,7 +5470,8 @@ export class DrizzleForumRepository {
       const revisionId = crypto.randomUUID();
       await tx.insert(forumPostRevisions).values({
         id: revisionId, postId: input.postId, authorId: input.actorId,
-        originalContent: input.body, sourceLocale: "und", createdAt: now,
+        // Attachment changes don't invalidate an admitted language correction for the same text.
+        originalContent: input.body, sourceLocale: bodyUnchanged ? currentBody.sourceLocale : "und", createdAt: now,
       });
       const updated = await tx.update(forumPosts)
         .set({ currentRevisionId: revisionId, editedAt: now })
