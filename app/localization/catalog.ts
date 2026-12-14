@@ -69,7 +69,7 @@ export const canonicalEnglishCatalog = {
     sa08Until: message("sa08Until", "Until, exclusive (UTC)", "SA08 compact Overview composition and final original-source History controls."),
     sa08Apply: message("sa08Apply", "Apply filters", "SA08 compact Overview composition and final original-source History controls."),
     sa08Clear: message("sa08Clear", "Clear filters", "SA08 compact Overview composition and final original-source History controls."),
-    sa08FilterNote: message("sa08FilterNote", "Dates use UTC ISO timestamps, including optional microseconds. Applying filters starts at the newest matching page; paging keeps the same filters.", "SA08 compact Overview composition and final original-source History controls."),
+    sa08FilterNote: message("sa08FilterNote", "Use UTC ISO timestamps ending in Z. If you include fractional seconds, use 1 to 6 digits. Applying filters starts at the newest matching page; paging keeps the same filters.", "SA08 compact Overview composition and final original-source History controls."),
     sa08Utc: message("sa08Utc", "All displayed History times are UTC; exact source timestamps are preserved.", "SA08 compact Overview composition and final original-source History controls."),
     sa08Budget: message("sa08Budget", "Read budget exhausted", "SA08 compact Overview composition and final original-source History controls."),
     sa08Incompatible: message("sa08Incompatible", "Source or access incompatible", "SA08 compact Overview composition and final original-source History controls."),
