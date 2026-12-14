@@ -68,8 +68,8 @@ export function createHyperdriveAuthorization(
     readUserManagementState: (userId) => run((service) => service.readUserManagementState(userId)),
     createCustomRole: (actorId, input) => run((service) => service.createCustomRole(actorId, input)),
     renameCustomRole: (actorId, roleId, input) => run((service) => service.renameCustomRole(actorId, roleId, input)),
-    replaceRoleGrants: (actorId, roleId, permissions) =>
-      run((service) => service.replaceRoleGrants(actorId, roleId, permissions)),
+    replaceRoleGrants: (actorId, roleId, permissions, snapshot) =>
+      run((service) => service.replaceRoleGrants(actorId, roleId, permissions, snapshot)),
     deleteCustomRole: (actorId, roleId) => run((service) => service.deleteCustomRole(actorId, roleId)),
     assignUserRole: (actorId, userId, roleId) => run((service) => service.assignUserRole(actorId, userId, roleId)),
     setUserOverride: (actorId, userId, permission, effect) =>

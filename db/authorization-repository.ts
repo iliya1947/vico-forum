@@ -1,5 +1,5 @@
 import type { Pool, PoolClient, QueryResultRow } from "pg";
-import { AUTHORIZATION_MANAGE_PERMISSION, isPermissionKey, type PermissionKey } from "../app/authorization/catalog";
+import { AUTHORIZATION_MANAGE_PERMISSION, isPermissionKey, roleGrantsSnapshot, type PermissionKey } from "../app/authorization/catalog";
 import { canMutateAuthorization, isBoundOwner, ownerAwareEffectivePermissions, validOwnerUserId } from "../app/authorization/owner";
 import { BLOCK_MANAGE_PRIVILEGED_PERMISSION } from "./user-measure-authority";
 import { assertNoActiveUserMeasureRestrictionPg } from "./user-measure-policy";
@@ -30,6 +30,7 @@ export interface AuthorizationUserManagementState {
 export class AuthorizationForbiddenError extends Error {}
 export class AuthorizationNotFoundError extends Error {}
 export class AuthorizationRoleAssignedError extends Error {}
+export class AuthorizationRoleGrantsConflictError extends Error {}
 export class AuthorizationRoleSlugConflictError extends Error {}
 
 type Queryable = Pick<Pool | PoolClient, "query">;
@@ -210,10 +211,14 @@ export class PostgresAuthorizationRepository {
     });
   }
 
-  replaceRoleGrants(actorId: string, roleId: string, permissions: readonly PermissionKey[]) {
+  replaceRoleGrants(actorId: string, roleId: string, permissions: readonly PermissionKey[],
+    expected: readonly PermissionKey[]) {
     return this.mutate(actorId, async (client) => {
       const role = await this.historyRole(client, roleId);
       const before = await this.readRoleGrants(roleId, client);
+      if (roleGrantsSnapshot(before) !== roleGrantsSnapshot(expected)) {
+        throw new AuthorizationRoleGrantsConflictError("role grants no longer match the editor snapshot");
+      }
       const added = [...new Set(permissions)].filter(key => !before.includes(key)).sort();
       const removed = before.filter(key => !permissions.includes(key));
       if (!added.length && !removed.length) return;

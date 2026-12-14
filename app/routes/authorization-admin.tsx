@@ -6,7 +6,7 @@ import { adminAccess } from "../admin/access";
 import { PERMISSION_CATALOG } from "../authorization/catalog";
 import { canMutateAuthorization, isBoundOwner } from "../authorization/owner";
 import { requireSameOrigin, requiredFormText } from "../forum/mutations.server";
-import { AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
+import { AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleAssignedError, AuthorizationRoleGrantsConflictError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import { AuthorizationUnavailableError, InvalidAuthorizationInputError } from "../../db/authorization-service";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
@@ -80,7 +80,11 @@ export async function action({ request, context }: { request: Request; context: 
   try {
     if (intent === "createRole") await capability.createCustomRole(actorId, { slug: required(form, "slug"), displayName: required(form, "displayName") });
     else if (intent === "renameRole") await capability.renameCustomRole(actorId, required(form, "roleId"), { displayName: required(form, "displayName") });
-    else if (intent === "roleGrants") await capability.replaceRoleGrants(actorId, required(form, "roleId"), form.getAll("permission"));
+    else if (intent === "roleGrants") {
+      const snapshots = form.getAll("roleGrantsSnapshot");
+      if (snapshots.length !== 1) throw new InvalidAuthorizationInputError();
+      await capability.replaceRoleGrants(actorId, required(form, "roleId"), form.getAll("permission"), snapshots[0]);
+    }
     else if (intent === "deleteRole") await capability.deleteCustomRole(actorId, required(form, "roleId"));
     else if (intent === "assignRole") await capability.assignUserRole(actorId, required(form, "userId"), required(form, "roleId"));
     else if (intent === "override") { const effect = required(form, "effect"); await capability.setUserOverride(actorId, required(form, "userId"), required(form, "permission"), effect === "inherit" ? null : effect); }
@@ -96,6 +100,7 @@ export async function action({ request, context }: { request: Request; context: 
       : error instanceof AuthorizationForbiddenError || error instanceof UserMeasureRestrictedError ? ["forbidden", 403]
       : error instanceof AuthorizationNotFoundError ? ["notFound", 404]
       : error instanceof AuthorizationRoleAssignedError ? ["conflict", 409]
+      : error instanceof AuthorizationRoleGrantsConflictError ? ["staleRoleGrants", 409]
       : error instanceof AuthorizationUnavailableError ? ["unavailable", 503]
       : undefined;
     if (!mapped) throw error;

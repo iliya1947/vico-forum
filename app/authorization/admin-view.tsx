@@ -1,8 +1,8 @@
 import type { FormEvent } from "react";
-import { Form } from "react-router";
+import { Form, Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 
-import type { PermissionKey } from "./catalog";
+import { roleGrantsSnapshot, type PermissionKey } from "./catalog";
 import { AuthorizationUserControls, type InlineAuthorizationSubmission } from "./user-controls";
 import type {
   AuthorizationRoleDetails,
@@ -19,6 +19,7 @@ export type AuthorizationFailure =
   | "forbidden"
   | "notFound"
   | "conflict"
+  | "staleRoleGrants"
   | "unavailable";
 
 export interface AuthorizationManagementProps {
@@ -46,6 +47,7 @@ export function AuthorizationManagementContent({
   access, permissions, roles, users, canManageElevated = false, canMutateAuthorization, result, inline, pending = false,
 }: AuthorizationManagementProps) {
   const { t } = useTranslation("common");
+  const { pathname, search } = useLocation();
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;
   const actorField = <input type="hidden" name="expectedActorId" value={access.actorId} />;
@@ -70,6 +72,9 @@ export function AuthorizationManagementContent({
         {!pending && result?.error ? (
           <p className="admin-result admin-result-error" role="alert">
             {t(`authorizationError_${result.error}`)}
+            {result.error === "staleRoleGrants" ? <>{" "}
+              <Link reloadDocument to={{ pathname, search }}>{t("authorizationReloadRoleGrants")}</Link>
+            </> : null}
           </p>
         ) : null}
       </section>
@@ -103,8 +108,9 @@ export function AuthorizationManagementContent({
           </Form> : null}
 
           <div className="admin-role-list">
-            {roles.map((role) => (
-              <article className="admin-card admin-role-card" key={role.id}>
+            {roles.map((role) => {
+              const snapshot = roleGrantsSnapshot(role.grants);
+              return <article className="admin-card admin-role-card" key={role.id}>
                 <header className="admin-card-heading">
                   <div className="admin-card-title">
                     <h4>{role.displayName}</h4>
@@ -137,10 +143,13 @@ export function AuthorizationManagementContent({
                   </Form>
                 ) : null}
 
-                {canMutateAuthorization ? <Form method="post" className="admin-permissions-form" {...submit}>
+                {/* Reset the checkboxes together with their baseline when the read changes. */}
+                {canMutateAuthorization ? <Form key={JSON.stringify([access.actorId, canManageElevated, snapshot])}
+                  method="post" className="admin-permissions-form" {...submit}>
                   {actorField}
                   <input type="hidden" name="intent" value="roleGrants" />
                   <input type="hidden" name="roleId" value={role.id} />
+                  <input type="hidden" name="roleGrantsSnapshot" value={snapshot} />
                   <fieldset disabled={pending}>
                     <legend>{t("permissionsHeading")}</legend>
                     <div className="admin-permission-grid">
@@ -179,8 +188,8 @@ export function AuthorizationManagementContent({
                     </Form>
                   </div>
                 ) : null}
-              </article>
-            ))}
+              </article>;
+            })}
           </div>
         </section>
 

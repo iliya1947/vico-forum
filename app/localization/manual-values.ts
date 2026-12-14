@@ -2077,6 +2077,8 @@ export const russianCommonValues = {
   authorizationError_forbidden: "У вас нет права управлять доступом.",
   authorizationError_notFound: "Выбранная роль или пользователь больше не существует.",
   authorizationError_conflict: "Эта роль назначена пользователям, поэтому её нельзя удалить.",
+  authorizationError_staleRoleGrants: "Права этой роли изменились после открытия формы. Ваши изменения не сохранены.",
+  authorizationReloadRoleGrants: "Загрузить текущие права",
   authorizationError_unavailable: "Управление правами доступа временно недоступно.",
 } as const satisfies CommonTranslationValues;
 
@@ -4146,5 +4148,7 @@ export const hebrewCommonValues = {
   authorizationError_forbidden: "אין לכם הרשאה לנהל הרשאות.",
   authorizationError_notFound: "התפקיד או המשתמש שנבחרו כבר אינם קיימים.",
   authorizationError_conflict: "התפקיד משויך למשתמשים ולכן אי אפשר למחוק אותו.",
+  authorizationError_staleRoleGrants: "הרשאות התפקיד הזה השתנו מאז פתיחת הטופס. השינויים שלך לא נשמרו.",
+  authorizationReloadRoleGrants: "טעינת ההרשאות העדכניות",
   authorizationError_unavailable: "ניהול ההרשאות אינו זמין זמנית.",
 } as const satisfies CommonTranslationValues;

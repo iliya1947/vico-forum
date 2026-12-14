@@ -2040,6 +2040,8 @@ export const reviewedCommonFingerprints = {
   authorizationError_forbidden: "d9d47e59207a1c6fd0d3baa4fa816f637e1369e5c83403ad3d6da28ba4423f5c",
   authorizationError_notFound: "523c48c2e468b09ba6df09106c13c6838890ab4ce0100a917176f6dfa9194391",
   authorizationError_conflict: "c774595bb247dccaa9af185e4f86d6af137379d1aec4c0bdcab27e16b90f7fc3",
+  authorizationError_staleRoleGrants: "89fd9bc989b7f75d9305d2e06426fa3f7080c6c32b15ac2b0c9d72f7f49282b3",
+  authorizationReloadRoleGrants: "9227630be513f3c64d83181bacfbdb61b0686ee6165a3069d6f3cf39f5d1352f",
   authorizationError_unavailable: "ab177ee242af4459f300ab600050a98920ceb53ff07059af9c89259d7edc9d47",
   sectionCount: "d711e930f0686f1ab8b284488dfee6eb81fe7cd3db68a828488052a76d9129fa",
   topicCount: "9a69fe3bee7bb9e0c3f89dc642348c623f29b722791ef2eeb28f3984af3a9510",

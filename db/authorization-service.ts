@@ -27,7 +27,7 @@ export interface AuthorizationManagementCapability extends AuthorizationCapabili
   readUserManagementState(userId: string): ReturnType<AuthorizationService["readUserManagementState"]>;
   createCustomRole(actorId: string, input: { slug: string; displayName: string }): ReturnType<AuthorizationService["createCustomRole"]>;
   renameCustomRole(actorId: string, roleId: string, input: { displayName: string }): ReturnType<AuthorizationService["renameCustomRole"]>;
-  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown): ReturnType<AuthorizationService["replaceRoleGrants"]>;
+  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown, snapshot: unknown): ReturnType<AuthorizationService["replaceRoleGrants"]>;
   deleteCustomRole(actorId: string, roleId: string): ReturnType<AuthorizationService["deleteCustomRole"]>;
   assignUserRole(actorId: string, userId: string, roleId: string): ReturnType<AuthorizationService["assignUserRole"]>;
   setUserOverride(actorId: string, userId: string, permission: unknown, effect: unknown): ReturnType<AuthorizationService["setUserOverride"]>;
@@ -52,9 +52,10 @@ export class AuthorizationService {
       displayName: text(input.displayName, "display name"),
     });
   }
-  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown) {
+  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown, snapshot: unknown) {
     if (!Array.isArray(permissions) || !permissions.every(isPermissionKey)) invalid("permissions must be known catalog keys");
-    return this.repository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(permissions)]);
+    const expected = expectedRoleGrants(snapshot);
+    return this.repository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(permissions)], expected);
   }
   deleteCustomRole(actorId: string, roleId: string) {
     return this.repository.deleteCustomRole(text(actorId, "actor id"), text(roleId, "role id"));
@@ -87,6 +88,17 @@ export function createAuthorizationCapability(repository: PostgresAuthorizationR
       },
     };
   } };
+}
+
+function expectedRoleGrants(snapshot: unknown): PermissionKey[] {
+  if (typeof snapshot !== "string") invalid("role grants snapshot is required");
+  let grants: unknown;
+  try { grants = JSON.parse(snapshot); } catch { invalid("role grants snapshot must be valid JSON"); }
+  if (!Array.isArray(grants) || grants.length > PERMISSION_CATALOG.length ||
+      !grants.every(isPermissionKey) || new Set(grants).size !== grants.length) {
+    invalid("role grants snapshot must contain unique catalog keys");
+  }
+  return grants;
 }
 
 function text(value: unknown, field: string): string {

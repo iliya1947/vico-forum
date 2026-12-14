@@ -2110,6 +2110,8 @@ export const canonicalEnglishCatalog = {
     authorizationError_forbidden: message("authorizationError_forbidden", "You cannot manage authorization.", "Forbidden authorization mutation."),
     authorizationError_notFound: message("authorizationError_notFound", "The selected role or user no longer exists.", "Missing authorization entity."),
     authorizationError_conflict: message("authorizationError_conflict", "This role is assigned to users and cannot be deleted.", "Authorization conflict."),
+    authorizationError_staleRoleGrants: message("authorizationError_staleRoleGrants", "This role’s permissions changed since you opened the form. Your changes were not saved.", "Authorization conflict when a grants form has an outdated snapshot."),
+    authorizationReloadRoleGrants: message("authorizationReloadRoleGrants", "Reload current permissions", "Read the latest role grants without replaying the original submission."),
     authorizationError_unavailable: message("authorizationError_unavailable", "Authorization is temporarily unavailable.", "Authorization infrastructure error."),
   },
   authMail: {
