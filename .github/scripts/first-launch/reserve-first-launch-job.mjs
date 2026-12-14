@@ -11,7 +11,7 @@ const validSha=v=>/^[a-f\d]{40}$/.test(v??'');
 const reject=code=>{throw Error(code);};
 if(e.GITHUB_ACTIONS!=='true'||e.GITHUB_REPOSITORY!==repo||e.GITHUB_REF!=='refs/heads/main'||e.GITHUB_RUN_ATTEMPT!=='1'||!validSha(sha)||
    sha!==e.GITHUB_SHA||!e.GITHUB_TOKEN||!/^[1-9]\d*$/.test(e.GITHUB_RUN_ID??'')||
-   e.UPLOAD_CONFIRMATION!=='production-worker-version-upload-confirmed'||
+   !["production-worker-version-upload-confirmed","production-worker-first-public-launch-confirmed"].includes(e.UPLOAD_CONFIRMATION)||
    execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()!==sha)reject('UNAUTHORIZED_RESERVATION');
 if(e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)reject('DB_PREFLIGHT_NOT_FOR_THIS_RUN');
   if(e.CF_PREFLIGHT_SHA!==sha||e.CF_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)throw Error('CF_PREFLIGHT_NOT_FOR_THIS_RUN');

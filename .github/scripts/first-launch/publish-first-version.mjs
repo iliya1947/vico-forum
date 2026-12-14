@@ -1,0 +1,54 @@
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const origin='https://vico-forum.iliya1947a.workers.dev';
+function stop(code){throw Error(code);}
+function latest(result){
+  const d=result?.deployments;
+  if(!Array.isArray(d)||!d.length||d.some(x=>!uuid.test(x?.id??'')||!Number.isFinite(Date.parse(x?.created_on))))stop('ACTIVE_DEPLOYMENT_UNVERIFIED');
+  const [top,second]=[...d].sort((a,b)=>Date.parse(b.created_on)-Date.parse(a.created_on));
+  const v=top.versions;
+  if(second&&Date.parse(top.created_on)===Date.parse(second.created_on)||!Array.isArray(v)||v.length!==1||v[0].percentage!==100||!uuid.test(v[0]?.version_id??''))stop('ACTIVE_DEPLOYMENT_UNVERIFIED');
+  return {id:top.id.toLowerCase(),version:v[0].version_id.toLowerCase()};
+}
+export async function publishFirstVersion({account,token,fetchImpl,priorDeploymentId,priorVersionId,versionId}){
+  if(!/^[a-f0-9]{32}$/i.test(account??'')||typeof token!=='string'||!token||
+    [priorDeploymentId,priorVersionId,versionId].some(v=>!uuid.test(v??''))||priorVersionId.toLowerCase()===versionId.toLowerCase())stop('INVALID_PROMOTION_TARGET');
+  const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/vico-forum/deployments';
+  const headers={authorization:'Bearer '+token,'content-type':'application/json'};
+  const get=async()=>{
+    const r=await fetchImpl(url,{method:'GET',headers,redirect:'error'});
+    const x=r.ok&&await r.json();
+    if(x?.success!==true)stop('DEPLOYMENT_GET_FAILED');
+    return latest(x.result);
+  };
+  const before=await get();
+  if(before.id!==priorDeploymentId.toLowerCase()||before.version!==priorVersionId.toLowerCase())stop('DEPLOYMENT_CHANGED_BEFORE_PROMOTION');
+  let receipt;
+  try{
+    const m=await fetchImpl(url,{method:'POST',headers,redirect:'error',body:JSON.stringify({strategy:'percentage',versions:[{version_id:versionId,percentage:100}]})});
+    const x=m.ok&&await m.json();
+    if(x?.success!==true||!uuid.test(x.result?.id??''))stop('NO_DEPLOYMENT_RECEIPT');
+    receipt=x.result.id.toLowerCase();
+  }catch{stop('PROMOTION_RESULT_UNKNOWN_CHECK_CLOUDFLARE_DO_NOT_RETRY');}
+  for(let n=0;n<3;n++){
+    try{const d=await get();if(d.id===receipt&&d.version===versionId.toLowerCase())return receipt;}catch{}
+    if(n<2)await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+  stop('PROMOTION_READBACK_NOT_CONFIRMED_DO_NOT_RETRY');
+}
+export async function verifyPublicForum({fetchImpl}){
+  const read=path=>fetchImpl(origin+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{accept:'text/html','accept-language':'en','cache-control':'no-cache'}});
+  const home=await read('/');
+  if(home.status!==200){
+    const location=home.headers.get('location');
+    if(![301,302,303,307,308].includes(home.status)||!location)stop('PRIMARY_FORUM_URL_FAILED');
+    const next=new URL(location,origin);
+    if(next.origin!==origin||next.search||next.hash||!/^\/(?:[a-z]{2,3}(?:-[a-zA-Z0-9]+)*)\/?$/.test(next.pathname))stop('PRIMARY_FORUM_REDIRECT_NOT_PUBLIC_LOCALE');
+  }
+  for(const p of ['/en','/en/sections/help-solutions-questions']){
+    const r=await read(p);
+    if(r.status!==200||!(r.headers.get('content-type')??'').startsWith('text/html'))stop('PUBLIC_FORUM_PAGE_FAILED');
+    const body=await r.text();
+    if(!/Vico Forum/i.test(body)||/<title>[^<]*(?:server error|internal error|sign in)[^<]*<\/title>/i.test(body)||(p.includes('/sections/')&&!/Questions/i.test(body)))stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
+  }
+  return true;
+}
