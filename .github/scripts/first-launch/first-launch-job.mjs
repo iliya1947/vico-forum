@@ -75,7 +75,7 @@ if(process.argv[3]==='--local-only'){
   const metadata=makeFirstLaunchMetadata(dry.metadata,config,e);
   const uploader=createUploader({account,apiToken:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,readMain,expectedSha:sha,
     artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset});
-  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,expectedDirectHost:e.DB_PREFLIGHT_HOST,bindings:dry.metadata.bindings});
+  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings});
   const result=await uploader.run();
   let response;
   try {

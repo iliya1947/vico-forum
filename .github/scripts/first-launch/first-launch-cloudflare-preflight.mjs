@@ -1,11 +1,11 @@
+import {FIRST_LAUNCH_NEON_SHA256,hostDigest} from './first-launch-db-target.mjs';
 const isoHost=/^ep-[a-z0-9-]+\.[a-z0-9.-]+\.neon\.tech$/;
 const fingerprint=/^[0-9a-f]{32}$/;
 const roles={HYPERDRIVE:"vico_forum_runtime",WEB_HYPERDRIVE:"vico_forum_web"};
 const worker="vico-forum";
 
-export async function preflightCloudflare({account,token,expectedDirectHost,bindings,fetchImpl=fetch}) {
-  if(!fingerprint.test(account??"")||typeof token!=="string"||!token||/[\r\n]/.test(token)||!isoHost.test(expectedDirectHost??"")||
-    expectedDirectHost.includes("-pooler.")||!Array.isArray(bindings)||bindings.length!==2||
+export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,fetchImpl=fetch}) {
+  if(!fingerprint.test(account??"")||typeof token!=="string"||!token||/[\r\n]/.test(token)||!/^[a-f0-9]{64}$/.test(expectedHostSha256)||!Array.isArray(bindings)||bindings.length!==2||
     Object.keys(roles).some(name=>bindings.filter(x=>x?.name===name&&x.type==="hyperdrive"&&fingerprint.test(x.id??"")).length!==1)||
     new Set(bindings.map(x=>x.id)).size!==2) throw Error("CLOUDFLARE_PREFLIGHT_INPUT_INVALID");
   const api="https://api.cloudflare.com/client/v4/accounts/"+account;
@@ -20,10 +20,9 @@ export async function preflightCloudflare({account,token,expectedDirectHost,bind
   };
   const state=await read("/workers/scripts/"+worker+"/subdomain");
   if(state.previews_enabled!==false)throw Error("VERSION_URL_NOT_CONFIRMED_DISABLED");
-  const hosts=new Set([expectedDirectHost,expectedDirectHost.replace(".","-pooler.")]);
   for(const b of bindings){
     const cfg=await read("/hyperdrive/configs/"+b.id),o=cfg.origin;
-    if(cfg.id!==b.id||!o||!hosts.has(o.host)||o.database!=="vico_forum"||o.user!==roles[b.name]||
+    if(cfg.id!==b.id||!o||!isoHost.test(o.host??"")||hostDigest(o.host.replace(/-pooler\./,"."))!==expectedHostSha256||o.database!=="vico_forum"||o.user!==roles[b.name]||
        !["postgres","postgresql"].includes(o.scheme)||(o.port!=null&&o.port!==5432)||o.service_id)
       throw Error("HYPERDRIVE_WRONG_ORIGIN_OR_ROLE_"+b.name);
     if(b.name==="WEB_HYPERDRIVE"&&cfg.caching?.disabled!==true)throw Error("WEB_HYPERDRIVE_CACHE_NOT_CONFIRMED_DISABLED");

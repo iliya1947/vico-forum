@@ -14,6 +14,6 @@ const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 if(config.name!=='vico-forum'||!Array.isArray(config.hyperdrive))throw Error('WRONG_WORKER_CONFIGURATION');
 const bindings=config.hyperdrive.map(({binding,id})=>({name:binding,id,type:'hyperdrive'}));
 const result=await preflightCloudflare({account:e.CLOUDFLARE_ACCOUNT_ID,token:e.CLOUDFLARE_API_TOKEN,
-  expectedDirectHost:e.DB_PREFLIGHT_HOST,bindings});
+  bindings});
 appendFileSync(e.GITHUB_OUTPUT,'sha='+sha+'\nrun_id='+e.GITHUB_RUN_ID+'\n');
 console.log(JSON.stringify(result));
