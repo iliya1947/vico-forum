@@ -3035,12 +3035,6 @@ export function TopicView({
     }
     insertAttributedQuote(postId, escapeSelectedQuoteMarkdown(selectedText));
   }
-  const solutionLink = topic.bestAnswerPostId ? (
-    <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
-      {t("goToSolution")}
-    </TopicPostNavigation>
-  ) : null;
-
   return (
     <ContentGenerationNavigationBoundary
       pageIdentity={JSON.stringify([locale, topic.id])}
@@ -3248,10 +3242,7 @@ export function TopicView({
                     </header>
                     {isOriginalQuestion && (
                       <div className="topic-question-heading">
-                        <div className="topic-question-heading-main">
-                          <TopicTitlePresentation presentation={titlePresentation} />
-                        </div>
-                        {bestAnswerPost && bestAnswerPost.kind !== "hidden" ? solutionLink : null}
+                        <TopicTitlePresentation presentation={titlePresentation} />
                       </div>
                     )}
                     <div className="topic-message-body topic-message-filtered" role="note">
@@ -3446,7 +3437,11 @@ export function TopicView({
                           ) : null}
                         </div>
 
-                        {solutionLink}
+                        {topic.bestAnswerPostId ? (
+                          <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
+                            {t("goToSolution")}
+                          </TopicPostNavigation>
+                        ) : null}
                       </div>
                     ) : null}
 
