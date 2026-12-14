@@ -6,7 +6,7 @@ const worker="vico-forum";
 
 const directHost = hostname => hostname.replace(/^([^.]+)-pooler\./, "$1.");
 
-export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,fetchImpl=fetch}) {
+export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,allowDisableVersionUrls=false,fetchImpl=fetch}) {
   if(!fingerprint.test(account??"")||typeof token!=="string"||!token||/[\r\n]/.test(token)||!/^[a-f0-9]{64}$/.test(expectedHostSha256)||!Array.isArray(bindings)||bindings.length!==2||
     Object.keys(roles).some(name=>bindings.filter(x=>x?.name===name&&x.type==="hyperdrive"&&fingerprint.test(x.id??"")).length!==1)||
     new Set(bindings.map(x=>x.id)).size!==2) throw Error("CLOUDFLARE_PREFLIGHT_INPUT_INVALID");
@@ -20,9 +20,11 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
     if(x?.success!==true||!x.result||typeof x.result!=="object")throw Error("CLOUDFLARE_PREFLIGHT_INVALID_RESPONSE");
     return x.result;
   };
-  const state=await read("/workers/scripts/"+worker+"/subdomain");
-  if(!publicLaunch&&state.previews_enabled!==false)throw Error("VERSION_URL_NOT_CONFIRMED_DISABLED");
+  const subdomain="/workers/scripts/"+worker+"/subdomain";
+  let state=await read(subdomain);
+  if(allowDisableVersionUrls&&!publicLaunch)throw Error("UNAUTHORIZED_VERSION_URL_CHANGE");
   if(publicLaunch&&state.enabled!==true)throw Error("PRIMARY_HTTPS_ROUTE_NOT_ENABLED");
+  if(state.previews_enabled!==false&&!allowDisableVersionUrls)throw Error("VERSION_URL_NOT_CONFIRMED_DISABLED");
   for(const b of bindings){
     const cfg=await read("/hyperdrive/configs/"+b.id),o=cfg.origin;
     if(cfg.id!==b.id||!o||!isoHost.test(o.host??"")||hostDigest(directHost(o.host))!==expectedHostSha256||o.database!=="vico_forum"||o.user!==roles[b.name]||
@@ -30,6 +32,24 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
       throw Error("HYPERDRIVE_WRONG_ORIGIN_OR_ROLE_"+b.name);
     if(b.name==="WEB_HYPERDRIVE"&&cfg.caching?.disabled!==true)throw Error("WEB_HYPERDRIVE_CACHE_NOT_CONFIRMED_DISABLED");
   }
-  return Object.freeze({status:"CLOUDFLARE_READ_ONLY_PREFLIGHT_PASSED",versionUrls:typeof state.previews_enabled==="boolean"?state.previews_enabled:"default_or_unknown",verifiedBindings:2});
+  let changedVersionUrls=false;
+  if(state.previews_enabled!==false){
+    // This is an explicit public-launch-only change. Do not alter the primary route or any other Worker.
+    if(!allowDisableVersionUrls || !publicLaunch || state.enabled!==true ||
+      (state.previews_enabled!==undefined&&state.previews_enabled!==null&&state.previews_enabled!==true))
+      throw Error("VERSION_URL_STATE_UNEXPECTED");
+    let reply,receipt;
+    try {
+      reply=await fetchImpl(api+subdomain,{method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
+        headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({enabled:true,previews_enabled:false})});
+      receipt=reply.ok&&await reply.json();
+    }catch{throw Error("VERSION_URL_UPDATE_RESULT_UNVERIFIED_DO_NOT_RETRY");}
+    if(receipt?.success!==true||receipt.result?.enabled!==true||receipt.result?.previews_enabled!==false)
+      throw Error("VERSION_URL_UPDATE_NOT_CONFIRMED");
+    state=await read(subdomain);
+    if(state.enabled!==true||state.previews_enabled!==false)throw Error("VERSION_URL_READBACK_NOT_CONFIRMED");
+    changedVersionUrls=true;
+  }
+  return Object.freeze({status:"CLOUDFLARE_PREFLIGHT_PASSED",versionUrls:false,changedVersionUrls,verifiedBindings:2});
 }
 

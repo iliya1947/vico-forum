@@ -56,7 +56,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
   }
   async function snapshot() {
     const state = await envelope("GET",script+"/subdomain",apiToken);
-    if (!publicLaunch && state.previews_enabled !== false) hold("VERSION_URL_STATE_UNKNOWN_OR_OPEN");
+    if (state.previews_enabled !== false) hold("VERSION_URL_STATE_UNKNOWN_OR_OPEN");
     if (typeof state.enabled !== "boolean" || (publicLaunch && state.enabled!==true)) hold("PRIMARY_HTTPS_ROUTE_NOT_CONFIRMED");
     const {deployments} = await envelope("GET",script+"/deployments",apiToken);
     if (!Array.isArray(deployments) || !deployments.length) hold("DEPLOYMENT_STATE_UNKNOWN");
@@ -126,7 +126,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     attemptedVersion=true;
     try {
       const written=await envelope("POST",versionCreate,apiToken,form);
-      if(!UUID.test(written.id??"")||(!publicLaunch && written.metadata?.has_preview!==false)||JSON.parse(before)[3]===written.id.toLowerCase())
+      if(!UUID.test(written.id??"")||written.metadata?.has_preview!==false||JSON.parse(before)[3]===written.id.toLowerCase())
         hold("UNEXPECTED_VERSION_RECEIPT");
       const actual=await envelope("GET",script+"/versions/"+written.id.toLowerCase(),apiToken);
       if(actual.id?.toLowerCase()!==written.id.toLowerCase() ||
