@@ -1,4 +1,5 @@
-import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, normalizeForumSearchQuery } from "../app/forum/search-query";
+import { MAX_ATTENTION_PAGE } from "../app/forum/attention-page-limit";
+import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, helpSimilarTitleInvalid, normalizeForumSearchQuery } from "../app/forum/search-query";
 import {withOperationalFacts,type OwnerOperationalFactSink,type FileReferenceTransition} from "../app/observability/operational-facts";
 import { projectPublicAccountIdentity, PublicIdentityInvariantError } from "./public-identity";
 import { activeAccountPredicate, AccountInactiveError, assertActiveAccountForDrizzleMutation, type AccountState } from "./account-state";
@@ -2000,7 +2001,7 @@ export class DrizzleForumRepository {
   }
 
   async readNotifications(userId:string,page:number):Promise<ForumNotificationPage>{
-    if(!Number.isSafeInteger(page)||page<0||page>10000)throw new RangeError("invalid page");
+    if(!Number.isSafeInteger(page)||page<0||page>MAX_ATTENTION_PAGE)throw new RangeError("invalid page");
     return this.database.transaction(async tx=>{
       const total=await tx.execute<{total:number}>(sql`select count(*)::int as total from forum_reply_notifications where recipient_user_id=${userId}`);
       const rows=await tx.execute<ForumNotificationSummary & {
@@ -2382,9 +2383,9 @@ export class DrizzleForumRepository {
     query: ForumHelpSimilarQuestionQuery,
     limit = 5,
   ): Promise<ForumHelpSimilarQuestionSummary[]> {
-    const normalizedTitle = query.title.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    const normalizedTitle = normalizeForumSearchQuery(query.title);
     if (!normalizedTitle) return [];
-    if (normalizedTitle.length > 200 || normalizedTitle.includes("\u0000")) {
+    if (helpSimilarTitleInvalid(normalizedTitle)) {
       throw new RangeError("similar-question title must be at most 200 characters and contain no NUL");
     }
     if (!Number.isInteger(limit) || limit < 1 || limit > 10) {

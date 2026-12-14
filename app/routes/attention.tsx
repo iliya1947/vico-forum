@@ -189,8 +189,17 @@ export async function loader({ request, params, context, url }: {
     try {
       const visibility = { signalKinds: kinds, appeals: canViewDuplicateDispute };
       const reader = forumReaderForRequest(context);
+      if (!requestedGroup || !SIGNAL_GROUPS.has(requestedGroup)) {
+        const groupCounts = await reader.readHelpAttentionCounts(visibility);
+        const available: ForumAttentionQueueGroup[] = visibility.appeals ? [...kinds, "appeals"] : kinds;
+        const selected = available.find((item) => groupCounts[item] > 0) ?? available[0] ?? "needs-details";
+        // Pin an implicit landing once, so a later revalidation keeps this queue even if counts change.
+        const destination = new URLSearchParams({ mode: "signals", group: selected });
+        if (pageIndex > 0) destination.set("page", String(pageIndex));
+        throw redirect(forumAttentionPath(params.locale ?? "en") + "?" + destination, { headers: headers() });
+      }
       const [cases, groupCounts] = await Promise.all([
-        reader.readHelpAttentionCases(group as ForumAttentionQueueGroup, visibility, pageIndex),
+        reader.readHelpAttentionCases(requestedGroup as ForumAttentionQueueGroup, visibility, pageIndex),
         reader.readHelpAttentionCounts(visibility),
       ]);
       counts = groupCounts;

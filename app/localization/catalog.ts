@@ -894,6 +894,7 @@ export const canonicalEnglishCatalog = {
     visibilityReload: message("visibilityReload", "Reload visibility state", "Explicit refresh after visibility action conflict without reposting the command."),
     visibilityDenied: message("visibilityDenied", "This visibility action is no longer available to your account. Check the current page.", "Visibility Hide/Restore 401/403 denial: recheck current access without replaying a stale mutation."),
     visibilityUnconfirmed: message("visibilityUnconfirmed", "The result of this visibility action could not be confirmed. Check the current state before submitting another action.", "Visibility Hide/Restore unexpected or unavailable result: no automatic replay; require an explicit fresh GET before further mutation."),
+    reasonCodePointLimit: message("reasonCodePointLimit", "Use no more than {{limit}} characters.", "Validation for visibility and user-measure reasoning text.", ["limit"]),
     visibilityInvalid: message("visibilityInvalid", "The visibility change was rejected. Check the reason and try again.", "Hide or Restore gave a definite invalid visibility request result, not an uncertain write."),
     visibilityPending: message("visibilityPending", "Visibility action in progress. Wait for the result before submitting another change.", "Pending Hide/Restore status while the scoped fetcher action or its revalidation is in flight; prevent duplicate POST."),
     topicClosedStatus: message("topicClosedStatus", "Closed", "Persisted topic closure status, distinct from solved and duplicate."),
