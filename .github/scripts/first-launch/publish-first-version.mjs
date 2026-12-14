@@ -37,18 +37,28 @@ export async function publishFirstVersion({account,token,fetchImpl,priorDeployme
 }
 export async function verifyPublicForum({fetchImpl}){
   const read=path=>fetchImpl(origin+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{accept:'text/html','accept-language':'en','cache-control':'no-cache'}});
-  const home=await read('/');
-  if(home.status!==200){
-    const location=home.headers.get('location');
-    if(![301,302,303,307,308].includes(home.status)||!location)stop('PRIMARY_FORUM_URL_FAILED');
-    const next=new URL(location,origin);
-    if(next.origin!==origin||next.search||next.hash||!/^\/(?:[a-z]{2,3}(?:-[a-zA-Z0-9]+)*)\/?$/.test(next.pathname))stop('PRIMARY_FORUM_REDIRECT_NOT_PUBLIC_LOCALE');
-  }
-  for(const p of ['/en','/en/sections/help-solutions-questions']){
-    const r=await read(p);
-    if(r.status!==200||!(r.headers.get('content-type')??'').startsWith('text/html'))stop('PUBLIC_FORUM_PAGE_FAILED');
+  const isPublicLocale=/^\/(?:[a-z]{2,3}(?:-[a-zA-Z0-9]+)*)\/?$/;
+  const isRedirect=s=>[301,302,303,307,308].includes(s);
+  const assertHtml=async (r,section=false)=>{
+    if(r.status!==200||!(r.headers.get('content-type')??'').toLowerCase().startsWith('text/html'))stop('PUBLIC_FORUM_PAGE_FAILED');
     const body=await r.text();
-    if(!/Vico Forum/i.test(body)||/<title>[^<]*(?:server error|internal error|sign in)[^<]*<\/title>/i.test(body)||(p.includes('/sections/')&&!/Questions/i.test(body)))stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
+    if(!/Vico Forum/i.test(body)||!/<(?:main|nav)(?:\s|>)/i.test(body)||
+       /<title>[^<]*(?:server error|internal error|sign in)[^<]*<\/title>/i.test(body)||
+       (section&&!/Questions/i.test(body)))stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
+  };
+  const seen=new Set(['/']);
+  let response=await read('/');
+  while(isRedirect(response.status)){
+    if(seen.size>=4)stop('PRIMARY_FORUM_TOO_MANY_REDIRECTS');
+    const raw=response.headers.get('location');
+    if(!raw)stop('PRIMARY_FORUM_REDIRECT_NOT_PUBLIC_LOCALE');
+    const next=raw.startsWith(origin+'/')?raw.slice(origin.length):raw;
+    if(!isPublicLocale.test(next)||seen.has(next))stop('PRIMARY_FORUM_REDIRECT_NOT_PUBLIC_LOCALE');
+    seen.add(next);
+    response=await read(next);
   }
+  await assertHtml(response);
+  if(!seen.has('/en')&&!seen.has('/en/'))await assertHtml(await read('/en'));
+  await assertHtml(await read('/en/sections/help-solutions-questions'),true);
   return true;
 }
