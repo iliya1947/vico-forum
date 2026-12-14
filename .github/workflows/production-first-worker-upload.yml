@@ -1,0 +1,187 @@
+name: Production Worker first upload only
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact current reviewed main commit (40 hexadecimal characters)
+        type: string
+        required: true
+      upload_confirmation:
+        description: Enter production-worker-version-upload-confirmed
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: production-worker-rollout
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  UPLOAD_CONFIRMATION: ${{ inputs.upload_confirmation }}
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  verify-db:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: production-db
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+      run_id: ${{ steps.verify.outputs.run_id }}
+      neon_host: ${{ steps.verify.outputs.neon_host }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Verify schema and permissions against approved production PostgreSQL
+        id: verify
+        env:
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          NEON_PRODUCTION_DIRECT_HOST: ${{ vars.NEON_PRODUCTION_DIRECT_HOST }}
+          RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
+          MIGRATION_DATABASE_ROLE_MEMBERSHIPS: ${{ vars.MIGRATION_DATABASE_ROLE_MEMBERSHIPS }}
+          PRODUCTION_MIGRATION_PHASE: post
+          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=30000'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          node .github/scripts/first-launch/first-launch-db-target.mjs
+          node .github/scripts/verify-production-migration.mjs
+          printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+          printf 'neon_host=%s\n' "$NEON_PRODUCTION_DIRECT_HOST" >> "$GITHUB_OUTPUT"
+
+  verify-cf:
+    needs: verify-db
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production-worker
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run_id: ${{ steps.read.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+      - name: Confirm existing bindings and closed Version URLs (GET only)
+        id: read
+        env:
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          DB_PREFLIGHT_HOST: ${{ needs.verify-db.outputs.neon_host }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/scripts/first-launch/preflight-cf-job.mjs
+
+  reserve:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    needs: [verify-db, verify-cf]
+    # No production-worker environment and no Cloudflare credentials in this job.
+    steps:
+      - name: Verify requested commit and scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$UPLOAD_CONFIRMATION" == production-worker-version-upload-confirmed ]]
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Verify exact package before reserving
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $GITHUB_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+      - name: Create one-shot marker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+          DB_PREFLIGHT_HOST: ${{ needs.verify-db.outputs.neon_host }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+        run: node .github/scripts/first-launch/reserve-first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart"
+
+  upload:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    needs: [verify-db, verify-cf, reserve]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production-worker
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Rebuild package from the exact commit, without Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $GITHUB_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+      - name: Upload only and verify result
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+          DB_PREFLIGHT_HOST: ${{ needs.verify-db.outputs.neon_host }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart"
