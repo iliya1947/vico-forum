@@ -128,7 +128,7 @@ select {
   color: inherit;
 }
 
-:where(a, button, input, textarea, select, summary):focus-visible {
+:where(a, button, input, textarea, select, summary, #owner-sessions-heading):focus-visible {
   outline: 0.18rem solid var(--color-focus);
   outline-offset: 0.15rem;
 }

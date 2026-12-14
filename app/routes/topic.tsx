@@ -6,6 +6,7 @@ import { measureRestrictionsForPresentation } from "../measures/presentation.ser
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { forumReaderForRequest } from "../forum/request-context";
+import { readTopicWindowQuery } from "../forum/topic-window-query";
 import {
   contentGenerationActionForRequest,
   contentGenerationStatusReaderForRequest,
@@ -63,22 +64,12 @@ export const loader = forumReadLoader(async function loader({ params, context, r
   context: RouterContextProvider;
 }) {
   const search = request ? new URL(request.url).searchParams : new URLSearchParams();
-  const cursorKeys = ["before", "after", "post"] as const;
-  const keys = cursorKeys.filter(key => search.has(key));
-  if (keys.length > 1 || keys.some(key => search.getAll(key).length !== 1))
-    throw new Response("Not Found", { status: 404 });
-  const cursor = keys[0];
-  const anchor = cursor ? search.get(cursor) : search.get("editPost");
-  if ((cursor || search.has("editPost")) && (!anchor || anchor.length > 1024 || anchor.includes("\u0000")))
-    throw new Response("Not Found", { status: 404 });
-  const showReplies = search.has("replies");
-  const afterReply = search.get("afterReply");
-  if ((showReplies && (cursor !== "post" || search.get("replies") !== "1" || search.getAll("replies").length !== 1))
-      || (afterReply !== null && (!showReplies || !afterReply || afterReply.length > 1024 || afterReply.includes("\u0000") || search.getAll("afterReply").length !== 1)))
-    throw new Response("Not Found", { status: 404 });
+  const parsed = readTopicWindowQuery(search);
+  if (!parsed || parsed.replyList === null) throw new Response("Not Found", { status: 404 });
+  const { cursor, anchor, replyList } = parsed;
   const loaded = await forumReaderForRequest(context).readTopicPage(params.topicId ?? "", {
     window: anchor ? { direction: cursor === "before" || cursor === "after" ? cursor : "at", anchor,
-        ...(showReplies ? { replyList: { after: afterReply } } : {}) }
+        ...(replyList ? { replyList } : {}) }
       : { direction: "first" },
   });
   if (!loaded) throw new Response("Not Found", { status: 404 });
