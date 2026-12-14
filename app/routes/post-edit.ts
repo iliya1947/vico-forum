@@ -26,8 +26,9 @@ export const loader = forumReadLoader(async function loader({ params, context }:
     || !(await authorizationForRequest(context).forUser(session.user.id).has("forum.post.editOwn"))) {
     throw new Response("Forbidden", { status: 403, headers: privateHeaders });
   }
+  const query = new URLSearchParams({ post: postId, editPost: postId });
   return redirect(forumTopicPath(params.locale ?? "en", post.topicId)
-    + "?editPost=" + encodeURIComponent(postId) + "#post-" + encodeURIComponent(postId), { headers: privateHeaders });
+    + "?" + query + "#post-" + encodeURIComponent(postId), { headers: privateHeaders });
 });
 
 export { ForumRouteError as ErrorBoundary } from "../forum/ui";

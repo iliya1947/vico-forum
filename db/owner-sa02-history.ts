@@ -139,13 +139,15 @@ function checkExactAt(at:unknown):at is string {
 function canonicalUtcTime(value:unknown):string|null {
   if(value===undefined)return null;
   if(typeof value!=="string")throw new Error("Invalid Owner History time");
-  const m=/^([1-9][0-9]{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.([0-9]{3})([0-9]{3})?)?Z$/.exec(value);
-  if(!m)throw new Error("Invalid Owner History time");
-  const millis=m[1]+"."+(m[2]??"000")+"Z";
+  const m=/^([1-9][0-9]{3}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.([0-9]{1,6}))?Z$/.exec(value);
+  if(!m||m[0]!==value)throw new Error("Invalid Owner History time");
+  const fraction=(m[2]??"").padEnd(6,"0");
+  // Date verifies the UTC calendar; only the string retains microseconds.
+  const millis=m[1]+"."+fraction.slice(0,3)+"Z";
   const date=new Date(millis);
   if(!Number.isFinite(date.getTime())||date.toISOString()!==millis)
     throw new Error("Invalid Owner History calendar time");
-  return m[1]+"."+(m[2]??"000")+(m[3]??"000")+"Z";
+  return m[1]+"."+fraction+"Z";
 }
 function checkedFilters(options:OwnerHistoryOptions){
   const scope=checkedScope(options);

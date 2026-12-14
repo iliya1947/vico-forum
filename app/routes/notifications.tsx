@@ -37,7 +37,12 @@ export async function loader({ params, context, url }: {
 
   try {
     // React Router's normalized URL excludes .data/_routes transport metadata.
-    const page=strictPageQuery(url?.searchParams??new URL("https://localhost/notifications").searchParams,["page"]);
+    const query = url?.searchParams ?? new URLSearchParams();
+    const page = strictPageQuery(query, ["page", "notice"]);
+    const notice = query.get("notice");
+    if (notice !== null && notice !== "unavailable") {
+      throw new Response("Invalid notification notice", { status: 400, headers: headers() });
+    }
     const result=await forumReaderForRequest(context).readNotifications(session.user.id,page);
     if (page > 0 && result.total > 0 && result.items.length === 0) {
       throw redirect(forumNotificationsPath(params.locale ?? "en"), { headers: headers() });
@@ -50,6 +55,7 @@ export async function loader({ params, context, url }: {
     return {
       accountId: session.user.id,
       locale:params.locale??"en",page:result.page,total:result.total,hasMore:result.hasMore,
+      openUnavailable: notice === "unavailable",
       notifications:result.items.map(notification=>{
         const unavailable=notification.unavailable===true;
         return {
@@ -138,7 +144,7 @@ export async function action({ request, params, context }: {
 
   const result = await runForumMutation(request, context, async (writer, userId) => {
     const target = await writer.markNotificationRead({ userId, notificationId });
-    return target.kind==="unavailable" ? redirect(`/${encodeURIComponent(locale)}/notifications`,{headers:headers()}) : target.kind==="complaint-appeal-result" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result#appeal-${encodeURIComponent(target.appealId)}`,{headers:headers()}) : target.kind==="complaint-decision" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result`,{headers:headers()}) : redirect(
+    return target.kind==="unavailable" ? redirect(forumNotificationsPath(locale) + "?notice=unavailable", { headers: headers() }) : target.kind==="complaint-appeal-result" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result#appeal-${encodeURIComponent(target.appealId)}`,{headers:headers()}) : target.kind==="complaint-decision" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result`,{headers:headers()}) : redirect(
       forumPostPath(locale, target.topicId, target.postId),
       {headers:headers()},
     );

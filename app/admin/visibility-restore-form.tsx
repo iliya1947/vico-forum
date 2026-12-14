@@ -1,3 +1,4 @@
+import { ReasonTextarea } from "../forum/reason-textarea";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -87,7 +88,7 @@ export function VisibilityRestoreForm({ locale, topicId, actorId, revisionId, vi
     <input type="hidden" name="expectedRevisionId" value={revisionId}/>
     {postId !== undefined ? <input type="hidden" name="postId" value={postId}/> : null}
     <label>{t("visibilityRestoreReason")}
-      <textarea name="reason" rows={2} required maxLength={2000}
+      <ReasonTextarea countMode="raw" name="reason" rows={2} required
         onChange={() => setReasonEdited(true)}/>
     </label>
     <button type="submit" disabled={fetcher.state !== "idle" || conflicted || denied || unconfirmed || verifying || confirmed}>
