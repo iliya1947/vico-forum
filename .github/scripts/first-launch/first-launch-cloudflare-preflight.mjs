@@ -26,6 +26,7 @@ export async function preflightCloudflare({account,token,expectedDirectHost,bind
     if(cfg.id!==b.id||!o||!hosts.has(o.host)||o.database!=="vico_forum"||o.user!==roles[b.name]||
        !["postgres","postgresql"].includes(o.scheme)||(o.port!=null&&o.port!==5432)||o.service_id)
       throw Error("HYPERDRIVE_WRONG_ORIGIN_OR_ROLE_"+b.name);
+    if(b.name==="WEB_HYPERDRIVE"&&cfg.caching?.disabled!==true)throw Error("WEB_HYPERDRIVE_CACHE_NOT_CONFIRMED_DISABLED");
   }
   return Object.freeze({status:"CLOUDFLARE_READ_ONLY_PREFLIGHT_PASSED",versionUrls:false,verifiedBindings:2});
 }
