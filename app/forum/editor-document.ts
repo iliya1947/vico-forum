@@ -11,6 +11,8 @@ import { segmentTechnicalMarkdown } from "./technical-markdown";
 export interface EditorSelection {
   start: number;
   end: number;
+  /** Start and end remain ordered source offsets; an absent direction is forward. */
+  direction?: "backward";
 }
 
 export { longestBacktickRun, inlineCodeAffixes, inlineCodeMarkdown } from "./inline-code";
@@ -20,8 +22,8 @@ export interface EditorSnapshot {
   markdown: string;
   selection: EditorSelection;
   excludedAttachments?: readonly string[];
-  /** Last native spoiler input ending in horizontal text; never includes an untouched source tail. */
-  spoilerInput?: EditorSelection;
+  /** Last supported prose input ending in horizontal text; never includes an untouched source tail. */
+  proseInput?: EditorSelection;
 }
 
 export interface EditorHistory {
@@ -192,9 +194,9 @@ export function replaceEditorAttachmentId(history: EditorHistory, oldId: string,
   const rewrite = (snapshot: EditorSnapshot): EditorSnapshot => {
     const plan = plans.get(snapshot.markdown)!;
     const excluded = snapshot.excludedAttachments;
-    const input = snapshot.spoilerInput;
+    const input = snapshot.proseInput;
     return { markdown: plan.markdown,
-      ...(input ? { spoilerInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
+      ...(input ? { proseInput: { start: plan.position(input.start), end: plan.position(input.end) } } : {}),
       selection: { start: plan.position(snapshot.selection.start), end: plan.position(snapshot.selection.end) },
       excludedAttachments: excluded?.includes(oldId) ? excluded.map(id => id === oldId ? newId : id) : excluded };
   };
@@ -243,7 +245,7 @@ export function setParagraphDirection(
   markdown: string,
   selection: EditorSelection,
   direction: ParagraphDirection,
-  spoilerInput?: EditorSelection,
+  proseInput?: EditorSelection,
 ): EditorSnapshot | null {
   const bounded = validSelection(selection, markdown.length);
   const scope = spoilerEditScope(markdown, bounded);
@@ -251,7 +253,7 @@ export function setParagraphDirection(
   if (!scope) return setProseParagraphDirection(markdown, bounded, direction);
   const changed = setProseParagraphDirection(scope.source, {
     start: bounded.start - scope.start, end: bounded.end - scope.start,
-  }, direction, { base: scope.start, input: spoilerInput });
+  }, direction, { base: scope.start, input: proseInput });
   if (!changed) return null;
   return { ...changed, markdown: markdown.slice(0, scope.start) + changed.markdown + markdown.slice(scope.start + scope.source.length),
     selection: { start: scope.start + changed.selection.start, end: scope.start + changed.selection.end } };
@@ -310,7 +312,7 @@ function setProseParagraphDirection(
     const map = (at: number) => at <= from ? at : at >= to ? at + token.length - (to - from)
       : from + Math.min(at - from, token.length);
     return { markdown: markdown.slice(0, from) + token + markdown.slice(to),
-      ...(authored ? { spoilerInput: authored } : {}),
+      ...(authored ? { proseInput: authored } : {}),
       selection: { start: map(bounded.start), end: map(bounded.end) } };
   }
   const start = target.position.start.offset!;
@@ -338,7 +340,7 @@ function setProseParagraphDirection(
 function validSelection(selection: EditorSelection, length: number): EditorSelection {
   const start = Math.min(Math.max(Math.trunc(selection.start), 0), length);
   const end = Math.min(Math.max(Math.trunc(selection.end), start), length);
-  return { start, end };
+  return { start, end, ...(start < end && selection.direction === "backward" ? { direction: selection.direction } : {}) };
 }
 
 export function textareaMarkdown(markdown: string): string {
@@ -422,7 +424,7 @@ export function recordEditorEdit(
   before: EditorSelection,
   after: EditorSelection,
   excludedAttachments = history.current.excludedAttachments,
-  spoilerInput?: EditorSelection,
+  proseInput?: EditorSelection,
 ): EditorHistory {
   const previous = {
     ...history.current,
@@ -433,7 +435,7 @@ export function recordEditorEdit(
   }
   return {
     current: { markdown, selection: validSelection(after, markdown.length), excludedAttachments,
-      ...(spoilerInput ? { spoilerInput } : {}) },
+      ...(proseInput ? { proseInput } : {}) },
     past: [...history.past.slice(-(MAX_UNDO_STEPS - 1)), previous],
     future: [],
   };
@@ -528,10 +530,238 @@ interface MarkdownFormattingClearResult {
 
 const CLEARABLE_INLINE_NODE_TYPES = new Set(["strong", "emphasis", "delete", "link"]);
 
+/** Resolve coordinates in the same prose segment that Simple actually renders. */
+function* proseSurfaces(source: string, start = 0): Generator<{ source: string; start: number; afterTable: boolean }> {
+  const segments = segmentTechnicalMarkdown(source);
+  for (const [index, segment] of segments.entries()) {
+    if (segment.kind === "spoiler") yield* proseSurfaces(segment.body, start + segment.bodyStart);
+    else if (segment.kind === "prose") yield { source: segment.source, start: start + segment.span.start, afterTable: segments[index - 1]?.kind === "table" };
+  }
+}
+
+type ProseSlot = EditorSelection & { leading: EditorSelection[]; collapse: EditorSelection[] };
+
+// mdast omits empty paragraphs. Read complete lines in this one prose gap:
+// each pair of separators can expose one Auto input, provided enough EOLs
+// remain to keep the following prose (two) or technical boundary (one) intact.
+function proseGap(source: string, node: PositionedNode, documentEnd: boolean) {
+  const range = nodeRange(node);
+  if (!range) return null;
+  const closedFence = node.type === "code" && (codeNodeContentRange(source, node)?.end ?? range.end) < range.end;
+  if (node.type !== "paragraph" && node.type !== "blockquote" && node.type !== "list" && node.type !== "heading" && !closedFence) return null;
+  return proseGapFrom(source, range.end, documentEnd);
+}
+
+function proseGapFrom(source: string, from: number, documentEnd: boolean, afterTable = false) {
+  // A table's segment already owns its first EOL. Count it for placement,
+  // but do not address or remove any of the preceding table's source.
+  const rows: Array<EditorSelection & { eol: string }> = afterTable ? [{ start: 0, end: 0, eol: "" }] : [];
+  const line = /[ \t]*(\r?\n|$)/uy;
+  line.lastIndex = from;
+  let terminal = false;
+  for (;;) {
+    const start = line.lastIndex;
+    const match = line.exec(source);
+    if (!match) break; // indentation of following content is not ours
+    const eol = match[1]!;
+    rows.push({ start, end: line.lastIndex - eol.length, eol });
+    if (!eol) { terminal = true; break; }
+  }
+  if (!rows.length) return null;
+  const count = rows.length - Number(terminal);
+  const reserve = terminal ? (documentEnd ? 0 : 1) : 2;
+  const leaves: ProseSlot[] = [];
+  const lineEnding = (row: typeof rows[number]): EditorSelection => ({ start: row.end, end: row.end + row.eol.length });
+  for (let index = 2; index <= count - reserve; index += 2) {
+    const row = rows[index]!, prior = rows[index - 1]!;
+    const leading = [lineEnding(rows[index - 2]!), lineEnding(prior)];
+    // Exactly these complete lines made the slot visible. Reversing one
+    // boundary must remove one slot, even with an odd last EOL at EOF.
+    // Keep authored whitespace on a blank line rather than indenting a
+    // populated neighbour, and never consume a reserved technical EOL.
+    const collapse = row.eol && (rows[index + 1]?.eol || (terminal && documentEnd))
+      ? [leading[1]!, lineEnding(row)]
+      : row.start !== row.end || prior.start !== prior.end ? [leading[1]!] : leading;
+    leaves.push({ start: row.start, end: row.end, leading, collapse });
+  }
+  // If the first slot is not present yet, reuse its existing whole EOLs.
+  const left = Math.min(count, 2);
+  const insertAt = left ? rows[left - 1]!.end + rows[left - 1]!.eol.length : rows[0]!.end;
+  return { leaves, insertAt, missing: Math.max(0, 2 + reserve - count), eol: rows[0]!.eol };
+}
+
+// Parsed blocks and extra input rows form one ordered surface. Keep every
+// parsed block (even a noneditable one), so edits cannot cross a boundary.
+type ProseBlock<T extends PositionedNode> =
+  | { node: T; gap: ReturnType<typeof proseGap> }
+  | { slot: ProseSlot };
+
+export function visibleProseBlocks<T extends PositionedNode>(source: string, nodes: readonly T[], documentEnd: boolean,
+  afterTable = false) {
+  const blocks: ProseBlock<T>[] = [];
+  if (afterTable) {
+    for (const slot of proseGapFrom(source, 0, documentEnd, true)?.leaves ?? []) blocks.push({ slot });
+  }
+  for (const node of nodes) {
+    const gap = proseGap(source, node, documentEnd);
+    blocks.push({ node, gap });
+    for (const slot of gap?.leaves ?? []) blocks.push({ slot });
+  }
+  return blocks;
+}
+
+// Simple exposes the label of an explicit inline link, never its target
+// or the text of an autolink. A gap may meet that existing editable leaf.
+function hasEditableLinkLabel(source: string, node: PositionedNode): boolean {
+  const start = node.position?.start.offset;
+  return node.type === "link" && start !== undefined && source[start] === "[";
+}
+
+function paragraphTextEdge(source: string, node: PositionedNode, side: "start" | "end",
+  owned: EditorSelection | undefined, base: number, includeLinkLabel = false): number | undefined {
+  if (node.type !== "paragraph") return;
+  let leaf = side === "start" ? node.children?.[0] : node.children?.at(-1);
+  while (leaf && (["strong", "emphasis", "delete"].includes(leaf.type)
+    || (includeLinkLabel && hasEditableLinkLabel(source, leaf)))) {
+    leaf = side === "start" ? leaf.children?.[0] : leaf.children?.at(-1);
+  }
+  const range = leaf?.type === "text" ? nodeRange(leaf) : null;
+  return range ? includeVisualWhitespace(source, range, owned, base)[side] : undefined;
+}
+
+/** Whole blocks cannot be written inside an inline wrapper. At the
+ * visible start/end of a paragraph move the insertion outside its
+ * delimiters. Other partial markup selections are deliberately refused. */
+export function visualClipboardBlockRange(markdown: string, selection: EditorSelection): EditorSelection | null {
+  const prose = segmentTechnicalMarkdown(markdown).find(part => part.kind === "prose"
+    && selection.start >= part.span.start && selection.end <= part.span.end);
+  if (!prose || prose.kind !== "prose") return null;
+  const base = prose.span.start;
+  const start = selection.start - base;
+  const end = selection.end - base;
+  const root = parseForumMarkdown(prose.source) as PositionedNode;
+  const point = (offset: number): EditorSelection => ({ start: base + offset, end: base + offset });
+  const crossingTypes = new Set(["strong", "emphasis", "delete", "link", "inlineCode", "image"]);
+  for (const block of root.children ?? []) {
+    const range = nodeRange(block);
+    if (!range || end <= range.start || start >= range.end) continue;
+    if (block.type !== "paragraph") {
+      if (start > range.start || end < range.end) return null;
+      continue;
+    }
+    const direction = block.data?.hProperties?.dir;
+    if (start === end) {
+      if (start === paragraphTextEdge(prose.source, block, "end", undefined, base, true)) return point(range.end);
+      if (start === paragraphTextEdge(prose.source, block, "start", undefined, base, true)) return point(range.start);
+    }
+    if (direction && (start > range.start || end < range.end)) return null;
+    const splitsInline = (node: PositionedNode): boolean => {
+      const wrapper = nodeRange(node);
+      return !!(crossingTypes.has(node.type) && wrapper
+        && ((start > wrapper.start && start < wrapper.end) || (end > wrapper.start && end < wrapper.end)))
+        || (node.children ?? []).some(splitsInline);
+    };
+    if ((block.children ?? []).some(splitsInline)) return null;
+  }
+  return selection;
+}
+
+/** The end of a rich prose fragment may be inside Markdown closers. */
+export function clipboardProseEndInput(source: string): number | undefined {
+  let block = (parseForumMarkdown(source) as PositionedNode).children?.at(-1);
+  while (block && ["list", "listItem", "blockquote"].includes(block.type)) block = block.children?.at(-1);
+  if (block?.type === "heading") block = { ...block, type: "paragraph" };
+  return block ? paragraphTextEdge(source, block, "end", undefined, 0, true) : undefined;
+}
+
+/** Give a collapsed caret a source-owned seam after protected inline
+ * code, without typing into the next formatted label or its delimiters. */
+export function inlineEditorContinuation(left: PositionedNode | undefined, right: PositionedNode): number | undefined {
+  if (left?.type !== "inlineCode" || !["strong", "emphasis", "delete", "link"].includes(right.type)) return;
+  const leftEnd = left.position?.end.offset, rightStart = right.position?.start.offset;
+  return leftEnd !== undefined && leftEnd === rightStart ? leftEnd : undefined;
+}
+
+function ordinaryProseInput(markdown: string, { start, end }: EditorSelection, owned?: EditorSelection): boolean {
+  for (const surface of proseSurfaces(markdown)) {
+    const base = surface.start, documentEnd = base + surface.source.length === markdown.length;
+    if (start < base || end > base + surface.source.length) continue;
+    const root = parseForumMarkdown(surface.source) as PositionedNode;
+    for (const block of visibleProseBlocks(surface.source, root.children ?? [], documentEnd, surface.afterTable)) {
+      if ("slot" in block) {
+        if (start === base + block.slot.start && end === base + block.slot.end) return true;
+      } else if (block.node.type === "paragraph" || block.node.type === "heading") {
+        const children = block.node.children ?? [];
+        if (start === end && children.some((child, i) => (
+          inlineEditorContinuation(children[i - 1], child) === start - base
+        ))) return true;
+        if (block.node.type === "paragraph" && visualTextNodeRanges(surface.source, block.node, owned, base)
+          .some(leaf => start >= base + leaf.start && end <= base + leaf.end)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Undefined delegates an ordinary mid-paragraph split to the inline editor.
+// Null keeps the existing Advanced fallback for an ambiguous directed split.
+function planGapEnter(markdown: string, selection: EditorSelection, owned?: EditorSelection): EditorSnapshot | null | undefined {
+  for (const surface of proseSurfaces(markdown)) {
+    const base = surface.start, local = selection.start - base, end = selection.end - base;
+    if (end < 0 || local > surface.source.length) continue;
+    const root = parseForumMarkdown(surface.source) as PositionedNode;
+    const documentEnd = base + surface.source.length === markdown.length;
+    const blocks = visibleProseBlocks(surface.source, root.children ?? [], documentEnd, surface.afterTable);
+    const collapsed = local === end;
+    for (const block of blocks) {
+      let at: number, count: number, caret: number, eol: string;
+      if ("slot" in block) {
+        if (local > block.slot.end || end < block.slot.start) continue;
+        if (!collapsed) return null;
+        at = local;
+        eol = surface.source.slice(0, at).match(/(\r?\n)[^\n]*$/u)?.[1]
+          ?? surface.source.match(/\r?\n/u)?.[0] ?? "\n";
+        count = 2;
+        caret = at + count * eol.length;
+      } else {
+        const { node, gap } = block;
+        // Keep ordinary Markdown splitting byte-for-byte when this action does
+        // not involve a directed paragraph or an already-visible Auto slot.
+        if (!collapsed || !gap || (!node.data?.hProperties?.dir && !gap.leaves.length)
+          || local !== paragraphTextEdge(surface.source, node, "end", owned, base, true)) {
+          if (intersectsDirected(node)) return null;
+          continue;
+        }
+        // Existing EOLs can complete an unrepresented separator. An already
+        // visible slot, including its whitespace, must move after the new one.
+        at = gap.insertAt;
+        count = gap.leaves.length ? 2 : gap.missing;
+        eol = gap.eol || markdown.slice(0, base + at).match(/(\r?\n)[^\n]*$/u)?.[1] || "\n";
+        const updated = surface.source.slice(0, at) + eol.repeat(count) + surface.source.slice(at);
+        const first = proseGap(updated, node, documentEnd)?.leaves[0];
+        if (!first) return null;
+        caret = first.start;
+      }
+      const offset = base + at, insert = eol.repeat(count);
+      const proseInput = owned && (owned.end <= offset ? owned : owned.start >= offset
+        ? { start: owned.start + insert.length, end: owned.end + insert.length } : undefined);
+      return { markdown: markdown.slice(0, offset) + insert + markdown.slice(offset),
+        selection: { start: base + caret, end: base + caret }, proseInput };
+    }
+    function intersectsDirected(node: PositionedNode): boolean {
+      const range = nodeRange(node);
+      if (!range || end < range.start || local > range.end) return false;
+      return !!node.data?.hProperties?.dir || !!node.children?.some(intersectsDirected);
+    }
+  }
+}
+
 /** Split active inline wrappers before inserting a block boundary. Only the
  * selected source and its crossing delimiters change; no document serialization.
  */
-export function insertVisualParagraph(markdown: string, selection: EditorSelection): EditorSnapshot {
+export function insertVisualParagraph(markdown: string, selection: EditorSelection, owned?: EditorSelection): EditorSnapshot | null {
+  const gap = planGapEnter(markdown, selection, owned);
+  if (gap !== undefined) return gap;
   const target = validSelection(selection, markdown.length);
   const deletions: EditorSelection[] = [];
   const closings: Array<{ at: number; text: string; depth: number }> = [];
@@ -578,33 +808,41 @@ export function insertVisualParagraph(markdown: string, selection: EditorSelecti
   return { markdown: result.markdown, selection: { start: caret, end: caret } };
 }
 
-/** Backspace joins adjacent ordinary paragraphs; protected/heading/list/code
- * boundaries remain governed by their own editing controls.
- */
-export function joinVisualParagraph(markdown: string, selection: EditorSelection): EditorSnapshot | null {
+/** At a source-backed empty field, both keys act on the adjacent visible
+ * boundary. Only Backspace also joins two populated paragraphs. */
+export function joinVisualParagraph(markdown: string, selection: EditorSelection,
+  direction: "backward" | "forward" = "backward", owned?: EditorSelection): EditorSnapshot | null {
   if (selection.start !== selection.end) return null;
-  for (const segment of segmentTechnicalMarkdown(markdown)) {
-    if (segment.kind === "spoiler") {
-      const local = { start: selection.start - segment.bodyStart, end: selection.end - segment.bodyStart };
-      if (local.start < 0 || local.end > segment.body.length) continue;
-      const joined = joinVisualParagraph(segment.body, local);
-      if (joined) return { markdown: markdown.slice(0, segment.bodyStart) + joined.markdown
-        + markdown.slice(segment.bodyStart + segment.body.length),
-        selection: { start: segment.bodyStart + joined.selection.start, end: segment.bodyStart + joined.selection.end } };
-      continue;
-    }
-    if (segment.kind !== "prose") continue;
+  for (const segment of proseSurfaces(markdown)) {
+    const base = segment.start, local = selection.start - base;
+    if (local < 0 || local > segment.source.length) continue;
     const root = parseForumMarkdown(segment.source) as PositionedNode;
-    const blocks = [...(root.children ?? [])];
-    if (selection.start === markdown.length && /\n[ \t\r]*\n$/u.test(segment.source)) {
-      const offset = segment.source.length;
-      blocks.push({ type: "paragraph", children: [{ type: "text",
-        position: { start: { offset }, end: { offset } } }],
-        position: { start: { offset }, end: { offset } } });
-    }
+    const blocks = visibleProseBlocks(segment.source, root.children ?? [], base + segment.source.length === markdown.length, segment.afterTable);
     for (let index = 1; index < blocks.length; index++) {
-      const current = blocks[index]!;
-      const previous = blocks[index - 1]!;
+      const rightBlock = blocks[index]!, leftBlock = blocks[index - 1]!;
+      if ("slot" in leftBlock || "slot" in rightBlock) {
+        let leftNode = "slot" in leftBlock ? undefined : leftBlock.node;
+        // A gap after a quote belongs to the surrounding document, not its
+        // quoted contents. Only use the final editable quoted paragraph as a
+        // caret target; never join through the quote's source marker.
+        while (leftNode?.type === "blockquote" && "slot" in rightBlock) leftNode = leftNode.children?.at(-1);
+        const leftEnd = "slot" in leftBlock ? leftBlock.slot.end : leftNode
+          ? paragraphTextEdge(segment.source, leftNode, "end", owned, base, true) : undefined;
+        const rightStart = "slot" in rightBlock ? rightBlock.slot.start : paragraphTextEdge(segment.source, rightBlock.node, "start", owned, base, true);
+        if (leftEnd === undefined || rightStart === undefined || local !== (direction === "backward" ? rightStart : leftEnd)) continue;
+        // Between two slots, combine their input on one still-editable row.
+        // Otherwise use the same slot boundary computed by the renderer.
+        const ranges = "slot" in rightBlock ? ("slot" in leftBlock ? rightBlock.slot.leading : rightBlock.slot.collapse)
+          : "slot" in leftBlock ? leftBlock.slot.collapse : [];
+        const removals = ranges.map(({ start, end }) => ({ start: base + start, end: base + end }));
+        const result = applySourceEditPlan(markdown, removals, new Map());
+        const seam = "slot" in leftBlock && !("slot" in rightBlock) ? rightStart : leftEnd;
+        const caret = result.mapOffset(base + seam, false);
+        return { markdown: result.markdown, selection: { start: caret, end: caret },
+          proseInput: owned && { start: result.mapOffset(owned.start, false), end: result.mapOffset(owned.end, false) } };
+      }
+      if (direction === "forward") continue;
+      const current = rightBlock.node, previous = leftBlock.node;
       if (current.type !== "paragraph" || previous.type !== "paragraph") continue;
       let first = current;
       while (first.children?.length) first = first.children[0]!;
@@ -613,10 +851,10 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
       const currentRange = nodeRange(current);
       const previousRange = nodeRange(previous);
       if (first.type !== "text" || visibleStart === undefined || !currentRange || !previousRange
-        || selection.start !== segment.span.start + visibleStart) continue;
-      const start = segment.span.start + previousRange.end;
+        || selection.start !== base + visibleStart) continue;
+      const start = base + previousRange.end;
       const currentStart = includeVisualWhitespace(segment.source, currentRange).start;
-      const end = segment.span.start + currentStart;
+      const end = base + currentStart;
       const gap = markdown.slice(start, end);
       if (!/^[ \t\r\n]*\n[ \t\r\n]*$/u.test(gap)) continue;
       // Keep spaces belonging to either paragraph; delete only their separator.
@@ -628,12 +866,12 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
         // A join retains the preceding paragraph and its explicit block style.
         // Move its marker to the new terminal position, replacing a right-side
         // marker so neither becomes literal text inside the merged paragraph.
-        removals.push({ start: segment.span.start + previousDirection.start,
-          end: segment.span.start + previousDirection.end });
+        removals.push({ start: base + previousDirection.start,
+          end: base + previousDirection.end });
         const currentDirection = paragraphDirectionSuffix(segment.source, current);
-        if (currentDirection) removals.push({ start: segment.span.start + currentDirection.start,
-          end: segment.span.start + currentDirection.end });
-        insertions.set(segment.span.start + currentRange.end, previousDirection.source);
+        if (currentDirection) removals.push({ start: base + currentDirection.start,
+          end: base + currentDirection.end });
+        insertions.set(base + currentRange.end, previousDirection.source);
       }
       const rewrites = new Map<number, string>();
       // Underscores cannot delimit emphasis inside a word after joining. Keep
@@ -645,7 +883,7 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
           if (!delimiter) break;
           if (/^_{1,2}$/u.test(delimiter.open.text)) {
             for (const range of [delimiter.open, delimiter.close]) {
-              for (let at = range.start; at < range.end; at++) rewrites.set(segment.span.start + at, "*");
+              for (let at = range.start; at < range.end; at++) rewrites.set(base + at, "*");
             }
           }
           node = side === "left" ? node.children?.at(-1) : node.children?.[0];
@@ -664,10 +902,10 @@ export function joinVisualParagraph(markdown: string, selection: EditorSelection
           || rightDelimiter.open.start !== rightStart
           || canonicalEmphasisDelimiter(leftDelimiter.open.text) !== canonicalEmphasisDelimiter(rightDelimiter.open.text)
           || canonicalEmphasisDelimiter(leftDelimiter.close.text) !== canonicalEmphasisDelimiter(rightDelimiter.close.text)) break;
-        removals.push({ start: segment.span.start + leftDelimiter.close.start,
-          end: segment.span.start + leftDelimiter.close.end });
-        removals.push({ start: segment.span.start + rightDelimiter.open.start,
-          end: segment.span.start + rightDelimiter.open.end });
+        removals.push({ start: base + leftDelimiter.close.start,
+          end: base + leftDelimiter.close.end });
+        removals.push({ start: base + rightDelimiter.open.start,
+          end: base + rightDelimiter.open.end });
         leftEnd = leftDelimiter.close.start;
         rightStart = rightDelimiter.open.end;
         left = left.children?.at(-1);
@@ -998,7 +1236,10 @@ export function editableVisualTextRanges(markdown: string, owned?: EditorSelecti
   // Markdown parsers omit whitespace-only paragraphs. The visual surface still
   // exposes this range so native typing can continue after an initial space.
   if (/^[\t ]+$/u.test(markdown)) return [{ start: 0, end: markdown.length }];
-  const root = parseForumMarkdown(markdown) as PositionedNode;
+  return visualTextNodeRanges(markdown, parseForumMarkdown(markdown) as PositionedNode, owned, base);
+}
+
+function visualTextNodeRanges(markdown: string, root: PositionedNode, owned: EditorSelection | undefined, base: number) {
   const ranges: EditorSelection[] = [];
   function visit(node: PositionedNode): void {
     if (node.type === "text") {
@@ -1011,8 +1252,7 @@ export function editableVisualTextRanges(markdown: string, owned?: EditorSelecti
     }
     // Link labels are editable only for explicit [label](target) links.
     if (node.type === "link") {
-      const start = node.position?.start.offset;
-      if (start !== undefined && markdown[start] === "[") {
+      if (hasEditableLinkLabel(markdown, node)) {
         for (const child of node.children ?? []) visit(child);
       }
       return;
@@ -1043,6 +1283,10 @@ export function includeVisualWhitespace(markdown: string, range: EditorSelection
   return { start, end };
 }
 
+export function hasTrailingProseSeparator(markdown: string): boolean {
+  return /(?:\r?\n){2}$/u.test(markdown);
+}
+
 /**
  * A visual text edit is permitted only inside a single parsed text leaf.
  * null means the visual surface must offer switching to Markdown mode instead.
@@ -1059,26 +1303,26 @@ export function editVisualText(
     start < 0 || end < start || end > markdown.length) return null;
   const scope = spoilerEditScope(markdown, range);
   if (scope === false) return null;
+  const ordinary = ordinaryProseInput(markdown, range, history.current.proseInput);
   let separator = "";
-  let spoilerInput: EditorSelection | undefined;
   if (scope) {
-    const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.spoilerInput);
-    if (slot) {
-      if (start !== slot.start || end !== slot.end) return null;
-    } else if (!editableVisualTextRanges(scope.source, history.current.spoilerInput, scope.start)
-      .some(span => start >= scope.start + span.start && end <= scope.start + span.end)) return null;
+    if (!ordinary) {
+      const slot = spoilerBlankLeaf(scope.source, scope.start, history.current.proseInput);
+      if (slot ? start !== slot.start || end !== slot.end
+        : !editableVisualTextRanges(scope.source, history.current.proseInput, scope.start)
+          .some(span => start >= scope.start + span.start && end <= scope.start + span.end)) return null;
+    }
     // Never consume the blank source tail or the line ending before the closer.
     if (end === scope.start + scope.source.length && replacement && !replacement.endsWith("\n")) separator = scope.eol;
-    if (/[\t ]$/u.test(replacement)) {
-      spoilerInput = { start, end: start + replacement.length };
-    }
-  } else if (markdown.length !== 0 && !(start === markdown.length && end === start && markdown.endsWith("\n\n")) && !editableVisualTextRanges(markdown)
+  } else if (!ordinary && markdown.length !== 0 && !(start === markdown.length && end === start && hasTrailingProseSeparator(markdown)) && !editableVisualTextRanges(markdown)
     .some((span) => start >= span.start && end <= span.end)) return null;
+  const proseInput = (scope || ordinary) && /[\t ]$/u.test(replacement)
+    ? { start, end: start + replacement.length } : undefined;
   const next = markdown.slice(0, start) + replacement + separator + markdown.slice(end);
   const cursor = start + replacement.length;
   const before = history.current.selection.start >= start && history.current.selection.end <= end
     ? history.current.selection
     : range;
   return recordEditorEdit(history, next, before, selectionAfter ?? { start: cursor, end: cursor },
-    history.current.excludedAttachments, spoilerInput);
+    history.current.excludedAttachments, proseInput);
 }

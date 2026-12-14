@@ -26,6 +26,8 @@ type UploadEntry = {
     retrySourceBlocked?: boolean;
     publishedUrl: string | null;
 };
+export type AddInlineImage = (id: string, name: string) => void;
+
 interface Props {
     ownerId: string | null;
     contextKey?: string;
@@ -38,7 +40,7 @@ interface Props {
         byteSize: number;
         detectedType: string;
     }[];
-    insertImage(id: string, name: string): void;
+    insertImageBatch(admit: (add: AddInlineImage) => void): void;
     excludedAttachments?: readonly string[];
     removeImage(id: string, recoverable: boolean): void;
     replaceImage(oldId: string, newId: string): boolean;
@@ -136,13 +138,13 @@ function likelySecretFile(name: string): boolean {
     const lower = name.trim().toLowerCase();
     return lower === ".env" || lower.startsWith(".env.");
 }
-export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUploads = true, publishedAttachments = [], excludedAttachments, insertImage, removeImage, replaceImage }: Props) {
+export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUploads = true, publishedAttachments = [], excludedAttachments, insertImageBatch, removeImage, replaceImage }: Props) {
     const { t, i18n } = useTranslation("common");
     const [draftId, setOperationId] = useState("");
     const [entries, setEntries] = useState<UploadEntry[]>([]);
     const [publicationWarning, setPublicationWarning] = useState(false);
-    const callbacksRef = useRef({ insertImage, removeImage, replaceImage });
-    callbacksRef.current = { insertImage, removeImage, replaceImage };
+    const callbacksRef = useRef({ insertImageBatch, removeImage, replaceImage });
+    callbacksRef.current = { insertImageBatch, removeImage, replaceImage };
     const identity = JSON.stringify([ownerId, contextKey, draftId]);
     const identityRef = useRef(identity);
     identityRef.current = identity;
@@ -263,7 +265,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         setEntries(current => current.map(entry => entry.publishedUrl === null && entry.draftId === operationId
             ? { ...entry, status: "error", progress: null, error: "gone" } : entry));
     }
-    function startUpload(file: File, stableId: string = crypto.randomUUID(), replaceId?: string, operationId = draftId) {
+    function startUpload(file: File, stableId: string = crypto.randomUUID(), replaceId?: string, operationId = draftId, addInline?: AddInlineImage) {
         if (!canAdd)
             return;
         const namedFile = file.name.trim() ? file : new File([file], fallbackClipboardName(file), { type: file.type });
@@ -279,7 +281,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         }
         setPublicationWarning(false);
         if (!replaceId && namedFile.type.startsWith("image/"))
-            callbacksRef.current.insertImage(stableId, namedFile.name);
+            addInline?.(stableId, namedFile.name);
         const request = new XMLHttpRequest();
         const requests = requestsRef.current;
         requests.set(stableId, request);
@@ -328,7 +330,9 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     function addFiles(files: FileList | readonly File[]) {
         if (!canAdd) return;
         const operationId = retiredOperationRef.current === draftId && files.length ? freshOperation() : draftId;
-        for (const file of Array.from(files)) startUpload(file, undefined, undefined, operationId);
+        callbacksRef.current.insertImageBatch(add => {
+            for (const file of Array.from(files)) startUpload(file, undefined, undefined, operationId, add);
+        });
     }
     function retry(entry: UploadEntry) {
         if (!entry.file || !canAdd) return;

@@ -891,10 +891,19 @@ select {
 }
 
 .forum-code-actions button:hover,
-.forum-code-actions button:focus-visible,
 .forum-code-actions button[aria-pressed="true"] {
   border-color: var(--color-accent);
   color: var(--color-accent-hover);
+}
+
+/* Pressed and keyboard focus must remain distinguishable independently. */
+.forum-code-actions button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px 0 currentColor;
+}
+
+.forum-code-actions button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 .forum-code-feedback {
@@ -9352,6 +9361,7 @@ a.topic-tag:focus-visible {
   white-space: pre-wrap;
   cursor: text;
 }
+.home-shell .markdown-editor-visual [data-visual-gap="true"],
 .home-shell .markdown-editor-visual details.forum-markdown-spoiler [data-visual-blank] {
   display: inline-block;
   min-inline-size: 2ch;

@@ -1,3 +1,4 @@
+import { isEditorCompositionKey } from "./editor-keyboard";
 import {
   forwardRef,
   useEffect,
@@ -39,15 +40,14 @@ import { mentionTokenAtCaret, mentionProfileLink, type MentionToken } from "./me
 import { forumProfilePath } from "./paths";
 import {
   VisualMarkdownEditor,
-  escapeVisualMarkdownText,
   restoreVisualDomSelection,
   visualDomSelection,
 } from "./visual-markdown-editor";
-import { addTableDimension, spreadsheetToMarkdown, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
+import { addTableDimension, validTableCellSourceEdit, type TableCellAddress, type MarkdownTable } from "./technical-markdown";
 import { TableCellSourceDialog } from "./visual-table-cell";
 import { useHeaderAuthUser, useHeaderAuthSessionStamp } from "../auth/auth-controls";
-import { clipboardPlainToMarkdown } from "./clipboard-markdown";
-import { useEditorAttachments } from "./editor-attachments";
+import { technicalClipboardTail, clipboardPlainToMarkdown } from "./clipboard-markdown";
+import { useEditorAttachments, type AddInlineImage } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 
 export interface MarkdownEditorHandle {
@@ -143,10 +143,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       query.addEventListener("change", update);
       return () => query.removeEventListener("change", update);
     }, []);
-    const [pasteNotice, setPasteNotice] = useState<"error" | "fallback" | null>(null);
+    const [pasteNotice, setPasteNotice] = useState<"error" | "fallback" | "caption" | null>(null);
     const disabledRef = useRef(disabled);
     useLayoutEffect(() => { disabledRef.current = disabled; }, [disabled]);
+    const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    const editingDisabled = disabled || mode === "preview";
     const [findOpen, setFindOpen] = useState(false);
+    const findInputRef = useRef<HTMLInputElement>(null);
+    const findReturnRef = useRef<HTMLElement | null>(null);
     const [findText, setFindText] = useState("");
     const [replaceText, setReplaceText] = useState("");
     const [mentionToken, setMentionToken] = useState<MentionToken | null>(null);
@@ -185,6 +189,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       authoringModeRef.current = next;
       setAuthoringMode(next);
       setMode("write");
+      findReturnRef.current = null;
+      setFindOpen(false);
       visualSelectionRef.current = null;
       visualSelectionKnownRef.current = false;
       if (accountId && persist) writeEditorPreference(accountId, "mode", next);
@@ -240,24 +246,36 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     // Source insertion is synchronous with the paste/picker action. The stable
     // ID is inert Markdown until a verified attachment is present in this scope.
-    function insertImage(id: string, fileName: string) {
-      const source = historyRef.current.current.markdown;
-      const selection = sourceSelection() ?? historyRef.current.current.selection;
-      const start = Math.min(source.length, Math.max(0, selection.start));
-      const end = Math.min(source.length, Math.max(start, selection.end));
-      const alt = fileName.replaceAll("\\", " ").replaceAll("[", " ").replaceAll("]", " ").replace(/[\r\n]/gu, " ").slice(0, 160);
-      const token = `![${alt}](vico-attachment:${id})`;
-      const next = source.slice(0, start) + token + source.slice(end);
-      const after = { start: start + token.length, end: start + token.length };
-      historyRef.current = recordEditorEdit(historyRef.current, next, { start, end }, after);
+    function insertImageBatch(admit: (add: AddInlineImage) => void) {
+      // The upload layer owns admission. The editor owns source/selection for
+      // this synchronous gesture only; later XHR callbacks cannot move it.
+      const initial = historyRef.current;
+      let history = initial;
+      admit((id, fileName) => {
+        const source = history.current.markdown;
+        let selection = history.current.selection;
+        if (history === initial) {
+          if (value !== source || authoringMode !== authoringModeRef.current || previousScopeRef.current !== editorScope) return;
+          if (authoringMode === "advanced") {
+            if (!textareaRef.current || textareaRef.current.value !== textareaMarkdown(source)) return;
+            selection = textareaSourceSelection(source);
+          } else selection = sourceSelection() ?? selection;
+        }
+        const alt = fileName.replaceAll("\\", " ").replaceAll("[", " ").replaceAll("]", " ").replace(/[\r\n]/gu, " ").slice(0, 160);
+        const token = `![${alt}](vico-attachment:${id})`;
+        const caret = selection.start + token.length;
+        history = recordEditorEdit(history, source.slice(0, selection.start) + token + source.slice(selection.end),
+          selection, { start: caret, end: caret });
+      });
+      if (history === initial || historyRef.current !== initial) return;
+      historyRef.current = history;
+      const after = history.current.selection;
       if (authoringMode === "simple") {
         visualSelectionRef.current = after;
         visualSelectionKnownRef.current = true;
         pendingVisualSelectionRef.current = after;
-      } else {
-        pendingSelectionRef.current = after;
-      }
-      setSnapshot(historyRef.current.current);
+      } else pendingSelectionRef.current = after;
+      setSnapshot(history.current);
     }
 
     function removeImage(id: string, recoverable: boolean) {
@@ -318,11 +336,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const attachments = useEditorAttachments({
       ownerId: accountId,
       contextKey: accountId ? editorContextKey : undefined,
-      disabled: disabled || publicationPending,
+      disabled: editingDisabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
       publishedAttachments: existingInlineAttachments,
       excludedAttachments,
-      insertImage,
+      insertImageBatch,
       removeImage,
       replaceImage,
     });
@@ -431,7 +449,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       const pending = pendingSelectionRef.current;
       if (pending?.retry && pending.retry.owner === textarea && document.activeElement !== textarea
         && pending.retry.snapshot === historyRef.current.current && pending.retry.snapshot.markdown === source) {
-        return { start: pending.start, end: pending.end };
+        return { start: pending.start, end: pending.end,
+          ...(pending.start < pending.end && pending.retry.direction === "backward" ? { direction: "backward" as const } : {}) };
       }
       const displayedLength = textareaMarkdown(source).length;
       const start = textarea?.selectionStart ?? displayedLength;
@@ -439,6 +458,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       return {
         start: textareaOffsetToSourceOffset(source, start),
         end: textareaOffsetToSourceOffset(source, end),
+        ...(start < end && textarea?.selectionDirection === "backward" ? { direction: "backward" as const } : {}),
       };
     }
 
@@ -459,12 +479,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       nextValue: string,
       beforeOverride?: EditorSelection | null,
       afterOverride?: EditorSelection,
-      spoilerInput?: EditorSelection,
+      proseInput?: EditorSelection,
     ) {
       const before = beforeOverride ?? sourceSelection() ?? historyRef.current.current.selection;
       const after = afterOverride ?? pendingSelectionRef.current ?? before;
       historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after,
-        historyRef.current.current.excludedAttachments, spoilerInput);
+        historyRef.current.current.excludedAttachments, proseInput);
       if (authoringMode === "simple") {
         pendingVisualSelectionRef.current = after;
         pendingSelectionRef.current = null;
@@ -480,25 +500,29 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       const selection = sourceSelection();
       if (!selection) return;
       const input = authoringMode === "simple" && visualSelectionKnownRef.current
-        ? snapshot.spoilerInput : undefined;
+        ? snapshot.proseInput : undefined;
       const changed = setParagraphDirection(value, selection, direction, input);
       if (changed && changed.markdown !== value) {
-        commitSource(changed.markdown, selection, changed.selection, changed.spoilerInput);
+        commitSource(changed.markdown, selection, changed.selection, changed.proseInput);
       }
     }
 
-    function commitTextareaValue(nextDisplayedValue: string, selectionStart: number, selectionEnd: number) {
+    function commitTextareaValue(
+      nextDisplayedValue: string, selectionStart: number, selectionEnd: number, direction: HTMLTextAreaElement["selectionDirection"],
+    ) {
       const before = historyRef.current.current.selection;
       const nextValue = applyTextareaEdit(value, nextDisplayedValue);
       const after = {
         start: textareaOffsetToSourceOffset(nextValue, selectionStart),
         end: textareaOffsetToSourceOffset(nextValue, selectionEnd),
+        ...(selectionStart < selectionEnd && direction === "backward" ? { direction: "backward" as const } : {}),
       };
       historyRef.current = recordEditorEdit(historyRef.current, nextValue, before, after);
       setSnapshot(historyRef.current.current);
     }
 
     function travelHistory(direction: "undo" | "redo") {
+      if (editingDisabled) return;
       const next = direction === "undo"
         ? undoEditorEdit(historyRef.current)
         : redoEditorEdit(historyRef.current);
@@ -517,12 +541,35 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         pendingSelectionRef.current = next.current.selection;
         pendingVisualSelectionRef.current = null;
       }
-      if (mode === "preview") setMode("write");
       setExcludedAttachments(next.current.excludedAttachments);
       setSnapshot(historyRef.current.current);
     }
     const [codeLanguage, setCodeLanguage] = useState("");
-    const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    useLayoutEffect(() => {
+      if (findOpen && authoringMode === "advanced" && mode !== "preview" && !disabled) {
+        findInputRef.current?.focus({ preventScroll: true });
+      }
+    }, [findOpen, authoringMode, mode, disabled]);
+
+    function openFind(opener: HTMLElement | null) {
+      if (disabled || mode === "preview" || authoringMode !== "advanced") return;
+      if (findOpen) {
+        findInputRef.current?.focus({ preventScroll: true });
+        return;
+      }
+      findReturnRef.current = opener;
+      setFindOpen(true);
+    }
+
+    function closeFind() {
+      const opener = findReturnRef.current;
+      findReturnRef.current = null;
+      setFindOpen(false);
+      const target = opener?.isConnected && opener.getClientRects().length > 0 && !opener.matches(":disabled")
+        ? opener : textareaRef.current;
+      if (mode !== "preview") target?.focus({ preventScroll: true });
+    }
+
     useLayoutEffect(() => {
       setCellSource(null);
       cellFocus.current = null;
@@ -581,19 +628,21 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function updateVisualText(
       range: EditorSelection,
-      text: string,
+      source: string,
       selectionAfter?: EditorSelection,
+      restoreAfterProjection = false,
     ) {
       const next = editVisualText(
         historyRef.current,
         range,
-        escapeVisualMarkdownText(text),
+        source,
         selectionAfter,
       );
       if (!next) { switchAuthoring("advanced"); return; }
       historyRef.current = next;
       visualSelectionRef.current = next.current.selection;
       visualSelectionKnownRef.current = true;
+      if (restoreAfterProjection) pendingVisualSelectionRef.current = next.current.selection;
       setSnapshot(historyRef.current.current);
     }
 
@@ -601,10 +650,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       range: EditorSelection,
       replacement: string,
       historyBefore: EditorSelection = range,
+      inputOffset = replacement.length,
     ) {
-      if (range.start < 0 || range.end > value.length || range.end < range.start) return;
+      if (range.start < 0 || range.end > value.length || range.end < range.start) return false;
       const next = value.slice(0, range.start) + replacement + value.slice(range.end);
-      const after = { start: range.start + replacement.length, end: range.start + replacement.length };
+      const after = { start: range.start + inputOffset, end: range.start + inputOffset };
       historyRef.current = recordEditorEdit(historyRef.current, next, historyBefore, after);
       if (authoringMode === "simple") {
         pendingVisualSelectionRef.current = after;
@@ -615,6 +665,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       }
       setSnapshot(historyRef.current.current);
       setPasteNotice(null);
+      return true;
     }
 
     function extendTable(table: MarkdownTable, dimension: "row" | "column") {
@@ -624,14 +675,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setSnapshot(historyRef.current.current);
     }
 
-    function pasteSpreadsheet(range: EditorSelection, text: string) {
-      const converted = spreadsheetToMarkdown(text);
-      if (!converted) {
-        replaceSourceRange(range, clipboardPlainToMarkdown(text, { markdown: value, selection: range }));
-        setPasteNotice("fallback");
-        return;
-      }
-      replaceSourceRange(range, "\n\n" + converted + "\n\n");
+    function pasteSpreadsheet(range: EditorSelection, table: string, historyBefore: EditorSelection = range) {
+      const eol = value.match(/\r?\n/u)?.[0] ?? "\n";
+      const plan = technicalClipboardTail(eol.repeat(2) + table, value.slice(range.end), eol);
+      replaceSourceRange(range, plan.source, historyBefore, plan.inputOffset);
     }
 
     function insertTechnicalBlock(text: string) {
@@ -706,7 +753,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current || publicationPending || publicationPreparingRef.current
+      if (editingDisabled || disabledRef.current || publicationPending || publicationPreparingRef.current
         || historyRef.current.current.markdown !== value) return;
       const generation = asyncGeneration.current;
       const attempt = ++clipboardGeneration.current;
@@ -778,8 +825,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       replaceSourceRange({ start: 0, end: value.length }, value.split(findText).join(replaceText));
     }
 
-    function applyVisualStructureEdit(next: { markdown: string; selection: EditorSelection }, before: EditorSelection) {
-      historyRef.current = recordEditorEdit(historyRef.current, next.markdown, before, next.selection);
+    function applyVisualStructureEdit(next: EditorSnapshot, before: EditorSelection) {
+      historyRef.current = recordEditorEdit(historyRef.current, next.markdown, before, next.selection,
+        historyRef.current.current.excludedAttachments, next.proseInput);
       pendingVisualSelectionRef.current = next.selection;
       visualSelectionRef.current = next.selection;
       visualSelectionKnownRef.current = true;
@@ -787,12 +835,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       setPasteNotice(null);
     }
 
-    function insertVisualParagraph(selection: EditorSelection) {
-      applyVisualStructureEdit(splitVisualParagraph(value, selection), selection);
+    function insertVisualParagraph(selection: EditorSelection | null) {
+      const next = selection && splitVisualParagraph(value, selection, snapshot.proseInput);
+      if (!selection || !next) { switchAuthoring("advanced", selection ?? undefined, false); return; }
+      if (next.markdown === value) { restoreVisualSelection(next.selection); return; }
+      applyVisualStructureEdit(next, selection);
     }
 
-    function backspaceVisualParagraph(selection: EditorSelection): boolean {
-      const next = joinVisualParagraph(value, selection);
+    function joinParagraph(selection: EditorSelection, direction: "backward" | "forward"): boolean {
+      const next = joinVisualParagraph(value, selection, direction, snapshot.proseInput);
       if (!next) return false;
       applyVisualStructureEdit(next, selection);
       return true;
@@ -828,6 +879,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       textarea.setSelectionRange(
         sourceOffsetToTextareaOffset(value, pending.start),
         sourceOffsetToTextareaOffset(value, pending.end),
+        pending.direction,
       );
       pendingSelectionRef.current = null;
     }, [mode, value, authoringMode, editorScope, sessionStamp, defaultValue, initialPublishedRevisionId, disabled, publicationPending]);
@@ -995,6 +1047,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             textarea.setSelectionRange(
               sourceOffsetToTextareaOffset(value, selection.start),
               sourceOffsetToTextareaOffset(value, selection.end),
+              selection.direction,
             );
             pendingSelectionRef.current = null;
           }
@@ -1015,27 +1068,27 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }), [mode, value, authoringMode, attachments]);
 
     const basicTools = (<>
-      <button type="button" disabled={disabled} aria-label={t("editorBold")} title={t("editorBold")}
+      <button type="button" disabled={editingDisabled} aria-label={t("editorBold")} title={t("editorBold")}
           onClick={() => replaceSelection("**", "**", 2)}><strong>B</strong></button>
-        <button type="button" disabled={disabled} aria-label={t("editorItalic")} title={t("editorItalic")}
+        <button type="button" disabled={editingDisabled} aria-label={t("editorItalic")} title={t("editorItalic")}
           onClick={() => replaceSelection("_", "_", 1)}><em>I</em></button>
     </>);
     const secondaryTools = (<>
-      <button type="button" disabled={disabled} aria-label={t("editorStrike")} title={t("editorStrike")}
+      <button type="button" disabled={editingDisabled} aria-label={t("editorStrike")} title={t("editorStrike")}
           onClick={() => replaceSelection("~~", "~~", 2)}><s>S</s></button>
-        <button type="button" disabled={disabled} aria-label={t("editorLink")} title={t("editorLink")}
+        <button type="button" disabled={editingDisabled} aria-label={t("editorLink")} title={t("editorLink")}
           onClick={insertLink}>↗</button>
-        <button type="button" disabled={disabled} aria-label={t("editorBulletedList")} title={t("editorBulletedList")}
+        <button type="button" disabled={editingDisabled} aria-label={t("editorBulletedList")} title={t("editorBulletedList")}
           onClick={() => prefixSelectedLines(() => "- ")}>•</button>
-        <button type="button" disabled={disabled} aria-label={t("editorNumberedList")} title={t("editorNumberedList")}
+        <button type="button" disabled={editingDisabled} aria-label={t("editorNumberedList")} title={t("editorNumberedList")}
           onClick={() => prefixSelectedLines((index) => String(index + 1) + ". ")}>1.</button>
-        <button type="button" disabled={disabled} aria-label={t("editorQuote")} title={t("editorQuote")}
+        <button type="button" disabled={editingDisabled} aria-label={t("editorQuote")} title={t("editorQuote")}
           onClick={() => prefixSelectedLines(() => "> ")}>❞</button>
         <details className="markdown-editor-extra-menu">
           <summary aria-label={t("editorEmoji")}>☺</summary>
           <div className="markdown-editor-extra-options">
             {["😀", "🙂", "👍", "❤️"].map((emoji) =>
-              <button type="button" key={emoji} disabled={disabled} onClick={() => replaceSelection(emoji, "", emoji.length)}
+              <button type="button" key={emoji} disabled={editingDisabled} onClick={() => replaceSelection(emoji, "", emoji.length)}
                 aria-label={emoji}>{emoji}</button>,
             )}
           </div>
@@ -1043,15 +1096,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     </>);
     // Touch code controls reuse the same fenced-code Tab/Shift+Tab implementation.
     const compactCodeTools = (<>
-      <button type="button" disabled={disabled} title={t("editorCodeIndent")} aria-label={t("editorCodeIndent")}
+      <button type="button" disabled={editingDisabled} title={t("editorCodeIndent")} aria-label={t("editorCodeIndent")}
         onClick={() => { if (codeKey("Tab", false)) textareaRef.current?.focus(); }}>⇥</button>
-      <button type="button" disabled={disabled} title={t("editorCodeOutdent")} aria-label={t("editorCodeOutdent")}
+      <button type="button" disabled={editingDisabled} title={t("editorCodeOutdent")} aria-label={t("editorCodeOutdent")}
         onClick={() => { if (codeKey("Tab", true)) textareaRef.current?.focus(); }}>⇤</button>
     </>);
     const commonTools = (<>
       <div className="markdown-editor-tool-group">
-        <button type="button" disabled={disabled} title={t("editorUndo")} aria-label={t("editorUndo")} onClick={() => travelHistory("undo")}>↶</button>
-        <button type="button" disabled={disabled} title={t("editorRedo")} aria-label={t("editorRedo")} onClick={() => travelHistory("redo")}>↷</button>
+        <button type="button" disabled={editingDisabled} title={t("editorUndo")} aria-label={t("editorUndo")} onClick={() => travelHistory("undo")}>↶</button>
+        <button type="button" disabled={editingDisabled} title={t("editorRedo")} aria-label={t("editorRedo")} onClick={() => travelHistory("redo")}>↷</button>
       </div>
       <div className="markdown-editor-tool-group">
         {compactToolbar && authoringMode === "advanced" ? compactCodeTools : basicTools}
@@ -1071,6 +1124,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         onDrop={attachments.handleDrop}
         onPasteCapture={attachments.handlePaste}
         onKeyDownCapture={(event) => {
+          if (isEditorCompositionKey(event.nativeEvent)) return;
+          if (event.key === "Escape" && findOpen && event.target instanceof Element
+            && event.target.closest(".markdown-editor-find")) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeFind();
+            return;
+          }
           if (event.key === "Escape" && fullScreen) setFullScreen(false);
           if (fullScreen && event.key === "Tab") {
             const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -1085,7 +1146,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
             }
           }
           if (disabled || publicationPending) return;
-          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+          const auxiliaryInput = event.target instanceof Element
+            && !!event.target.closest(".markdown-editor-find, .markdown-editor-language");
+          if (!auxiliaryInput && event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             const form = editorRef.current?.closest("form");
             if (!form || !publicationReady) return;
@@ -1099,6 +1162,17 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           }
           if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
           const key = event.key.toLowerCase();
+          if (mode === "preview") {
+            if (["b", "i", "k", "z", "y"].includes(key)) event.preventDefault();
+            return;
+          }
+          if (key === "f" && !event.shiftKey && authoringMode === "advanced") {
+            event.preventDefault();
+            openFind(event.target instanceof HTMLElement ? event.target : textareaRef.current);
+            return;
+          }
+          // Toolbar inputs have their own native editing/Undo and no publication form owner.
+          if (auxiliaryInput) return;
           if (key === "b" || key === "i" || key === "k") {
             event.preventDefault();
             if (key === "b") replaceSelection("**", "**", 2);
@@ -1131,19 +1205,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                     {authoringMode === "advanced" ? basicTools : null}
                     {secondaryTools}
                   </div> : null}
-                  <button type="button" disabled={disabled} onClick={() => prefixSelectedLines(() => "## ")}>H2</button>
-                  <button type="button" disabled={disabled} onClick={() => prefixSelectedLines(() => "### ")}>H3</button>
-                  <button type="button" disabled={disabled} onClick={() => insertBlockAfterSelection("---")}>—</button>
-                  <button type="button" disabled={disabled} aria-label={t("editorSpoiler")}
+                  <button type="button" disabled={editingDisabled} onClick={() => prefixSelectedLines(() => "## ")}>H2</button>
+                  <button type="button" disabled={editingDisabled} onClick={() => prefixSelectedLines(() => "### ")}>H3</button>
+                  <button type="button" disabled={editingDisabled} onClick={() => insertBlockAfterSelection("---")}>—</button>
+                  <button type="button" disabled={editingDisabled} aria-label={t("editorSpoiler")}
                     onClick={() => insertBlockAfterSelection(":::spoiler\n\n:::")}>{t("editorSpoiler")}</button>
-                  <button type="button" disabled={disabled} aria-label={t("editorTable")}
+                  <button type="button" disabled={editingDisabled} aria-label={t("editorTable")}
                     onClick={() => insertBlockAfterSelection("|  |  |\n| --- | --- |\n|  |  |")}>{t("editorTable")}</button>
-                  <button type="button" disabled={disabled} aria-label={t("editorClearFormatting")}
+                  <button type="button" disabled={editingDisabled} aria-label={t("editorClearFormatting")}
                     onClick={clearInlineFormatting}>{t("editorClearFormatting")}</button>
                   <div role="group" aria-label={t("editorTextDirection")} className="markdown-editor-direction">
                     <span>{t("editorTextDirection")}</span>
                     {(["auto", "ltr", "rtl"] as const).map((direction) => (
-                      <button type="button" key={direction} disabled={disabled}
+                      <button type="button" key={direction} disabled={editingDisabled}
                         aria-label={t(direction === "auto" ? "editorDirectionAuto" : direction === "ltr" ? "editorDirectionLTR" : "editorDirectionRTL")}
                         onClick={() => changeParagraphDirection(direction)}>
                         {t(direction === "auto" ? "editorDirectionAuto" : direction === "ltr" ? "editorDirectionLTR" : "editorDirectionRTL")}
@@ -1156,7 +1230,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                       setSpellCheckPreference(enabled);
                       if (accountId) writeEditorPreference(accountId, "spellcheck", enabled);
                     }} />{t("editorSpellcheck")}</label>
-                  <button type="button" disabled={disabled} aria-label={t("editorPastePlain")}
+                  <button type="button" disabled={editingDisabled} aria-label={t("editorPastePlain")}
                     onClick={() => void pasteFromClipboard("plain")}>{t("editorPastePlain")}</button>
                   {authoringMode === "advanced" ? (
                     <>
@@ -1169,7 +1243,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                 dir="ltr"
                 value={codeLanguage}
                 maxLength={32}
-                disabled={disabled}
+                disabled={editingDisabled}
                 inputMode="text"
                 autoComplete="off"
                 spellCheck={false}
@@ -1178,18 +1252,18 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               />
             </label>
 
-                      <button type="button" disabled={disabled} aria-label={t("editorInlineCode")} onClick={() => {
+                      <button type="button" disabled={editingDisabled} aria-label={t("editorInlineCode")} onClick={() => {
                         const selection = sourceSelection();
                         if (!selection) return;
                         const { prefix, suffix } = inlineCodeAffixes(value.slice(selection.start, selection.end));
                         replaceSelection(prefix, suffix, prefix.length);
                       }}>{t("editorInlineCode")}</button>
-                      <button type="button" disabled={disabled} aria-label={t("editorCodeBlock")}
+                      <button type="button" disabled={editingDisabled} aria-label={t("editorCodeBlock")}
                         onClick={insertFencedCodeBlock}>{t("editorCodeBlock")}</button>
-                      <button type="button" disabled={disabled} aria-label={t("editorPasteCode")}
+                      <button type="button" disabled={editingDisabled} aria-label={t("editorPasteCode")}
                         onClick={() => void pasteFromClipboard("code")}>{t("editorPasteCode")}</button>
-                      <button type="button" disabled={disabled} aria-label={t("editorFindReplace")}
-                        onClick={() => setFindOpen((open) => !open)}>{t("editorFindReplace")}</button>
+                      <button type="button" disabled={editingDisabled} aria-label={t("editorFindReplace")}
+                        onClick={(event) => findOpen ? closeFind() : openFind(event.currentTarget)}>{t("editorFindReplace")}</button>
                     </>
                   ) : null}
                 </div>
@@ -1229,19 +1303,19 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           </div>
         </div>
 
-        {authoringMode === "advanced" && findOpen ? (
+        {authoringMode === "advanced" && mode !== "preview" && findOpen ? (
           <div className="markdown-editor-find" role="group" aria-label={t("editorFindReplace")}>
-            <input form="" disabled={disabled} aria-label={t("editorFind")} value={findText} onChange={(event) => setFindText(event.target.value)} />
+            <input ref={findInputRef} form="" disabled={disabled} aria-label={t("editorFind")} value={findText} onChange={(event) => setFindText(event.target.value)} />
             <input form="" disabled={disabled} aria-label={t("editorReplacement")} value={replaceText} onChange={(event) => setReplaceText(event.target.value)} />
             <button type="button" disabled={disabled} onClick={findNext}>{t("editorFindNext")}</button>
             <button type="button" disabled={disabled} onClick={replaceAllMatches}>{t("editorReplaceAll")}</button>
-            <button type="button" onClick={() => setFindOpen(false)}>{t("profileCancel")}</button>
+            <button type="button" onClick={closeFind}>{t("profileCancel")}</button>
           </div>
         ) : null}
         <div className={"markdown-editor-workspace is-" + mode}>
           {authoringMode === "simple" && mode !== "preview" ? (
             <VisualMarkdownEditor
-              markdown={value} spoilerInput={snapshot.spoilerInput} disabled={disabled} spellCheck={spellCheck}
+              markdown={value} proseInput={snapshot.proseInput} disabled={disabled} spellCheck={spellCheck}
               onTextEdit={updateVisualText}
               onSelection={(selection) => {
                 visualSelectionKnownRef.current = true;
@@ -1251,7 +1325,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
                   ? mentionTokenAtCaret(value, selection.end) : null);
               }}
               onInsertParagraph={insertVisualParagraph}
-              onBackspaceParagraph={backspaceVisualParagraph}
+              onJoinParagraph={joinParagraph}
               onEditTechnical={(range) => switchAuthoring("advanced", range)}
               onReplaceRange={replaceSourceRange}
               onOpenCellSource={(address, origin) => {
@@ -1260,8 +1334,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               }}
               onTableDimension={extendTable}
               onPasteTable={pasteSpreadsheet}
-              onPastePlain={(range, plain) => replaceSourceRange(range,
-                clipboardPlainToMarkdown(plain, { markdown: value, selection: range }))}
+              onPastePlain={(range, plain, fallback) => {
+                const source = clipboardPlainToMarkdown(plain, { markdown: value, selection: range });
+                if (!source) { setPasteNotice("error"); return; }
+                if (replaceSourceRange(range, source) && fallback) setPasteNotice("fallback");
+              }}
+              onPasteRich={(range, source, captionAsText, inputOffset, historyBefore) => {
+                if (replaceSourceRange(range, source, historyBefore, inputOffset) && captionAsText) setPasteNotice("caption");
+              }}
               onPasteFallback={() => setPasteNotice("error")}
             />
           ) : null}
@@ -1277,16 +1357,17 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               spellCheck={spellCheck}
               aria-describedby={describedBy}
               value={textareaMarkdown(value)}
-              onChange={(event) => commitTextareaValue(
-                event.currentTarget.value,
-                event.currentTarget.selectionStart ?? event.currentTarget.value.length,
-                event.currentTarget.selectionEnd ?? event.currentTarget.selectionStart ?? event.currentTarget.value.length,
-              )}
-              onSelect={(event) => {
-                const selection = {
-                  start: textareaOffsetToSourceOffset(value, event.currentTarget.selectionStart ?? 0),
-                  end: textareaOffsetToSourceOffset(value, event.currentTarget.selectionEnd ?? 0),
-                };
+              onChange={(event) => {
+                if (editingDisabled) return;
+                commitTextareaValue(
+                  event.currentTarget.value,
+                  event.currentTarget.selectionStart ?? event.currentTarget.value.length,
+                  event.currentTarget.selectionEnd ?? event.currentTarget.selectionStart ?? event.currentTarget.value.length,
+                  event.currentTarget.selectionDirection,
+                );
+              }}
+              onSelect={() => {
+                const selection = textareaSourceSelection();
                 rememberSelection(selection);
                 setMentionToken(selection.start === selection.end
                   ? mentionTokenAtCaret(value, selection.end) : null);
@@ -1296,27 +1377,20 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
               }}
               onScroll={(event) => syncSplitScroll(event.currentTarget, previewRef.current)}
               onKeyDown={(event) => {
-                if (!disabled && !event.ctrlKey && !event.metaKey && !event.altKey && codeKey(event.key, event.shiftKey)) {
+                if (editingDisabled || isEditorCompositionKey(event.nativeEvent)) return;
+                if (!event.ctrlKey && !event.metaKey && !event.altKey && codeKey(event.key, event.shiftKey)) {
                   event.preventDefault();
                   return;
                 }
                 if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
                 const key = event.key.toLowerCase();
-                if (key === "f" && authoringMode === "advanced") {
-                  event.preventDefault();
-                  setFindOpen(true);
-                  return;
-                }
                 if (key === "z" || key === "y") {
                   event.preventDefault();
                   travelHistory(key === "y" || event.shiftKey ? "redo" : "undo");
                 }
               }}
               onBeforeInput={(event) => {
-                rememberSelection({
-                  start: textareaOffsetToSourceOffset(value, event.currentTarget.selectionStart ?? 0),
-                  end: textareaOffsetToSourceOffset(value, event.currentTarget.selectionEnd ?? 0),
-                });
+                rememberSelection(textareaSourceSelection());
                 const inputType = (event.nativeEvent as InputEvent).inputType;
                 if (inputType !== "historyUndo" && inputType !== "historyRedo") return;
                 event.preventDefault();
@@ -1344,7 +1418,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           </div>
 
           {pasteNotice ? <p className="markdown-editor-paste-warning" role="alert">
-            {t(pasteNotice === "fallback" ? "editorPastePlainFallback" : "editorPasteTableWarning")}
+            {t(pasteNotice === "caption" ? "editorPasteCaptionAboveTable"
+              : pasteNotice === "fallback" ? "editorPastePlainFallback" : "editorPasteTableWarning")}
           </p> : null}
           {mode !== "write" && (
             <section ref={previewRef} id={id + "-preview"} className="markdown-editor-preview" aria-label={t("editorPreviewHeading")}
@@ -1380,6 +1455,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       {cellSource ? <TableCellSourceDialog
         original={cellSource.markdown.slice(cellSource.address.range.start, cellSource.address.range.end)}
         disabled={disabled || publicationPending}
+        spellCheck={spellCheck}
         onDismiss={() => {
           cellFocus.current = cellSource.origin;
           setCellSource(null);
