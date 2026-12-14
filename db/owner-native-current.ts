@@ -93,7 +93,9 @@ const FIELDS: Record<NativeMonitorKey, Record<string, string>> = {
     total: count("user_measures"), active: count("user_measures m", activeMeasure), effective: count("user_measures m", effectiveMeasure),
     expired: count("user_measures m", `m.lifted_at is null and m.expires_at<=${at}`), lifted: count("user_measures", "lifted_at is not null"),
     ...Object.fromEntries(RESTRICTIONS.map((key, i) => [`restriction${i}`, count("user_measures m join user_measure_restrictions r on r.measure_id=m.id", `${activeMeasure} and m.target_user_id<>${owner} and r.enabled and r.restriction_key='${key}'${(USER_MEASURE_ADMIN_RESTRICTIONS as readonly string[]).includes(key)?` and ${adminFloorApplies}`:""}`)])),
-    ...Object.fromEntries(["pending","accepted","rejected","moot"].map(status => [`appeals${status[0].toUpperCase()+status.slice(1)}`, count("user_measure_appeals", `status='${status}'`)])),
+    // Natural expiry removes an appeal from the live count, not from its stored history.
+    appealsPending: count("user_measure_appeals a join user_measures m on m.id=a.measure_id", `a.status='pending' and ${activeMeasure}`),
+    ...Object.fromEntries(["accepted","rejected","moot"].map(status => [`appeals${status[0].toUpperCase()+status.slice(1)}`, count("user_measure_appeals", `status='${status}'`)])),
     mootTimeUnproven: count("user_measure_appeals a", missingMootTime),
   },
   "administration.registration": {
