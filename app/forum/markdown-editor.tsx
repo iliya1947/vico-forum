@@ -47,7 +47,7 @@ import { addTableDimension, validTableCellSourceEdit, type TableCellAddress, typ
 import { TableCellSourceDialog } from "./visual-table-cell";
 import { useHeaderAuthUser, useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import { technicalClipboardTail, clipboardPlainToMarkdown } from "./clipboard-markdown";
-import { useEditorAttachments, type AddInlineImage } from "./editor-attachments";
+import { useEditorAttachments, type AddInlineImage, type AttachmentCancellationOutcome } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 
 export interface MarkdownEditorHandle {
@@ -72,7 +72,7 @@ export interface MarkdownEditorProps {
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
   clipboardTargetKey?: string | null;
-  onAttachmentCancellationUnconfirmed?: () => void;
+  onAttachmentCancellation?: (result: Promise<AttachmentCancellationOutcome>) => void;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
   publicationIntent?: string;
@@ -111,7 +111,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultAuthoringMode = "simple",
       editorContextKey,
       clipboardTargetKey,
-      onAttachmentCancellationUnconfirmed,
+      onAttachmentCancellation,
       editorLocale,
       initialPublishedRevisionId,
       publicationIntent,
@@ -352,9 +352,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       asyncGeneration.current++;
       publicationPreparingRef.current = false;
       if (afterPublication) attachments.reset();
-      else void attachments.cancel().then(outcome => {
-        if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
-      });
+      else {
+        const result = attachments.cancel();
+        onAttachmentCancellation?.(result);
+      }
       historyRef.current = createEditorHistory(defaultValue);
       setExcludedAttachments(undefined);
       setSnapshot(historyRef.current.current);

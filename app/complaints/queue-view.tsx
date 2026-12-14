@@ -128,7 +128,8 @@ export function ComplaintTriageView({accountId,locale,item}:{accountId:string;lo
       <input type="hidden" name="operationId" defaultValue=""/>
       <input type="hidden" name="expectedVersion" value={item.version}/>
       <fieldset disabled={fetcher.state!=="idle"}>
-        <label>{t("complaintPriorityLabel")}<select name="priority" defaultValue={item.priorityOverride??"auto"}>
+        <label>{t("complaintPriorityLabel")}<select name="priority" defaultValue={item.priorityOverride??"auto"}
+          onChange={()=>{if(fetcher.data?.ok)fetcher.reset();}}>
           <option value="auto">{t("complaintPriorityAutomatic")} ({t(`complaintPriority${item.automaticPriority}`)})</option>
           {([1,2,3] as const).map(priority=><option key={priority} value={priority}>{t(`complaintPriority${priority}`)}</option>)}
         </select></label><button type="submit">{t("complaintPrioritySave")}</button>
