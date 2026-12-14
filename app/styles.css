@@ -8113,6 +8113,13 @@ a.topic-tag:focus-visible {
     display: none;
   }
 
+  /* Hidden posts have no separate mobile permalink in their footer. */
+  .topic-shell .moderation-hidden-post .topic-message-author-number {
+    display: inline-flex;
+    grid-row: 1;
+    align-self: center;
+  }
+
   .topic-message-mobile-head {
     grid-column: 2;
     grid-row: 1;

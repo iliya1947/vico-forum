@@ -42,6 +42,24 @@ function cancelQuoteSlice(slice: () => void) {
 
 type QuoteRow = { top: number; bottom: number; height: number };
 
+// A control may be clipped by both an inner and an outer quote. Releasing
+// either clip must not re-enable a control still hidden by the other one.
+const clippedQuoteControls = new WeakMap<HTMLElement, { count: number; wasInert: boolean }>();
+
+function setQuoteControlClipped(control: HTMLElement, clipped: boolean) {
+  const current = clippedQuoteControls.get(control);
+  if (clipped) {
+    if (current) current.count++;
+    else {
+      clippedQuoteControls.set(control, { count: 1, wasInert: control.inert });
+      control.inert = true;
+    }
+  } else if (current && --current.count === 0) {
+    control.inert = current.wasInert;
+    clippedQuoteControls.delete(control);
+  }
+}
+
 /** Count rendered text rows, pausing between bounded slices, until the sixth row. */
 function* measureVisibleQuoteLines(element: HTMLElement): Generator<void, QuoteGeometry | null> {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_ALL);
@@ -102,6 +120,9 @@ export function ForumQuotedBlock({
   const { t } = useTranslation("common");
   const contentId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
+  const clipRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const refreshControls = useRef<(() => void) | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [geometry, setGeometry] = useState<QuoteGeometry | null>(null);
   const rendered = Children.toArray(children);
@@ -126,6 +147,9 @@ export function ForumQuotedBlock({
       }
       scan = undefined;
       setMeasuredGeometry(result.value);
+      // The set of visible controls can change even if the row count and
+      // three-line height have not (for example, if a link wraps differently).
+      refreshControls.current?.();
     };
     const stop = () => {
       cancelQuoteSlice(step);
@@ -157,20 +181,53 @@ export function ForumQuotedBlock({
 
   const collapsible = geometry !== null && geometry.lines >= 6;
   const collapsed = collapsible && !expanded;
+  useLayoutEffect(() => {
+    const clip = clipRef.current;
+    if (!collapsed || !clip) return;
+    let hidden = new Set<HTMLElement>();
+    function updateControls() {
+      if (!clip) return;
+      const bounds = clip.getBoundingClientRect();
+      const nextHidden = new Set<HTMLElement>();
+      for (const control of clip.querySelectorAll<HTMLElement>("a[href], button, summary, [tabindex]")) {
+        const rects = Array.from(control.getClientRects());
+        // Use the inline fragments rather than the link's bounding box. A
+        // wrapping link with any actually visible part remains operable.
+        if (!rects.some((rect) => rect.width > 0 && rect.height > 0
+          && rect.top < bounds.bottom && rect.bottom > bounds.top
+          && rect.left < bounds.right && rect.right > bounds.left)) nextHidden.add(control);
+      }
+      for (const control of nextHidden) {
+        if (hidden.has(control)) continue;
+        if (control.contains(document.activeElement)) toggleRef.current?.focus({ preventScroll: true });
+        setQuoteControlClipped(control, true);
+      }
+      for (const control of hidden) if (!nextHidden.has(control)) setQuoteControlClipped(control, false);
+      hidden = nextHidden;
+    }
+    refreshControls.current = updateControls;
+    updateControls();
+    return () => {
+      refreshControls.current = null;
+      for (const control of hidden) setQuoteControlClipped(control, false);
+    };
+  }, [collapsed, geometry?.firstThreeHeight]);
   return (
     <blockquote className="forum-quoted-block">
       {header && <div className="forum-quote-attribution">{header}</div>}
       <div
         className="forum-quote-content"
+        ref={clipRef}
         id={contentId}
         data-quote-clipped={collapsed ? "" : undefined}
-        style={collapsed ? { maxHeight: geometry.firstThreeHeight, overflow: "hidden" } : undefined}
+        style={collapsed ? { maxHeight: geometry.firstThreeHeight, overflow: "clip" } : undefined}
       >
         <div className="forum-quote-measure" ref={contentRef}>{body}</div>
       </div>
       {collapsible && (
         <button
           type="button"
+          ref={toggleRef}
           className="forum-quote-toggle"
           aria-expanded={expanded}
           aria-controls={contentId}

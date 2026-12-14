@@ -3023,6 +3023,12 @@ export function TopicView({
     }
     insertAttributedQuote(postId, escapeSelectedQuoteMarkdown(selectedText));
   }
+  const solutionLink = topic.bestAnswerPostId ? (
+    <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
+      {t("goToSolution")}
+    </TopicPostNavigation>
+  ) : null;
+
   return (
     <ContentGenerationNavigationBoundary
       pageIdentity={JSON.stringify([locale, topic.id])}
@@ -3218,14 +3224,22 @@ export function TopicView({
                     className="forum-post topic-message moderation-hidden-post"
                     data-moderation-hidden-post>
                     <header className="topic-message-author">
+                      {isOriginalQuestion && topic.isPinned && (
+                        <span className="topic-message-author-statuses">
+                          <strong className="pinned-topic-badge">{t("pinnedHeading")}</strong>
+                        </span>
+                      )}
                       <TopicPostNavigation className="topic-message-anchor topic-message-author-number"
                         href={postNavigationHref(post.id)}>
                         {t("postNumber", { number: messageNumber })}
                       </TopicPostNavigation>
                     </header>
-                    {post.id === originalPost?.id && (
+                    {isOriginalQuestion && (
                       <div className="topic-question-heading">
-                        <TopicTitlePresentation presentation={titlePresentation} />
+                        <div className="topic-question-heading-main">
+                          <TopicTitlePresentation presentation={titlePresentation} />
+                        </div>
+                        {bestAnswerPost && bestAnswerPost.kind !== "hidden" ? solutionLink : null}
                       </div>
                     )}
                     <div className="topic-message-body topic-message-filtered" role="note">
@@ -3420,11 +3434,7 @@ export function TopicView({
                           ) : null}
                         </div>
 
-                        {topic.bestAnswerPostId ? (
-                          <TopicPostNavigation className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
-                            {t("goToSolution")}
-                          </TopicPostNavigation>
-                        ) : null}
+                        {solutionLink}
                       </div>
                     ) : null}
 
