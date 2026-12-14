@@ -10,7 +10,7 @@ import {
   ForumTopicClosedError,
   ForumVisibilityReasonError,
 } from "../../db/forum-repository";
-import { InvalidForumContentError } from "../../db/forum-service";
+import { InvalidForumContentError, InvalidForumTagsError } from "../../db/forum-service";
 import { ForumWriteRateLimitError } from "../../db/forum-write-policy";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
@@ -20,7 +20,7 @@ import { authorizationForRequest } from "../authorization/request-context";
 import type { PermissionKey } from "../authorization/catalog";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 
-export interface ForumMutationError { intent?: "editPost"; error: "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "conflict" | "topicClosed" | "rateLimited" | "unavailable" | "unexpected" }
+export interface ForumMutationError { intent?: "editPost"; invalidField?: "tags"; error: "invalid" | "unauthenticated" | "origin" | "forbidden" | "notFound" | "conflict" | "topicClosed" | "rateLimited" | "unavailable" | "unexpected" }
 
 export type TopicReadCoverage = {
   operation: "topicReadCoverage"; coveredPostId: string; sessionStamp: string;
@@ -147,6 +147,11 @@ export async function runForumMutation<T>(
     // A persisted lifecycle change can win after the authenticated request preflight.
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError)
       return mutationFailure("unauthenticated", 401);
+    if (error instanceof InvalidForumTagsError) {
+      return data<ForumMutationError>({ error: "invalid", invalidField: "tags" }, {
+        status: 400, headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     if (error instanceof InvalidForumContentError || error instanceof ForumPublicationContentLimitError || error instanceof ForumVisibilityReasonError)
       return mutationFailure("invalid", 400);
     if (error instanceof ForumEntityNotFoundError) return mutationFailure("notFound", 404);

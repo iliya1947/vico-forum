@@ -10,4 +10,4 @@
 }
 .forum-attachment-details { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; min-inline-size: 0; }
 .forum-attachment-details a { overflow-wrap: anywhere; }
-.forum-attachment-details button { font: inherit; cursor: pointer; }
+.forum-attachment-details button { min-inline-size: 0; overflow-wrap: anywhere; font: inherit; cursor: pointer; }

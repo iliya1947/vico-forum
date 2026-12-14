@@ -20,6 +20,7 @@ export function ForumAttachmentDisplay({ attachment, url, deferImage = false, co
   const [expanded, setExpanded] = useState(false);
   const raster = ["png", "jpeg", "gif", "webp"].includes(attachment.detectedType);
   const textPreview = attachment.detectedType === "text" && attachment.byteSize <= 1_000_000;
+  const previewLabel = <>{t("editorModePreview")}: <bdi dir="auto">{attachment.fileName}</bdi></>;
   return (
     <div className="forum-attachment-display">
       {raster && (!deferImage || expanded) ? (
@@ -35,10 +36,10 @@ export function ForumAttachmentDisplay({ attachment, url, deferImage = false, co
         </a>}
         {!compact ? <span>{new Intl.NumberFormat(i18n.language).format(attachment.byteSize)} B</span> : null}
         {raster && deferImage && !expanded ? (
-          <button type="button" onClick={() => setExpanded(true)}>{t("editorModePreview")}</button>
+          <button type="button" onClick={() => setExpanded(true)}>{previewLabel}</button>
         ) : null}
         {textPreview ? (
-          <a href={url + "&view=text"} target="_blank" rel="noopener noreferrer">{t("editorModePreview")}</a>
+          <a href={url + "&view=text"} target="_blank" rel="noopener noreferrer">{previewLabel}</a>
         ) : null}
       </div>
     </div>

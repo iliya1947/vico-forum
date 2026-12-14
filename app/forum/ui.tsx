@@ -369,7 +369,7 @@ export function ForumShell({
 
 export function Breadcrumbs({ locale, items }: {
   locale: string;
-  items: Array<{ label: string; to?: string }>;
+  items: Array<{ label: string; to?: string; lang?: string; dir?: "ltr" | "rtl" | "auto" }>;
 }) {
   const { t } = useTranslation("common");
   return (
@@ -378,7 +378,9 @@ export function Breadcrumbs({ locale, items }: {
       {items.map((item, index) => (
         <span key={`${item.label}-${index}`}>
           <span aria-hidden="true"> / </span>
-          {item.to ? <Link to={item.to}>{item.label}</Link> : <span aria-current="page">{item.label}</span>}
+          {item.to
+            ? <Link to={item.to} lang={item.lang} dir={item.dir}>{item.label}</Link>
+            : <span aria-current="page" lang={item.lang} dir={item.dir}>{item.label}</span>}
         </span>
       ))}
     </nav>

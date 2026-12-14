@@ -370,18 +370,24 @@ function ForumTable({ table }: { table: MarkdownTable }) {
 }
 
 function ForumMarkdownBody({ children }: { children: string }) {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
   const segments = segmentTechnicalMarkdown(children);
   return (
     <div className="post-body">
       {segments.map((segment, index) => {
         if (segment.kind === "table") return <ForumTable table={segment} key={index} />;
-        if (segment.kind === "spoiler") return (
-          <details className="forum-markdown-spoiler" key={index}>
-            <summary>{segment.title || t("editorSpoiler")}</summary>
-            <ForumMarkdownBody>{segment.body}</ForumMarkdownBody>
-          </details>
-        );
+        if (segment.kind === "spoiler") {
+          // The default is interface copy, including when it uses a locale fallback.
+          const label = segment.title ? null : t("editorSpoiler", { returnDetails: true });
+          return (
+            <details className="forum-markdown-spoiler" key={index}>
+              {label
+                ? <summary lang={label.usedLng} dir={i18n.dir(label.usedLng)}>{label.res}</summary>
+                : <summary>{segment.title}</summary>}
+              <ForumMarkdownBody>{segment.body}</ForumMarkdownBody>
+            </details>
+          );
+        }
         return (
           <ReactMarkdown
             components={markdownComponents}

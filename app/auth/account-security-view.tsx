@@ -18,7 +18,7 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
   const [hydrated, setHydrated] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [pendingRequest, setPendingRequest] = useState(false);
-  const [result, setResult] = useState<"ok" | "rate-limited" | "unconfirmed" | AccountCommandRefusal | null>(null);
+  const [result, setResult] = useState<"ok" | "google-disconnected" | "rate-limited" | "unconfirmed" | AccountCommandRefusal | null>(null);
   useEffect(() => {
     const capture = () => {
       const candidate = takeCredentialProof("email-change");
@@ -47,7 +47,7 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
       } else {
         const value: unknown = await response.json();
         if (response.ok && value && typeof value === "object" && "status" in value && value.status === true) {
-          setResult("ok");
+          setResult(endpoint === "unlink-account" ? "google-disconnected" : "ok");
           void revalidator.revalidate();
         } else {
           const refusal = accountCommandRefusal(endpoint, response.status, value);
@@ -84,8 +84,9 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
     <p><bdi>{email}</bdi> · {t(verified ? "authAccountVerified" : "authAccountUnverified")}</p>
     {pending ? <p role="status">{t(pending.phase === "old-address" ? "authAccountOldPending" : "authAccountNewPending")}
       {" "}<time dateTime={pending.expiresAt}>{new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short", timeZone: "UTC" }).format(new Date(pending.expiresAt))}</time></p> : null}
-    {result ? <p role={result === "ok" ? "status" : "alert"}>
-      {t(result === "ok" ? "authAccountRequestDone" : result === "rate-limited" ? "authVerificationRateLimited"
+    {result ? <p role={result === "ok" || result === "google-disconnected" ? "status" : "alert"}>
+      {t(result === "google-disconnected" ? "authAccountGoogleDisconnected"
+        : result === "ok" ? "authAccountRequestDone" : result === "rate-limited" ? "authVerificationRateLimited"
         : result === "temporarily-unavailable" ? "settingsSecurityUnavailable"
         : result === "unconfirmed" ? "authAccountOutcomeUnconfirmed" : result === "session-required" ? "settingsSecurityUnauthenticated"
         : result === "account-changed" ? "settingsLocaleConflict" : "authAccountConflict")}

@@ -501,6 +501,11 @@ function NotificationRow({ notification, formatter, openError }: {
   const unavailable = notification.unavailable === true;
   const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
   const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
+  const openLabel = unavailable ? t("notificationUnavailable")
+    : notification.kind === "complaint-decision" ? t("notificationOpenDecision")
+    : notification.kind === "complaint-appeal-result" ? t("notificationOpenAppealResult")
+    : [t(notification.kind === "mention" ? "notificationOpenMention" : "notificationOpen"),
+      notification.topicTitle].filter(Boolean).join(": ");
   return (
     <li>
       <Form method="post" className="notification-form" aria-busy={pending} onSubmit={event => {
@@ -513,7 +518,7 @@ function NotificationRow({ notification, formatter, openError }: {
         <button
           className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
           type="submit" disabled={pending}
-          aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
+          aria-label={openLabel}
         >
           {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">
             {deletedActor ? "" : actorLabel.trim().slice(0, 1).toUpperCase()}
@@ -1026,7 +1031,9 @@ function CategorySectionCard({
         disabled={!mobileLayout && !hasMore}
         aria-expanded={controlExpanded}
         aria-controls={`${detailsId}-pinned ${detailsId}-latest ${detailsId}-stats`}
-        aria-label={t(controlExpanded ? "homepageCollapse" : "homepageExpand")}
+        aria-label={t(mobileLayout
+          ? (controlExpanded ? "categorySectionHideDetails" : "categorySectionShowDetails")
+          : (controlExpanded ? "homepageCollapse" : "homepageExpand"))}
         onClick={toggleDetails}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20">
@@ -1211,6 +1218,7 @@ export function HelpSolutionsView({
       ? currentAction
       : undefined;
   const mutationError = currentAction && "error" in currentAction ? currentAction.error : undefined;
+  const invalidTags = currentAction && "error" in currentAction && currentAction.invalidField === "tags";
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
@@ -1469,7 +1477,7 @@ export function HelpSolutionsView({
               <p>{t("helpSolutionsAskHelp")}</p>
             </header>
 
-            {mutationError ? (
+            {mutationError && !invalidTags ? (
               <p className="forum-write-alert" role="alert">
                 {t(`forumWriteError_${mutationError}`)}
               </p>
@@ -1522,9 +1530,11 @@ export function HelpSolutionsView({
                   name="tags"
                   defaultValue={similarAction?.draft.tags}
                   disabled={isQuestionFormBusy}
-                  aria-describedby="help-question-tags-help"
+                  aria-invalid={invalidTags || undefined}
+                  aria-describedby={invalidTags ? "help-question-tags-help help-question-tags-error" : "help-question-tags-help"}
                 />
                 <small id="help-question-tags-help">{t("topicTagsInputHelp")}</small>
+                {invalidTags && <p id="help-question-tags-error" className="forum-write-alert" role="alert">{t("topicTagsError")}</p>}
               </div>
             </div>
 
@@ -1863,6 +1873,9 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
   const waitingForOriginal=item.type==="signal"&&item.kind==="duplicate"&&!item.original;
   const pendingThis = pending.state !== "idle" && pending.formData?.get("caseId") === item.id
     && pending.formData?.get("topicId") === item.topicId;
+  const acceptIntent = item.type === "appeal" ? "acceptHelpDuplicateAppeal" : "acceptHelpSignal";
+  const rejectIntent = item.type === "appeal" ? "rejectHelpDuplicateAppeal" : "rejectHelpSignal";
+  const pendingIntent = pendingThis ? pending.formData?.get("intent") : null;
   const dateLabel = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   }).format(new Date(item.createdAt));
@@ -1915,14 +1928,16 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
           <input type="hidden" name="topicId" value={item.topicId} />
           <input type="hidden" name="caseId" value={item.id} />
           <button type="submit" name="intent"
-            value={item.type === "appeal" ? "rejectHelpDuplicateAppeal" : "rejectHelpSignal"}
+            value={rejectIntent}
             disabled={isPreview || !accountId || pendingThis}>
-            {t(item.type === "appeal" ? "helpDuplicateAppealReject" : "attentionCaseReject")}
+            {t(pendingIntent === rejectIntent ? "attentionCaseProcessing"
+              : item.type === "appeal" ? "helpDuplicateAppealReject" : "attentionCaseReject")}
           </button>
           <button type="submit" name="intent"
-            value={item.type === "appeal" ? "acceptHelpDuplicateAppeal" : "acceptHelpSignal"}
+            value={acceptIntent}
             disabled={isPreview || !accountId || pendingThis} className="attention-case-accept">
-            {pendingThis ? t("attentionCaseProcessing") : t(item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
+            {t(pendingIntent === acceptIntent ? "attentionCaseProcessing"
+              : item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
           </button>
         </Form>
       )}
@@ -2263,7 +2278,7 @@ export function SectionView({
             <p>{t("createTopicHelp")}</p>
           </header>
 
-          {currentCreateAction?.error && (
+          {currentCreateAction?.error && currentCreateAction.invalidField !== "tags" && (
             <p className="forum-write-alert" role="alert">
               {t(`forumWriteError_${currentCreateAction.error}`)}
             </p>
@@ -2289,9 +2304,11 @@ export function SectionView({
                 id="create-topic-tags"
                 name="tags"
                 disabled={isCreateTopicSubmitting}
-                aria-describedby="create-topic-tags-help"
+                aria-invalid={currentCreateAction?.invalidField === "tags" || undefined}
+                aria-describedby={currentCreateAction?.invalidField === "tags" ? "create-topic-tags-help create-topic-tags-error" : "create-topic-tags-help"}
               />
               <small id="create-topic-tags-help">{t("topicTagsInputHelp")}</small>
+              {currentCreateAction?.invalidField === "tags" && <p id="create-topic-tags-error" className="forum-write-alert" role="alert">{t("topicTagsError")}</p>}
             </div>
 
             <div className="forum-write-field">
@@ -3036,12 +3053,12 @@ export function TopicView({
             items={topic.section.id === HELP_SOLUTIONS_SERVICE_SECTION_ID
               ? [
                   { label: t("helpSolutionsHeading"), to: forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID) },
-                  { label: titlePresentation.content },
+                  { label: titlePresentation.content, lang: titlePresentation.contentLocale, dir: titlePresentation.contentDirection },
                 ]
               : [
                   { label: topic.section.category.name, to: forumCategoryPath(locale, topic.section.category.id) },
                   { label: topic.section.name, to: forumSectionPath(locale, topic.section.id) },
-                  { label: titlePresentation.content },
+                  { label: titlePresentation.content, lang: titlePresentation.contentLocale, dir: titlePresentation.contentDirection },
                 ]}
           />
 
@@ -3213,12 +3230,17 @@ export function TopicView({
                     className="forum-post topic-message moderation-hidden-post"
                     data-moderation-hidden-post>
                     <header className="topic-message-author">
+                      {isOriginalQuestion && topic.isPinned && (
+                        <span className="topic-message-author-statuses">
+                          <strong className="pinned-topic-badge">{t("pinnedHeading")}</strong>
+                        </span>
+                      )}
                       <TopicPostNavigation className="topic-message-anchor topic-message-author-number"
                         href={postNavigationHref(post.id)}>
                         {t("postNumber", { number: messageNumber })}
                       </TopicPostNavigation>
                     </header>
-                    {post.id === originalPost?.id && (
+                    {isOriginalQuestion && (
                       <div className="topic-question-heading">
                         <TopicTitlePresentation presentation={titlePresentation} />
                       </div>
