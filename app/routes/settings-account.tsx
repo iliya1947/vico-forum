@@ -1,7 +1,7 @@
 import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { AccountLifecycleView } from "../auth/account-security-view";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
 import { data, Form, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,8 @@ import {
   type AccountSecurityErrorCode,
   type AccountSecurityIdentity,
 } from "../auth/request-context";
-import { useHeaderAuthUser } from "../auth/auth-controls";
+import { authSessionPresentationStamp } from "../auth/session-presentation.server";
+import { useHeaderAuthSessionStamp, useHeaderAuthUser } from "../auth/auth-controls";
 import { authorizationOwnerContext } from "../authorization/request-context";
 import { isBoundOwner } from "../authorization/owner";
 import { requireSameOrigin } from "../forum/mutations.server";
@@ -27,7 +28,8 @@ import { settingsPrivateHeaders } from "./settings";
 type Args = { request: Request; params: { locale?: string }; context: RouterContextProvider };
 type Intent = "change-password" | "revoke-one" | "revoke-others";
 type ActionError = AccountSecurityErrorCode | "invalid" | "origin";
-type ActionOutcome = { saved: Intent } | { error: ActionError };
+type FreshnessDenial = { error: "not-fresh"; sessionStamp: string; receiptId: string };
+type ActionOutcome = { saved: Intent } | { error: Exclude<ActionError, "not-fresh"> } | FreshnessDenial;
 
 export function headers({ actionHeaders }: { actionHeaders?: Headers } = {}) {
   // React Router does not forward action headers automatically. Preserve the
@@ -40,14 +42,15 @@ export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
   return localizedRouteTitle(matches, "settingsAccount");
 }
 
-function identity(context: RouterContextProvider): AccountSecurityIdentity {
+function requireAccountSession(context: RouterContextProvider) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthenticated", { status: 401, headers: settingsPrivateHeaders });
-  return { userId: session.user.id, sessionId: session.session.id };
+  return session;
 }
 
 export async function loader({ request, params, context }: Args) {
-  const current = identity(context);
+  const session = requireAccountSession(context);
+  const current: AccountSecurityIdentity = { userId: session.user.id, sessionId: session.session.id };
   const security = authRuntimeForRequest(context).security;
   if (!security) throw new Error("Account security runtime is missing");
   let snapshot: Awaited<ReturnType<typeof security.read>>;
@@ -66,12 +69,14 @@ export async function loader({ request, params, context }: Args) {
     locale: params.locale ?? "en",
     accountId: current.userId,
     sessionId: current.sessionId,
+    sessionStamp: await authSessionPresentationStamp(session.session.token),
+    readId: crypto.randomUUID(),
     canViewForum: isBoundOwner(current.userId, context.get(authorizationOwnerContext)),
     ...snapshot,
   }, { headers: settingsPrivateHeaders });
 }
 
-function failure(error: ActionError, status: number, retryAfterSeconds?: number) {
+function failure(error: Exclude<ActionError, "not-fresh">, status: number, retryAfterSeconds?: number) {
   const headers: Record<string, string> = { ...settingsPrivateHeaders };
   if (status === 429 && retryAfterSeconds !== undefined) {
     headers["Retry-After"] = String(retryAfterSeconds);
@@ -86,7 +91,8 @@ function exactlyOneString(form: FormData, field: string): string | null {
 }
 
 export async function action({ request, context }: Args) {
-  const current = identity(context);
+  const session = requireAccountSession(context);
+  const current: AccountSecurityIdentity = { userId: session.user.id, sessionId: session.session.id };
   if (request.method !== "POST") throw new Response("Method Not Allowed", {
     status: 405, headers: { ...settingsPrivateHeaders, Allow: "POST" },
   });
@@ -135,6 +141,13 @@ export async function action({ request, context }: Args) {
       "not-fresh": 403, "session-not-found": 409,
       "current-session": 409, "rate-limited": 429, unavailable: 503,
     };
+    if (error.code === "not-fresh") {
+      return data<ActionOutcome>({
+        error: "not-fresh",
+        sessionStamp: await authSessionPresentationStamp(session.session.token),
+        receiptId: crypto.randomUUID(),
+      }, { status: statuses[error.code], headers: settingsPrivateHeaders });
+    }
     return failure(error.code, statuses[error.code], error.retryAfterSeconds);
   }
 }
@@ -165,7 +178,17 @@ export default function SettingsAccountRoute() {
   const navigation = useNavigation();
   const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
-  const currentAccount = header?.id === state.accountId;
+  const stamp = useHeaderAuthSessionStamp();
+  const currentAccount = header?.id === state.accountId && stamp === state.sessionStamp;
+  const denial = result && "error" in result && result.error === "not-fresh" && result.sessionStamp === state.sessionStamp
+    ? result : null;
+  // A failed action can leave the same loader read mounted after navigation is idle.
+  // Retire that read until the route publishes a new account-security snapshot.
+  const [retired, setRetired] = useState<{ receiptId: string; readId: string } | null>(null);
+  if (denial && denial.receiptId !== retired?.receiptId) {
+    setRetired({ receiptId: denial.receiptId, readId: state.readId });
+  }
+  const sessionAccess = retired?.readId === state.readId ? "not-fresh" : state.sessionAccess;
   useEffect(() => {
     if (!currentAccount) {
       takeCredentialProof("email-change");
@@ -174,7 +197,7 @@ export default function SettingsAccountRoute() {
   }, [currentAccount]);
   const busy = navigation.state !== "idle";
   const otherSessions = state.sessions.filter(session => !session.current);
-  const mayCreatePassword = !state.hasPassword && state.linkedMethods.includes("google") && state.sessionAccess === "ready";
+  const mayCreatePassword = !state.hasPassword && state.linkedMethods.includes("google") && sessionAccess === "ready";
   const identityFields = <>
     <input type="hidden" name="expectedUserId" value={state.accountId} />
     <input type="hidden" name="expectedSessionId" value={state.sessionId} />
@@ -187,7 +210,7 @@ export default function SettingsAccountRoute() {
     <section className="admin-overview settings-overview settings-account">
       <h2>{t("settingsAccount")}</h2>
       {!currentAccount ? <p role="alert">{t("settingsLocaleConflict")}</p> : <>
-        {result && "error" in result ? <p role="alert">{t(errorKeys[result.error])}</p> : null}
+        {result && "error" in result && result.error !== "not-fresh" ? <p role="alert">{t(errorKeys[result.error])}</p> : null}
         {result && "saved" in result ? <p role="status">{t(successKeys[result.saved])}</p> : null}
         <section className="settings-account-section" aria-labelledby="settings-account-methods">
           <h3 id="settings-account-methods">{t("settingsSecurityMethods")}</h3>
@@ -202,7 +225,7 @@ export default function SettingsAccountRoute() {
         </section>
         {state.email ? <AccountLifecycleView key={state.sessionId + ":account"} locale={state.locale}
           userId={state.accountId} sessionId={state.sessionId} email={state.email}
-          verified={state.emailVerified === true} enabled={state.sessionAccess === "ready"}
+          verified={state.emailVerified === true} enabled={sessionAccess === "ready"}
           googleAccountId={state.googleAccountId} canUnlinkGoogle={state.canUnlinkGoogle} pending={state.pendingEmailChange} /> : null}
         {state.hasPassword ? <section className="settings-account-section" aria-labelledby="settings-account-password">
           <h3 id="settings-account-password">{t("settingsSecurityPasswordHeading")}</h3>
@@ -220,7 +243,7 @@ export default function SettingsAccountRoute() {
         </section> : null}
         <section className="settings-account-section" aria-labelledby="settings-account-sessions">
           <h3 id="settings-account-sessions">{t("settingsSecuritySessions")}</h3>
-          {state.sessionAccess === "not-fresh" ? <p role="status">{t("settingsSecurityNotFresh")}</p>
+          {sessionAccess === "not-fresh" ? <p role="status">{t("settingsSecurityNotFresh")}</p>
             : <>
               <ul className="settings-account-sessions">
                 {state.sessions.map(session => <li key={session.id}>

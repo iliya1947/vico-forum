@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
 import { Link, isRouteErrorResponse, useLocation, useMatches, useNavigate, useParams, useRouteError } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -48,12 +48,14 @@ export function LanguageSwitcher({ locale }: { locale: string }) {
   const location = useLocation();
   const matches = useMatches();
   const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(true); }, []);
   const current = locales.find((candidate) => candidate.tag === locale);
 
   if (locales.length < 2) return null;
 
   const changeLocale = (targetLocale: string) => {
-    if (targetLocale === locale || !locales.some((candidate) => candidate.tag === targetLocale)) return;
+    if (!ready || targetLocale === locale || !locales.some((candidate) => candidate.tag === targetLocale)) return;
     if (onLocaleChange) {
       onLocaleChange(targetLocale);
       return;
@@ -80,6 +82,7 @@ export function LanguageSwitcher({ locale }: { locale: string }) {
       <span className="language-switcher-code" aria-hidden="true">{compactCode}</span>
       <select
         value={locale}
+        disabled={!ready}
         aria-label={current?.nativeName ?? locale}
         onChange={(event) => changeLocale(event.currentTarget.value)}
       >

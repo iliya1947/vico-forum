@@ -30,3 +30,5 @@ export function loader({ request, params, context }: { request: Request; params:
 export default function UnderDevelopmentRoute() {
   return <UnderDevelopmentView {...useLoaderData<typeof loader>()} />;
 }
+
+export { ForumRouteError as ErrorBoundary } from "../forum/ui";
