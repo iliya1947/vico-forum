@@ -33,7 +33,8 @@ export function ProfileView({ locale, profile, isSelf = false, canEditProfile = 
   const currentSessionUser = useHeaderAuthUser();
   const navigation = useNavigation();
   const path = forumProfilePath(locale, profile.id);
-  const pending = navigation.state === "submitting" && navigation.formData?.get("intent") === "save-profile";
+  const pending = navigation.formMethod === "POST" && navigation.formAction === `${path}?edit=1`
+    && navigation.formData?.get("intent") === "save-profile";
   const roleKey = profile.role.isSystem ? ({ user: "profileRoleUser", moderator: "profileRoleModerator", admin: "profileRoleAdmin" } as const)[profile.role.slug as "user" | "moderator" | "admin"] : undefined;
   const role = roleKey ? t(roleKey) : profile.role.displayName;
   const isDeleted = profile.identityKind === "deleted";

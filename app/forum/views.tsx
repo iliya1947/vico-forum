@@ -1670,7 +1670,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           <h2 id="attention-group-heading">{activeGroup.label}</h2>
           {actionData?.error ? (
             <p className="attention-case-error" role="alert">
-              {t(actionData.error === "conflict" || actionData.error === "notFound"
+              {t(actionData.error === "notFound"
                 ? "attentionCaseNoLongerPending" : "attentionCaseActionFailed")}
             </p>
           ) : null}
