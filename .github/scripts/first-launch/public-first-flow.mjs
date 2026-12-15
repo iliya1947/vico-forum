@@ -70,6 +70,16 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         (Array.isArray(x?.result) && ["count","total_count"].some(k=>Number.isSafeInteger(info[k])&&info[k]!==x.result.length)) ?
           "CONTRADICTORY_OR_PARTIAL" : "PRESENT";
       domainsLog="FIRST_PUBLIC_WORKER_DOMAINS http="+status+" cf_codes="+codes+" envelope="+shape+" pagination="+pagination;
+      // Keep the checks intact; identify independent field shapes without printing values.
+      if (shape === "ERRORS_NOT_ARRAY") {
+        const fieldShape = (key) => {
+          if (!Object.hasOwn(x,key)) return "MISSING";
+          if (x[key] === null) return "NULL";
+          if (Array.isArray(x[key])) return x[key].length ? "NONEMPTY_ARRAY" : "EMPTY_ARRAY";
+          return "OTHER";
+        };
+        domainsLog+=" errors_shape="+fieldShape("errors")+" result_shape="+fieldShape("result");
+      }
     }
     if (!r.ok) {
       if (r.status === 401 || r.status === 403) stage += "_ACCESS_DENIED";
