@@ -4,6 +4,7 @@ node_modules/
 # Build and generated files
 /build/
 /app/localization/generated/static-common.ts
+/app/localization/generated/document-catalog-*.ts
 /app/localization/generated/code-owned-identities.ts
 .react-router/
 .wrangler/

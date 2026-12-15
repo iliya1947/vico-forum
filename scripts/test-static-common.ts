@@ -7,7 +7,8 @@ import { sourceFingerprint } from "../app/localization/fingerprint";
 import { DatabaseManualTranslationSource } from "../app/localization/persistent-sources";
 import { PersistentBundleIntegrityError, verifyPersistedCompiledBundle } from "../db/ui-translation-bundle-store";
 import { manualTranslationPacks } from "../app/localization/manual-packs";
-import { compactDocumentCatalogs, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
+import { documentCatalogMetaValue, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
+import { prepareDocumentCatalogs } from "../app/localization/document-catalog-prepare.server";
 import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { createTranslationRuntime } from "../app/localization/runtime";
 import { readPreparedCommonBundle } from "../app/localization/prepared-common.server";
@@ -151,8 +152,9 @@ test("only exact HTML documents negotiate build-matched catalog references", () 
 for (const language of ["en", "ru", "he"]) {
   test(`document catalog wire preserves ${language} server rendering and hydration input`, async () => {
     const snapshot = await loader().load(lc(language), ["common"]);
-    const compact = compactDocumentCatalogs(snapshot);
+    const compact = prepareDocumentCatalogs(snapshot);
     assert.ok(compact.documentCatalogs?.en);
+    assert.equal(documentCatalogMetaValue(compact), language === "en" ? "en" : `en,${language}`);
     assert.equal(compact.resourcesByLocale.en?.common, undefined);
     assert.ok(JSON.stringify(compact).length < JSON.stringify(snapshot).length / 10);
     const hydrated = JSON.parse(JSON.stringify(compact)) as typeof compact;
@@ -172,7 +174,7 @@ test("dynamic catalog versions stay inline and unrecognizable references fail cl
   const snapshot = await loader().load(lc("he"), ["common"]);
   snapshot.bundleVersions.he!.common = "f".repeat(64);
   snapshot.resourcesByLocale.he!.common!.skipToContent = "dynamic";
-  const compact = compactDocumentCatalogs(snapshot);
+  const compact = prepareDocumentCatalogs(snapshot);
   assert.equal(compact.documentCatalogs?.he, undefined);
   assert.equal(compact.resourcesByLocale.he?.common?.skipToContent, "dynamic");
   assert.deepEqual(restoreDocumentCatalogs(compact), snapshot.resourcesByLocale);

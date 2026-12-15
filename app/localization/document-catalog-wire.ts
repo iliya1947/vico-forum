@@ -1,4 +1,3 @@
-import { staticCommonBundles } from "./generated/static-common";
 import type { TranslationSnapshot } from "./resource-loader";
 
 export type DocumentTranslationSnapshot = TranslationSnapshot & {
@@ -6,10 +5,36 @@ export type DocumentTranslationSnapshot = TranslationSnapshot & {
   documentCatalogs?: Readonly<Record<string, string>>;
 };
 
+export const documentCatalogLocales = ["en", "ru", "he"] as const;
+type DocumentCatalogLocale = typeof documentCatalogLocales[number];
+
+type ImmutableCatalog = {
+  readonly locale: string;
+  readonly bundleVersion: string;
+  readonly resources: Readonly<Record<string, string>>;
+};
+
+// Code-owned assets only, with at most one catalog per supported locale per
+// server isolate or browser document. No request data or database rows enter it.
+const documentCatalogs = new Map<DocumentCatalogLocale, ImmutableCatalog>();
+
+export function registerDocumentCatalog(locale: DocumentCatalogLocale, catalog: ImmutableCatalog): void {
+  const existing = documentCatalogs.get(locale);
+  if (catalog.locale !== locale || !/^[0-9a-f]{64}$/.test(catalog.bundleVersion) ||
+      (existing && existing !== catalog)) {
+    throw new Error("Invalid build-owned document catalog");
+  }
+  documentCatalogs.set(locale, catalog);
+}
+
+export function isDocumentCatalogLocale(value: string): value is DocumentCatalogLocale {
+  return documentCatalogLocales.some(locale => locale === value);
+}
+
 function prepared(locale: string, bundleVersion: string) {
-  if (!Object.hasOwn(staticCommonBundles, locale)) return undefined;
-  const bundle = staticCommonBundles[locale as keyof typeof staticCommonBundles];
-  return bundle.bundleVersion === bundleVersion ? bundle : undefined;
+  if (!isDocumentCatalogLocale(locale)) return undefined;
+  const bundle = documentCatalogs.get(locale);
+  return bundle?.bundleVersion === bundleVersion ? bundle : undefined;
 }
 
 /** Keep personalized navigation and dynamic catalogs untouched. */
@@ -47,4 +72,13 @@ export function restoreDocumentCatalogs(snapshot: DocumentTranslationSnapshot): 
     resourcesByLocale[locale] = { ...resourcesByLocale[locale], common: { ...bundle.resources } };
   }
   return resourcesByLocale;
+}
+
+export function documentCatalogMetaValue(value: unknown): string | undefined {
+  if (!value || typeof value !== "object" || !("documentCatalogs" in value)) return undefined;
+  const refs = value.documentCatalogs;
+  if (!refs || typeof refs !== "object" || Array.isArray(refs)) return undefined;
+  const locales = Object.keys(refs);
+  if (!locales.length || !locales.every(isDocumentCatalogLocale)) return undefined;
+  return locales.sort().join(",");
 }
