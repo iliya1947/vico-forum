@@ -1,0 +1,67 @@
+name: Clean Neon bootstrap
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed main SHA
+        required: true
+        type: string
+      confirmation:
+        description: Enter clean-neon-bootstrap-confirmed
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-db-migrations
+  cancel-in-progress: false
+
+jobs:
+  context:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require exact main and first attempt before protected environment
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BOOTSTRAP_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          test "$GITHUB_REPOSITORY" = iliya1947/vico-forum
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          test "$BOOTSTRAP_CONFIRMATION" = clean-neon-bootstrap-confirmed
+  bootstrap:
+    needs: context
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production-db
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896644e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Recheck current main before opening database connection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/iliya1947/vico-forum/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Bootstrap empty target and verify full production contract
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
+          WEB_RUNTIME_DATABASE_ROLE: ${{ vars.WEB_RUNTIME_DATABASE_ROLE }}
+          MIGRATION_DATABASE_ROLE_MEMBERSHIPS: ${{ vars.MIGRATION_DATABASE_ROLE_MEMBERSHIPS }}
+        run: node .github/scripts/clean-neon-bootstrap.mjs
