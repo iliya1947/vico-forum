@@ -253,8 +253,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       stage="UPLOAD_FIRST_VERSION";
       wrote=true; // The guarded uploader can write; an ambiguous outcome requires readback only.
       const receipt=await upload({ workerId, assertMain:requireMain, assertState:async (id=null)=>{
-        await requireMain();
         await verifyState(id);
+        await requireMain();
       }});
       if(!uuid.test(receipt?.id??"")) throw Error("VERSION_RECEIPT_UNKNOWN");
       versionId=receipt.id;
