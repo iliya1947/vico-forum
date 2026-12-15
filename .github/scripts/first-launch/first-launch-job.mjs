@@ -1,3 +1,4 @@
+import {assertProtectedAuthInputs,PUBLIC_FORUM_ORIGIN} from './protected-auth-inputs.mjs';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFile,realpath} from 'node:fs/promises';
@@ -15,7 +16,7 @@ const SHA=/^[a-f\d]{40}$/;
 const ACCOUNT=/^[a-f\d]{32}$/;
 const UUID=/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const repo='iliya1947/vico-forum', name='vico-forum';
-const fixedUrl='https://vico-forum.iliya1947a.workers.dev';
+const fixedUrl=PUBLIC_FORUM_ORIGIN;
 const fail=code=>{throw Error(code);};
 const root=await realpath(process.cwd());
 const configPath=resolve(root,'build/server/wrangler.json');
@@ -36,9 +37,9 @@ if(process.argv[3]==='--local-only'){
     fail('AUTHORIZED_FIRST_ATTEMPT_REQUIRED');
   if(e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)fail('DB_PREFLIGHT_NOT_FOR_THIS_RUN');
   if(e.CF_PREFLIGHT_SHA!==sha||e.CF_PREFLIGHT_RUN!==e.GITHUB_RUN_ID)throw Error('CF_PREFLIGHT_NOT_FOR_THIS_RUN');
-  if(!ACCOUNT.test(e.CLOUDFLARE_ACCOUNT_ID??'')||!e.CLOUDFLARE_API_TOKEN||!e.GITHUB_TOKEN||
-    e.BETTER_AUTH_URL!==fixedUrl||(e.BETTER_AUTH_SECRET?.length??0)<32||!e.GOOGLE_CLIENT_ID||!e.GOOGLE_CLIENT_SECRET)
+  if(!ACCOUNT.test(e.CLOUDFLARE_ACCOUNT_ID??'')||!e.CLOUDFLARE_API_TOKEN||!e.GITHUB_TOKEN)
     fail('PROTECTED_ENVIRONMENT_NOT_READY');
+  assertProtectedAuthInputs(e);
   const gh = async path => {
     const response=await fetch('https://api.github.com/repos/'+repo+path,{
       method:'GET',headers:{authorization:'Bearer '+e.GITHUB_TOKEN,accept:'application/vnd.github+json'},
