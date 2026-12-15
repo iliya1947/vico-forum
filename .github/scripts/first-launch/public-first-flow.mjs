@@ -37,7 +37,47 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   const domainsList = acct + "/workers/domains?service=" + NAME;
   let workerId, versionId, deploymentId;
   let stage = "PREFLIGHT";
-  let wrote = false, used = false, domainsLog;
+  let wrote = false, used = false, domainsLog, collectInventoryEvidence = false;
+  const diagnosticPaths = Object.freeze([
+    ["DOMAINS_UNFILTERED",acct + "/workers/domains","service"],
+    ["WORKERS_FIRST_PAGE",workers + "?page=1&per_page=100","name"],
+  ]);
+  const ownShape = (x,key) => {
+    if(!Object.hasOwn(x,key)) return "MISSING";
+    if(x[key]===null) return "NULL";
+    if(Array.isArray(x[key])) return x[key].length ? "NONEMPTY_ARRAY" : "EMPTY_ARRAY";
+    return "OTHER";
+  };
+  const metadataNumber = (info, key, test) => !Object.hasOwn(info,key) ? "MISSING" :
+    !Number.isSafeInteger(info[key]) || info[key]<0 ? "OTHER" : test(info[key]);
+  const countVsRows = (x) => metadataNumber(plain(x.result_info)?x.result_info:{}, "count",
+    v=>!Array.isArray(x.result)?"UNVERIFIED":v===x.result.length?"MATCH":"MISMATCH");
+  const inventoryEvidence = (x, nameKey) => {
+    const rows = Array.isArray(x.result) ? x.result : null;
+    const info = plain(x.result_info) ? x.result_info : {};
+    const number = (key,test) => metadataNumber(info,key,test);
+    const membership = !rows || rows.some(r=>!plain(r)||typeof r[nameKey]!=="string"||
+      !r[nameKey]||typeof r.id!=="string"||!r.id)||new Set(rows.map(r=>r.id)).size!==rows.length ?
+        "UNVERIFIED" : rows.some(r=>r[nameKey]===NAME) ? "OBSERVED" : "NOT_OBSERVED";
+    return " errors_shape="+ownShape(x,"errors")+" result_shape="+ownShape(x,"result")+
+      " page="+number("page",v=>v===1?"FIRST":"OTHER_PAGE")+
+      " count_vs_rows="+countVsRows(x)+
+      " total_vs_rows="+number("total_count",v=>!rows?"UNVERIFIED":v===rows.length?"MATCH":v>rows.length?"MORE":"LESS")+
+      " pages="+number("total_pages",v=>v<=1?"AT_MOST_ONE":"MULTIPLE")+" target="+membership;
+  };
+  async function observeInventory([label,path,nameKey]) {
+    const prefix = "FIRST_PUBLIC_WORKER_INVENTORY endpoint="+label;
+    let r,x;
+    try {
+      r=await request(root+path,{method:"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+        redirect:"error",signal:AbortSignal.timeout(15000)});
+    } catch { return prefix+" outcome=TRANSPORT_FAILURE"; }
+    const status=Number.isInteger(r.status)&&r.status>=100&&r.status<=599?r.status:"unknown";
+    try { x=await r.json(); } catch { return prefix+" http="+status+" outcome=NON_JSON"; }
+    if(!r.ok || !plain(x) || !Object.hasOwn(x,"success") || x.success!==true)
+      return prefix+" http="+status+" outcome=UNVERIFIED";
+    return prefix+" http="+status+" outcome=OBSERVED"+inventoryEvidence(x,nameKey);
+  }
   async function call(path, payload) {
     if (payload !== undefined) wrote = true;
     const domainsRequest = path === domainsList && payload === undefined;
@@ -70,6 +110,10 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         (Array.isArray(x?.result) && ["count","total_count"].some(k=>Number.isSafeInteger(info[k])&&info[k]!==x.result.length)) ?
           "CONTRADICTORY_OR_PARTIAL" : "PRESENT";
       domainsLog="FIRST_PUBLIC_WORKER_DOMAINS http="+status+" cf_codes="+codes+" envelope="+shape+" pagination="+pagination;
+      collectInventoryEvidence = envMode==="verify" && status===200 && shape==="ERRORS_NOT_ARRAY" &&
+        Object.hasOwn(x,"errors") && x.errors===null;
+      if(collectInventoryEvidence)
+        domainsLog+=" scoped_count_vs_rows="+countVsRows(x);
       // Keep the checks intact; identify independent field shapes without printing values.
       if (shape === "ERRORS_NOT_ARRAY") {
         const fieldShape = (key) => {
@@ -256,6 +300,16 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         }catch{ /* Nothing is safe to retry. */ }
       }
       report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry");
+      if(collectInventoryEvidence && failed==="WORKER_DOMAINS_READ" && !wrote){
+        const evidence = await Promise.allSettled([...diagnosticPaths.map(observeInventory),
+          Promise.resolve().then(checkBindings)]);
+        const binding = evidence.pop();
+        for(const [index,item] of evidence.entries())
+          report(item.status==="fulfilled"?item.value:
+            "FIRST_PUBLIC_WORKER_INVENTORY endpoint="+diagnosticPaths[index][0]+" outcome=UNVERIFIED");
+        report("FIRST_PUBLIC_WORKER_INVENTORY endpoint=HYPERDRIVE_BINDINGS outcome="+
+          (binding.status==="fulfilled"&&binding.value===true?"VERIFIED":"UNVERIFIED"));
+      }
       return false;
     } finally {
       if (domainsLog) report(domainsLog);
