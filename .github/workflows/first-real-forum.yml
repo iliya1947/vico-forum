@@ -77,7 +77,6 @@ jobs:
     environment: production-worker
     permissions:
       contents: read
-      actions: read
     outputs:
       sha: ${{ steps.read.outputs.sha }}
       run_id: ${{ steps.read.outputs.run_id }}
@@ -159,7 +158,6 @@ jobs:
     environment: production-worker
     permissions:
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
