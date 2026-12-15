@@ -3,6 +3,8 @@
   "name": "vico-forum",
   "compatibility_date": "2026-09-09",
   "main": "./workers/app.ts",
+  "workers_dev": false,
+  "preview_urls": false,
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
@@ -11,11 +13,11 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "aa1fb9feeff44a23ae12d88eefceb942"
+      "id": "PENDING_NEW_REGISTRY_HYPERDRIVE_ID"
     },
     {
       "binding": "WEB_HYPERDRIVE",
-      "id": "a4e99f358a9f4953a7045db8f733974d"
+      "id": "PENDING_NEW_WEB_HYPERDRIVE_ID"
     }
   ]
 }
