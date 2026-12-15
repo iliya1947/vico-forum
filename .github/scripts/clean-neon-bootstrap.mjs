@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { Client } from "pg";
-import { assertFirstLaunchDbTarget, FIRST_LAUNCH_NEON_SHA256 } from "./first-launch/first-launch-db-target.mjs";
+import { pathToFileURL } from "node:url";
+import { assertFirstLaunchDbTarget } from "./first-launch/first-launch-db-target.mjs";
 
 const RUNTIME = "vico_forum_runtime";
 const WEB = "vico_forum_web";
@@ -21,6 +21,20 @@ async function blankPreflight(client) {
        AND current_setting('server_encoding') = 'UTF8'
        AND has_database_privilege(current_user, current_database(), 'CREATE')
        AND has_schema_privilege(current_user, 'public', 'CREATE')
+       AND NOT has_database_privilege(current_user, current_database(), 'CREATE WITH GRANT OPTION')
+       AND NOT has_schema_privilege(current_user, 'public', 'CREATE WITH GRANT OPTION')
+       AND EXISTS (
+         SELECT FROM pg_database d CROSS JOIN LATERAL aclexplode(d.datacl) acl
+         WHERE d.datname = current_database() AND acl.grantor = d.datdba
+           AND acl.grantee = current_user::regrole AND acl.privilege_type = 'CREATE'
+           AND NOT acl.is_grantable
+       )
+       AND EXISTS (
+         SELECT FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) acl
+         WHERE n.nspname = 'public' AND acl.grantor = n.nspowner
+           AND acl.grantee = current_user::regrole AND acl.privilege_type = 'CREATE'
+           AND NOT acl.is_grantable
+       )
        AND NOT EXISTS (
          SELECT FROM pg_namespace WHERE nspname = 'drizzle'
        )
@@ -40,9 +54,21 @@ async function blankPreflight(client) {
            AND rolcanlogin AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls)
            AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member = pg_roles.oid)
            AND has_database_privilege(rolname, current_database(), 'CONNECT')
+           AND has_schema_privilege(rolname, 'public', 'USAGE')
+           AND (
+             SELECT count(*) = 1 AND coalesce(bool_and(
+               member_role.rolname = 'vico_forum_owner'
+               AND grantor_role.rolname = 'cloud_admin'
+               AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option
+             ), false)
+             FROM pg_auth_members m
+             JOIN pg_roles member_role ON member_role.oid = m.member
+             JOIN pg_roles grantor_role ON grantor_role.oid = m.grantor
+             WHERE m.roleid = pg_roles.oid
+           )
+           AND (rolname <> 'vico_forum_web' OR NOT rolinherit)
            AND (rolname = 'vico_forum_migrator' OR (
              NOT has_database_privilege(rolname, current_database(), 'CREATE')
-             AND has_schema_privilege(rolname, 'public', 'USAGE')
              AND NOT has_schema_privilege(rolname, 'public', 'CREATE')
            ))
        ) AS ok
@@ -50,29 +76,88 @@ async function blankPreflight(client) {
   if (!row?.ok) throw new Error("blank target contract failed");
 }
 
-export async function bootstrap() {
+async function readOnly(client, callback) {
+  await client.query("BEGIN READ ONLY");
+  try {
+    const result = await callback();
+    await client.query("ROLLBACK");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  }
+}
+
+async function createClient(connectionString) {
+  const { Client } = await import("pg");
+  return new Client({ connectionString, connectionTimeoutMillis: 10000, query_timeout: 15000 });
+}
+
+function assertContext(env, expectedMode) {
+  const { GITHUB_REPOSITORY, GITHUB_REF, GITHUB_SHA, GITHUB_RUN_ATTEMPT, EXPECTED_SHA, DATABASE_URL,
+    RUNTIME_DATABASE_ROLE, WEB_RUNTIME_DATABASE_ROLE, MIGRATION_DATABASE_ROLE_MEMBERSHIPS,
+    BOOTSTRAP_MODE, BOOTSTRAP_CONFIRMATION } = env;
+  const mode = BOOTSTRAP_MODE || "verify-only";
+  if (GITHUB_REPOSITORY !== "iliya1947/vico-forum" ||
+      GITHUB_REF !== "refs/heads/main" || GITHUB_RUN_ATTEMPT !== "1" ||
+      !/^[a-f0-9]{40}$/.test(EXPECTED_SHA ?? "") || GITHUB_SHA !== EXPECTED_SHA ||
+      mode !== expectedMode ||
+      (mode === "migrate" && BOOTSTRAP_CONFIRMATION !== "clean-neon-bootstrap-confirmed") ||
+      RUNTIME_DATABASE_ROLE !== RUNTIME || WEB_RUNTIME_DATABASE_ROLE !== WEB ||
+      MIGRATION_DATABASE_ROLE_MEMBERSHIPS !== "") throw new Error("invalid launch context");
+  return DATABASE_URL;
+}
+
+export async function verifyOnly({
+  env = process.env, connectClient = createClient, info = console.log, error = console.error,
+} = {}) {
   let client;
   let stage = "context";
   try {
-    const { GITHUB_REF, GITHUB_SHA, GITHUB_RUN_ATTEMPT, EXPECTED_SHA, DATABASE_URL,
-      RUNTIME_DATABASE_ROLE, WEB_RUNTIME_DATABASE_ROLE, MIGRATION_DATABASE_ROLE_MEMBERSHIPS } = process.env;
-    if (GITHUB_REF !== "refs/heads/main" || GITHUB_RUN_ATTEMPT !== "1" ||
-        !/^[a-f0-9]{40}$/.test(EXPECTED_SHA ?? "") || GITHUB_SHA !== EXPECTED_SHA ||
-        RUNTIME_DATABASE_ROLE !== RUNTIME || WEB_RUNTIME_DATABASE_ROLE !== WEB ||
-        MIGRATION_DATABASE_ROLE_MEMBERSHIPS !== "") throw new Error("invalid launch context");
+    const url = assertContext(env, "verify-only");
     stage = "direct-target";
-    assertFirstLaunchDbTarget(DATABASE_URL, FIRST_LAUNCH_NEON_SHA256);
-    stage = "metadata";
-    run("pnpm", ["db:check"]);
+    assertFirstLaunchDbTarget(url);
     stage = "blank-preflight";
-    client = new Client({ connectionString: DATABASE_URL, connectionTimeoutMillis: 10000 });
+    client = await connectClient(url);
+    client.on("error", () => {});
+    await client.connect();
+    await readOnly(client, () => blankPreflight(client));
+    info("CLEAN_NEON_BOOTSTRAP mode=verify-only result=passed");
+    return true;
+  } catch {
+    error(`CLEAN_NEON_BOOTSTRAP mode=verify-only stage=${stage} result=failed`);
+    return false;
+  } finally {
+    await client?.end().catch(() => {});
+  }
+}
+
+export async function bootstrap({
+  env = process.env,
+  connectClient = createClient,
+  runCommand = run,
+  info = console.log,
+  error = console.error,
+} = {}) {
+  let client;
+  let stage = "context";
+  let writeStarted = false;
+  try {
+    const url = assertContext(env, "migrate");
+    stage = "direct-target";
+    assertFirstLaunchDbTarget(url);
+    stage = "metadata";
+    runCommand("pnpm", ["db:check"]);
+    stage = "blank-preflight";
+    client = await connectClient(url);
     client.on("error", () => {});
     await client.connect();
     const { rows: [lock] } = await client.query("SELECT pg_try_advisory_lock(872119, 27652) AS ok");
     if (!lock?.ok) throw new Error("bootstrap already running");
-    await blankPreflight(client);
+    await readOnly(client, () => blankPreflight(client));
     stage = "migrate";
-    run("pnpm", ["db:migrate"]);
+    writeStarted = true;
+    runCommand("pnpm", ["db:migrate"]);
     stage = "registry-grants";
     await client.query("BEGIN");
     try {
@@ -85,16 +170,34 @@ export async function bootstrap() {
       throw error;
     }
     stage = "postflight";
-    run(process.execPath, [".github/scripts/verify-production-migration.mjs"], {
+    runCommand(process.execPath, [".github/scripts/verify-production-migration.mjs"], {
       PRODUCTION_MIGRATION_PHASE: "post",
     });
-    console.log("CLEAN_NEON_BOOTSTRAP stage=postflight result=passed");
+    info("CLEAN_NEON_BOOTSTRAP stage=postflight result=passed");
+    return true;
   } catch {
-    console.error(`CLEAN_NEON_BOOTSTRAP stage=${stage} result=failed`);
-    process.exitCode = 1;
+    if (writeStarted) {
+      let ledger = "unconfirmed";
+      try {
+        ledger = await readOnly(client, async () => {
+          const { rows: [row] } = await client.query(
+            "SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present"
+          );
+          return row?.present === true ? "present" : row?.present === false ? "absent" : "unconfirmed";
+        });
+      } catch {
+        // An unavailable readback is not evidence that no write took place.
+      }
+      error(`CLEAN_NEON_BOOTSTRAP stage=${stage} result=failed ledger=${ledger} action=hold-no-retry`);
+    } else {
+      error(`CLEAN_NEON_BOOTSTRAP stage=${stage} result=failed`);
+    }
+    return false;
   } finally {
     await client?.end().catch(() => {});
   }
 }
 
-await bootstrap();
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  if (!(await bootstrap())) process.exitCode = 1;
+}
