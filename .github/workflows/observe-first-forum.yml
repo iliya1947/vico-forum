@@ -38,6 +38,7 @@ jobs:
             : object(x[k]) ? "object" : typeof x[k];
           const number = (x,k) => has(x,k) && Number.isSafeInteger(x[k]) && x[k] >= 0 ? x[k] : null;
           const rows = x => Array.isArray(x) ? x.length : null;
+          const pageKinds = info => Object.fromEntries(["page","per_page","count","total_count","total_pages"].map(k=>[k,kind(info,k)]));
           async function observe({account, id, token, request=fetch, report=console.log}) {
             if(!hex.test(account??"") || !hex.test(id??"") || typeof token!=="string" || !token.trim() || /[\r\n]/.test(token))
               throw Error("READBACK_CONTEXT_INVALID");
@@ -67,8 +68,9 @@ jobs:
                 obsEnabled:r?.observability?.enabled===true,obsSampleOne:r?.observability?.head_sampling_rate===1,
                 redactQuery:r?.observability?.redact_query_string===true,domainRefs:kind(r?.references,"domains")};
               return {...summary,page:number(info,"page"),perPage:number(info,"per_page"),count:number(info,"count"),
-                total:number(info,"total_count"),pages:number(info,"total_pages"),
-                ...(purpose==="versions" ? {rows:rows(r),validIds:Array.isArray(r)&&r.every(v=>uid.test(v?.id??""))}
+                total:number(info,"total_count"),pages:number(info,"total_pages"),paginationFields:pageKinds(info),
+                ...(purpose==="versions" ? {rows:rows(r),validIds:Array.isArray(r)&&r.every(v=>uid.test(v?.id??"")),
+                uniqueIds:Array.isArray(r)&&new Set(r.map(v=>v?.id)).size===r.length}
                   : {deploymentShape:kind(r,"deployments"),rows:rows(r?.deployments)})};
             }
             for(const summary of await Promise.all(spec.map(inspect))) report(JSON.stringify(summary));
