@@ -13,7 +13,7 @@ const idsEqual=(xs,ys)=>xs.length===ys.length&&xs.every(x=>ys.some(y=>x.version_
 
 /** Existing-worker release; no Worker create/update/delete or preview toggles. */
 export function createActiveWorkerRelease({
-  account, token, sha, baseline, deploymentId, candidate=null, request=fetch,
+  account, token, sha, baseline, deploymentId, candidate=null, held=null, request=fetch,
   readMain, checkBindings, verifyVersion=async()=>fail("NO_VERSION_VERIFIER"),
   smoke=async()=>fail("NO_PUBLIC_SMOKE"), recordStaged=async()=>{}, report=console.log,
   delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),
@@ -21,6 +21,7 @@ export function createActiveWorkerRelease({
   if(!hex.test(account??"")||typeof token!=="string"||!token.trim()||/[\r\n]/.test(token)||
     !pin.test(sha??"")||!idOk(baseline)||(deploymentId!==null&&!idOk(deploymentId))||
     (candidate!==null&&(!idOk(candidate)||candidate===baseline))||
+    (held!==null&&(!idOk(held)||held===baseline||candidate!==null))||
     typeof readMain!=="function"||typeof checkBindings!=="function")fail("RELEASE_CONTEXT_UNVERIFIED");
 
   const api="https://api.cloudflare.com/client/v4";
@@ -32,7 +33,7 @@ export function createActiveWorkerRelease({
   const zoneMax=50;
   const activeOld=[{version_id:baseline,percentage:100}];
   const stagedWith=id=>[...activeOld,{version_id:id,percentage:0}];
-  const expected=candidate===null?activeOld:stagedWith(candidate);
+  const expected=candidate!==null?stagedWith(candidate):held!==null?stagedWith(held):activeOld;
   let started=false, wrote=false, phase="context";
 
   async function apiCall(path,body) {
@@ -119,7 +120,7 @@ export function createActiveWorkerRelease({
   return Object.freeze({
     async run(mode,{upload}={}){
       if(started||!["discover","probe","stage","promote"].includes(mode)||
-         (mode==="discover")!==(deploymentId===null)||(mode==="discover"&&candidate!==null)||
+         (mode==="discover")!==(deploymentId===null)||(mode==="discover"&&(candidate!==null||held!==null))||
          (mode==="stage"&&(candidate!==null||typeof upload!=="function"))||
          (mode==="promote"&&candidate===null))fail("INVALID_ACTIVE_RELEASE_MODE");
       started=true;
@@ -143,13 +144,13 @@ export function createActiveWorkerRelease({
             assertState:async newId=>{
               await pinBeforeWrite();
               if(newId!==undefined&&newId!==null){
-                if(!idOk(newId)||newId===baseline)fail("RELEASE_CANDIDATE_ID_UNVERIFIED");
+                if(!idOk(newId)||newId===baseline||newId===held)fail("RELEASE_CANDIDATE_ID_UNVERIFIED");
                 await verifyVersion(newId);
               }
             }
           });
           const id=receipt?.id;
-          if(receipt?.status!=="UPLOADED_ONLY"||receipt.sha!==sha||!idOk(id)||id===baseline)
+          if(receipt?.status!=="UPLOADED_ONLY"||receipt.sha!==sha||!idOk(id)||id===baseline||id===held)
             fail("RELEASE_CANDIDATE_RECEIPT_UNKNOWN");
           phase="candidate_readback"; await verifyVersion(id);
           report("VICO_ACTIVE_RELEASE candidate="+id);

@@ -20,3 +20,18 @@ Use the documented Cloudflare-Workers-Version-Overrides dictionary header with w
 Only after that, dispatch mode promote with the same reviewed SHA, original A UUID, current staged A100/B0 deployment ID, exact B UUID, attestation followed as B's UUID/observed-at-zero-en-ru-he-no-cpu, and confirmation promote-active-vico-forum. The stage run, immutable receipt and proofs, current traffic, Worker identity, bindings and automated override smoke are all rechecked. One B100 change, exact active readback and unpinned public smoke must pass. An ambiguous write or bad public smoke means HOLD plus readback, no automatic resubmission, cleanup or rollback. A later rollback requires separate authorization and current-state verification.
 
 Cloudflare references: https://developers.cloudflare.com/workers/versions-and-deployments/version-overrides/ ; https://developers.cloudflare.com/workers/observability/logs/workers-logs/ ; https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/ . The product docs and Wrangler support 0-percent selection despite the REST schema's higher documented minimum. If the provider rejects or changes the mapping, leave the normal traffic on A.
+
+### Replacing a held candidate at zero percent
+
+If the probe of B does not meet the CPU gate, leave A at 100% and keep the
+existing deployment and immutable receipt. A newer exact reviewed main can
+stage C without a separate production traffic transition: use `mode=stage`,
+the exact currently active A100/B0 deployment UUID, A as `baseline_version_id`,
+B as `held_version_id`, and `confirmation=replace-held-vico-forum`. Leave
+`candidate_version_id` and `override_attestation` blank. The runner checks
+the exact two-entry split repeatedly and requires a distinct new C before
+making one A100/C0 write. If any check or readback is ambiguous, stop; do
+not remove B or retry blindly. Normal requests stay on A throughout, and
+historical deployments and tags are not deleted. Then independently verify
+C at 0% before considering promotion. `held_version_id` is not an input to
+discover or promote.
