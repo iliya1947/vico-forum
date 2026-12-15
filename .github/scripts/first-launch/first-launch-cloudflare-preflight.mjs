@@ -6,7 +6,7 @@ const worker="vico-forum";
 
 const directHost = hostname => hostname.replace(/^([^.]+)-pooler\./, "$1.");
 
-export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,allowDisableVersionUrls=false,confirmMainBeforeWrite,fetchImpl=fetch}) {
+export async function preflightCloudflare({account,token,expectedHostSha256=FIRST_LAUNCH_NEON_SHA256,bindings,publicLaunch=false,requireClosedPrimary=false,allowDisableVersionUrls=false,confirmMainBeforeWrite,fetchImpl=fetch}) {
   if(!fingerprint.test(account??"")||typeof token!=="string"||!token||/[\r\n]/.test(token)||!/^[a-f0-9]{64}$/.test(expectedHostSha256)||!Array.isArray(bindings)||bindings.length!==2||
     Object.keys(roles).some(name=>bindings.filter(x=>x?.name===name&&x.type==="hyperdrive"&&fingerprint.test(x.id??"")).length!==1)||
     new Set(bindings.map(x=>x.id)).size!==2) throw Error("CLOUDFLARE_PREFLIGHT_INPUT_INVALID");
@@ -31,7 +31,7 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
   const subdomain="/workers/scripts/"+worker+"/subdomain";
   let state=await read(subdomain,"VERSION_URL");
   if(allowDisableVersionUrls&&!publicLaunch)throw Error("UNAUTHORIZED_VERSION_URL_CHANGE");
-  if(publicLaunch&&state.enabled!==true)throw Error("PRIMARY_HTTPS_ROUTE_NOT_ENABLED");
+  if(requireClosedPrimary ? state.enabled!==false : publicLaunch&&state.enabled!==true)throw Error("PRIMARY_HTTPS_ROUTE_STATE_UNEXPECTED");
   if(state.previews_enabled!==false&&!allowDisableVersionUrls)throw Error("VERSION_URL_NOT_CONFIRMED_DISABLED");
   const results=await Promise.allSettled(bindings.map(b=>read("/hyperdrive/configs/"+b.id,b.name)));
   const failures=results.filter(x=>x.status==="rejected");
