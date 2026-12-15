@@ -13,11 +13,11 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "PENDING_NEW_REGISTRY_HYPERDRIVE_ID"
+      "id": "3aa1bdb32ab34a57b77d1c4f152843d3"
     },
     {
       "binding": "WEB_HYPERDRIVE",
-      "id": "PENDING_NEW_WEB_HYPERDRIVE_ID"
+      "id": "e47bc9a5ae1746d6bb5586ff8c8ed8e3"
     }
   ]
 }
