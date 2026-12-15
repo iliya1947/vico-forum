@@ -55,6 +55,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       if (timeout) stage += "_TIMEOUT";
       if (domainsRequest) domainsLog="FIRST_PUBLIC_WORKER_DOMAINS http=unknown cf_codes=none envelope="+
         (timeout?"TRANSPORT_TIMEOUT":"TRANSPORT_FAILURE")+" pagination=UNKNOWN";
+      // eslint-disable-next-line preserve-caught-error -- Only the normalized category is safe to expose; transport causes may carry credentials.
       throw Error("CF_TRANSPORT_UNVERIFIED");
     }
     let x;
