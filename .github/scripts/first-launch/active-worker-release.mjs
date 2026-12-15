@@ -73,8 +73,11 @@ export function createActiveWorkerRelease({
     if(!Array.isArray(list)||list.length===0||
        list.some(row=>!idOk(row?.id)||!Number.isFinite(Date.parse(row.created_on)))||
        new Set(list.map(row=>row.id)).size!==list.length)fail("RELEASE_DEPLOYMENT_HISTORY_UNVERIFIED");
-    const [top,second]=[...list].sort((a,b)=>Date.parse(b.created_on)-Date.parse(a.created_on));
-    if(second&&Date.parse(second.created_on)===Date.parse(top.created_on))fail("RELEASE_ACTIVE_TIE");
+    // The provider's first row, not a locally sorted approximation, serves traffic.
+    // Contradictory ordering (including a tie) cannot attest the active deployment.
+    const times=list.map(row=>Date.parse(row.created_on));
+    if(times.some((time,i)=>i>0&&time>=times[i-1]))fail("RELEASE_DEPLOYMENT_ORDER_UNVERIFIED");
+    const [top]=list;
     if((id!==null&&top.id!==id)||!Array.isArray(top.versions)||
        top.versions.some(v=>!idOk(v?.version_id)||!Number.isFinite(v.percentage))||
        new Set(top.versions.map(v=>v.version_id)).size!==top.versions.length||!idsEqual(top.versions,versions))

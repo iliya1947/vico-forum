@@ -45,6 +45,10 @@ function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
     assert.equal(p,worker+"/scripts/vico-forum/deployments");
     assert.equal(u.search,"");
     if(init.method==="GET"){
+      if(fault==="first-b-but-later-a-newer")return response({deployments:[
+        {id:newer,created_on:"2026-12-15T15:59:00.000Z",versions:B},
+        {id:old,created_on:times[old],versions:A},
+      ]});
       const vv=wrongCandidate&&active===staged?[traffic(a,100),traffic(newer,0)]:versions;
       return response({deployments:[{id:active,created_on:times[active],versions:vv},
         ...(fault==="ambiguous-deployment"?[{id:newer,created_on:times[active],versions:A}]:[])]});
@@ -145,6 +149,16 @@ test("discover reports exact sole A100 with protection and no other effects",asy
 for(const fault of ["foreign-stage","wrong-baseline","ambiguous-deployment","open-preview","zone-present","main-drift"]){
   test("discover holds on "+fault+" and reports no deployment UUID",async()=>{
     const f=fixture({mode:"discover",fault});
+    assert.equal(await f.run(),false);
+    assert.doesNotMatch(f.reports.join("\n"),/current_a100_deployment=/);
+    assert.ok(f.calls.every(c=>c[0]==="GET"));
+    assert.deepEqual(f.published,[]);
+  });
+}
+
+for(const mode of ["discover","stage"]){
+  test(mode+" cannot substitute a newer later A row for the serving B first row",async()=>{
+    const f=fixture({mode,fault:"first-b-but-later-a-newer"});
     assert.equal(await f.run(),false);
     assert.doesNotMatch(f.reports.join("\n"),/current_a100_deployment=/);
     assert.ok(f.calls.every(c=>c[0]==="GET"));
