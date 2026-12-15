@@ -212,8 +212,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       if(typeof upload!=="function"||!Array.isArray(proof)||!proof.length||hyperdrive?.length!==2)
         throw Error("EXACT_PACKAGE_REQUIRED");
       stage="GITHUB_PRE_CREATE";
-      await requireMain();
       if(zonesExpected.length===0) await inventory();
+      await requireMain();
       stage="CREATE_EMPTY_WORKER";
       const created=(await call(workers,{name:NAME,observability:obs,subdomain:{enabled:true,previews_enabled:false}})).result;
       if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
@@ -251,7 +251,10 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       stage="CHECK_BEFORE_FIRST_DEPLOYMENT";
       await requireMain();
       await verifyState(versionId);
-      if(zonesExpected.length===0) await inventory();
+      if(zonesExpected.length===0){
+        await inventory();
+        await requireMain();
+      }
       stage="DEPLOY_FIRST_VERSION";
       const deployed=(await call(deployments,{strategy:"percentage",versions:[{version_id:versionId,percentage:100}]})).result;
       if(!uuid.test(deployed?.id??"")) throw Error("DEPLOYMENT_RECEIPT_UNKNOWN");
