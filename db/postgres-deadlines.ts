@@ -74,6 +74,7 @@ class TrackedClient extends Client {
         _addClosedHandler(): void;
         _cfSocket: { close(): Promise<void>; closed: Promise<void> } | null;
       };
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- Socket overrides need their dynamic receiver and the enclosing pg client.
       const client = this;
       type WorkerSocket = NonNullable<typeof worker._cfSocket>;
       const closing = new WeakSet<WorkerSocket>();

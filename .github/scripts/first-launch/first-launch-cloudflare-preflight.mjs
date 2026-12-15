@@ -18,6 +18,7 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
     try{
       r=await fetchImpl(api+path,{method:"GET",redirect:"error",signal:AbortSignal.timeout(12000),headers:{Authorization:"Bearer "+token}});
     }catch(e){
+      // eslint-disable-next-line preserve-caught-error -- Only the normalized category is safe to expose; transport causes may carry credentials.
       throw Error(label+"_READ_"+(e?.name==="TimeoutError"?"TIMEOUT":"NETWORK_ERROR"));
     }
     const x=await r.json().catch(()=>null);

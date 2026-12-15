@@ -9,7 +9,7 @@ const obj = x => x !== null && typeof x === "object" && !Array.isArray(x);
 
 // Offline integration candidate: no CLI, workflow or production entry point.
 // Trust boundary: a locked runner and its vetted artifact builder, not its callers' assertions.
-export function createUploader({account, fetchImpl, readMain, apiToken, expectedSha, artifact, hashAsset, publicLaunch=false, firstPublic}) {
+export function createUploader({account, fetchImpl, readMain, apiToken, expectedSha, artifact, hashAsset, firstPublic}) {
   if (!HASH.test(account ?? "") || !SHA.test(expectedSha ?? "") || !checkedString(apiToken) ||
       typeof fetchImpl !== "function" || typeof readMain !== "function" || typeof hashAsset !== "function" ||
       artifact?.sha !== expectedSha || !obj(artifact?.manifest) || !obj(artifact?.metadata) ||
@@ -26,6 +26,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
   const manifest = Object.create(null), byHash = new Map();
   const originalMetadata = structuredClone(artifact.metadata);
   for (const [path, item] of Object.entries(artifact.manifest)) {
+    // eslint-disable-next-line no-control-regex -- Reject the exact ASCII control range and backslash in manifest paths.
     if (!path.startsWith("/") || /[\\\x00-\x1f]/.test(path) || path.split("/").slice(1).some(p=>!p||p==="."||p==="..") || path.split("/").includes("_worker.js") || !HASH.test(item?.hash ?? "") ||
         !Number.isSafeInteger(item?.size) || item.size < 0) hold("BAD_ASSET_MANIFEST");
     manifest[path] = {hash:item.hash,size:item.size};
@@ -155,7 +156,8 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     try {
       if(firstPublic){
         // Official Direct Upload: assets session remains name-scoped, version targets immutable Worker ID.
-        const { keep_bindings, ...body } = metadata;
+        const body = {...metadata};
+        delete body.keep_bindings; // The native Worker-ID endpoint takes explicit bindings, not inheritance.
         if (body.bindings.some(x=>x?.name==="ASSETS")) hold("DUPLICATE_ASSET_BINDING");
         body.bindings=[...body.bindings,{name:"ASSETS",type:"assets"}];
         body.modules=await Promise.all(modules.map(async mod=>{
