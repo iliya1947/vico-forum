@@ -64,13 +64,14 @@ if(process.argv[3]==='--local-only'){
   const readOnly=new Set([base+'/subdomain',base+'/deployments']);
   let exactModuleReadbackPath;
   let promotionArmed=false;
+  let publicRouteArmed=false;
   const writeOnly=new Set([base+'/assets-upload-session',stem+'/assets/upload?base64=true',base+'/versions?bindings_inherit=strict']);
   const fetchCf=(input,init)=>{
     const url=new URL(input), path=url.pathname+url.search;
     const legacyPrefix=base+'/versions/';
     const byId=(!url.search&&url.pathname.startsWith(legacyPrefix)&&UUID.test(url.pathname.slice(legacyPrefix.length)))||path===exactModuleReadbackPath;
     if(url.origin!=='https://api.cloudflare.com'||url.username||url.password||url.hash||
-       !((init.method==='GET'&&(readOnly.has(path)||byId))||(init.method==='POST'&&(writeOnly.has(path)||(promotionArmed&&publicLaunch&&path===base+'/deployments')))))
+       !((init.method==='GET'&&(readOnly.has(path)||byId))||(init.method==='POST'&&(writeOnly.has(path)||(promotionArmed&&publicLaunch&&path===base+'/deployments')||(publicRouteArmed&&publicLaunch&&path===base+'/subdomain')))))
       fail('UNAPPROVED_CLOUDFLARE_REQUEST');
     return fetch(url,{...init,redirect:'error',signal:AbortSignal.timeout(120000)});
   };
@@ -78,7 +79,7 @@ if(process.argv[3]==='--local-only'){
   const metadata=makeFirstLaunchMetadata(dry.metadata,config,e);
   const uploader=createUploader({account,apiToken:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,readMain,expectedSha:sha,
     artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset,publicLaunch});
-  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch});
+  await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch,requireClosedPrimary:true});
   const result=await uploader.run();
   let response;
   try {
@@ -96,13 +97,31 @@ if(process.argv[3]==='--local-only'){
     console.log(JSON.stringify({...result,modules:dry.proof.length,files:snap.files,traffic:'unchanged'}));
   } else {
     if(await readMain()!==sha)fail('MAIN_MOVED_AFTER_UPLOAD_NO_PROMOTION');
-    await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch});
+    await preflightCloudflare({account,token:e.CLOUDFLARE_API_TOKEN,bindings:dry.metadata.bindings,publicLaunch,requireClosedPrimary:true});
     promotionArmed=true;
     try {
       const deployment=await publishFirstVersion({account,token:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,
         priorDeploymentId:result.priorDeploymentId,priorVersionId:result.priorVersionId,versionId:result.id});
       promotionArmed=false;
       console.log(JSON.stringify({status:'PUBLIC_DEPLOYMENT_CONFIRMED',sha,id:result.id,deployment}));
+      if(await readMain()!==sha)fail('MAIN_MOVED_BEFORE_PUBLIC_ROUTE');
+      const subdomainUrl='https://api.cloudflare.com'+base+'/subdomain';
+      const headers={authorization:'Bearer '+e.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'};
+      const readRoute=async()=>{
+        const reply=await fetchCf(subdomainUrl,{method:'GET',headers});
+        const data=reply.ok&&await reply.json();
+        if(data?.success!==true||data.result?.previews_enabled!==false)fail('VERSION_URL_READBACK_UNVERIFIED');
+        return data.result.enabled;
+      };
+      if(await readRoute()!==false)fail('PRIMARY_ROUTE_NOT_CLOSED_BEFORE_ACTIVATION');
+      publicRouteArmed=true;
+      try {
+        const response=await fetchCf(subdomainUrl,{method:'POST',headers,body:JSON.stringify({enabled:true,previews_enabled:false})});
+        const data=response.ok&&await response.json();
+        if(data?.success!==true||data.result?.enabled!==true||data.result?.previews_enabled!==false)
+          fail('VERIFY_EXISTING_ROUTE_DO_NOT_RETRY');
+      } finally { publicRouteArmed=false; }
+      if(await readRoute()!==true)fail('PRIMARY_ROUTE_READBACK_UNVERIFIED');
       await verifyPublicForum({fetchImpl:fetch});
       console.log(JSON.stringify({status:'PUBLIC_HTTPS_VERIFIED',sha,id:result.id,url:fixedUrl+'/'}));
     } catch(error) {
