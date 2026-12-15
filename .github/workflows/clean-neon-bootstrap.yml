@@ -2,13 +2,21 @@ name: Clean Neon bootstrap
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: Verify connectivity and blank target, or apply migrations
+        required: false
+        type: choice
+        default: verify-only
+        options:
+          - verify-only
+          - migrate
       expected_sha:
         description: Exact reviewed main SHA
         required: true
         type: string
       confirmation:
-        description: Enter clean-neon-bootstrap-confirmed
-        required: true
+        description: For migrate only, enter clean-neon-bootstrap-confirmed
+        required: false
         type: string
 
 permissions:
@@ -26,6 +34,7 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BOOTSTRAP_MODE: ${{ inputs.mode }}
           BOOTSTRAP_CONFIRMATION: ${{ inputs.confirmation }}
         run: |
           test "$GITHUB_REPOSITORY" = iliya1947/vico-forum
@@ -33,9 +42,47 @@ jobs:
           test "$GITHUB_RUN_ATTEMPT" = 1
           [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]
           test "$GITHUB_SHA" = "$EXPECTED_SHA"
-          test "$BOOTSTRAP_CONFIRMATION" = clean-neon-bootstrap-confirmed
+          case "${BOOTSTRAP_MODE:-verify-only}" in
+            verify-only) ;;
+            migrate) test "$BOOTSTRAP_CONFIRMATION" = clean-neon-bootstrap-confirmed ;;
+            *) exit 1 ;;
+          esac
+  verify:
+    needs: context
+    if: ${{ inputs.mode == 'verify-only' || inputs.mode == '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production-db
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896644e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Recheck current main before opening database connection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api repos/iliya1947/vico-forum/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify empty target without writes
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BOOTSTRAP_MODE: ${{ inputs.mode }}
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
+          WEB_RUNTIME_DATABASE_ROLE: ${{ vars.WEB_RUNTIME_DATABASE_ROLE }}
+          MIGRATION_DATABASE_ROLE_MEMBERSHIPS: ${{ vars.MIGRATION_DATABASE_ROLE_MEMBERSHIPS }}
+        run: node .github/scripts/verify-clean-neon.mjs
   bootstrap:
     needs: context
+    if: ${{ inputs.mode == 'migrate' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: production-db
@@ -57,9 +104,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api repos/iliya1947/vico-forum/git/ref/heads/main --jq .object.sha)" = "$GITHUB_SHA"
-      - name: Bootstrap empty target and verify full production contract
+      - name: Verify empty target or bootstrap and check production contract
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          BOOTSTRAP_MODE: ${{ inputs.mode }}
+          BOOTSTRAP_CONFIRMATION: ${{ inputs.confirmation }}
           DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
           RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
           WEB_RUNTIME_DATABASE_ROLE: ${{ vars.WEB_RUNTIME_DATABASE_ROLE }}
