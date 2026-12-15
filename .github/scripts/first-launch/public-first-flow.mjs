@@ -128,6 +128,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     const zones=await list("/zones",{limit:50,filter:"account.id="+account+"&"});
     if(zones.length!==zonesExpected.length||new Set(zones.map(z=>z?.id)).size!==zones.length||
        zones.some(z=>!zonesExpected.includes(z?.id)||z.account?.id!==account)) throw Error("ZONE_SCOPE_INCOMPLETE");
+    // With a complete empty zone inventory the workers.dev launch cannot have a zone route or Custom Domain.
+    if(zones.length===0) return;
     stage="WORKERS_ROUTES_READ";
     for(const {id} of zones){
       const routes=await get("/zones/"+id+"/workers/routes");
@@ -142,6 +144,20 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   }
 
   const readNamed=()=>get(workers+"/"+NAME);
+  // Same account-bound resource as the by-name readback. Cloudflare documents 404/10007
+  // for an absent exact name and POST Create rejects duplicate names (409/10040).
+  async function requireNoNamedWorker(){
+    const reply=await request(root+workers+"/"+NAME,{method:"GET",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      redirect:"error",signal:AbortSignal.timeout(15000)});
+    if(reply.status===401||reply.status===403)stage+="_ACCESS_DENIED";
+    if(reply.status!==404)throw Error("WORKER_EXISTS_OR_UNVERIFIED");
+    const data=await reply.json();
+    if(!plain(data)||!Object.hasOwn(data,"success")||data.success!==false||
+      !Object.hasOwn(data,"result")||data.result!==null||!Array.isArray(data.errors)||
+      data.errors.length!==1||!plain(data.errors[0])||data.errors[0].code!==10007)
+      throw Error("WORKER_ABSENCE_UNVERIFIED");
+  }
   const versions=()=>workers+"/"+workerId+"/versions";
   const shape=w=>w?.name===NAME&&hex.test(w.id??"")&&w.subdomain?.url===ORIGIN&&
     w.subdomain?.enabled===true&&w.subdomain?.previews_enabled===false&&
@@ -182,7 +198,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     stage="HYPERDRIVE_READ";
     if(await checkBindings()!==true) throw Error("HYPERDRIVE_NOT_VERIFIED");
     stage="WORKER_ABSENCE";
-    if((await list(workers)).some(w=>typeof w?.name!=="string"||w.name===NAME))
+    if(zonesExpected.length===0) await requireNoNamedWorker();
+    else if((await list(workers)).some(w=>typeof w?.name!=="string"||w.name===NAME))
       throw Error("WORKER_EXISTS_OR_UNVERIFIED");
   }
 
@@ -196,6 +213,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         throw Error("EXACT_PACKAGE_REQUIRED");
       stage="GITHUB_PRE_CREATE";
       await requireMain();
+      if(zonesExpected.length===0) await inventory();
       stage="CREATE_EMPTY_WORKER";
       const created=(await call(workers,{name:NAME,observability:obs,subdomain:{enabled:true,previews_enabled:false}})).result;
       if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
@@ -233,6 +251,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       stage="CHECK_BEFORE_FIRST_DEPLOYMENT";
       await requireMain();
       await verifyState(versionId);
+      if(zonesExpected.length===0) await inventory();
       stage="DEPLOY_FIRST_VERSION";
       const deployed=(await call(deployments,{strategy:"percentage",versions:[{version_id:versionId,percentage:100}]})).result;
       if(!uuid.test(deployed?.id??"")) throw Error("DEPLOYMENT_RECEIPT_UNKNOWN");
