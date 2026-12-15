@@ -1,0 +1,187 @@
+import { assertVersionModules } from "./cloudflare-readback.mjs";
+import { assertExactVersionHyperdrive } from "./public-route-guard.mjs";
+
+const NAME = "vico-forum";
+const SUBDOMAIN = "iliya1947a";
+const ORIGIN = "https://vico-forum.iliya1947a.workers.dev";
+const hex = /^[a-f0-9]{32}$/;
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const zero = (xs) => Array.isArray(xs) && xs.length === 0;
+const plain = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+
+export function publicFirstFlow({ account, token, expectedZones, request = fetch, checkMainAndQueue,
+  checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log }) {
+  if (!hex.test(account ?? "") || typeof token !== "string" || !token.trim() || /[\r\n]/.test(token) ||
+      !/^[a-f0-9]{40}$/.test(sha ?? "") || !["verify","publish"].includes(envMode) ||
+      typeof checkMainAndQueue !== "function" || typeof checkBindings !== "function" ||
+      typeof smoke !== "function" || typeof googleClientId !== "string" || !googleClientId) throw Error("INVALID_PUBLIC_FIRST_CONTEXT");
+  const zonesExpected = expectedZones === "none" ? [] : (expectedZones ?? "").split(",");
+  if (zonesExpected.some(z => !hex.test(z)) || new Set(zonesExpected).size !== zonesExpected.length)
+    throw Error("EXPECTED_ZONE_INVENTORY_REQUIRED");
+
+  const root = "https://api.cloudflare.com/client/v4";
+  const acct = "/accounts/" + account;
+  const workers = acct + "/workers/workers";
+  const script = acct + "/workers/scripts/" + NAME;
+  const deployments = script + "/deployments";
+  let workerId, versionId, deploymentId;
+  let stage = "PREFLIGHT";
+  let wrote = false, used = false;
+  async function call(path, payload) {
+    if (payload !== undefined) wrote = true;
+    const r = await request(root + path, { method: payload === undefined ? "GET" : "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
+      redirect: "error", signal: AbortSignal.timeout(15000) });
+    if (!r.ok) {
+      if (r.status === 401 || r.status === 403) stage += "_ACCESS_DENIED";
+      throw Error("CF_READ_OR_RECEIPT_UNVERIFIED");
+    }
+    const x = await r.json();
+    if (x?.success !== true || !zero(x.errors) || !Object.hasOwn(x,"result")) throw Error("CF_ENVELOPE_UNVERIFIED");
+    return x;
+  }
+  const get = async p => (await call(p)).result;
+  const list = async (p, params="") => {
+    const rows=[];
+    let total;
+    for(let page=1;page<=100;page++){
+      const {result,result_info:info}=await call(p+"?"+params+"page="+page+"&per_page=100");
+      if (!Array.isArray(result)) throw Error("CF_LIST_UNVERIFIED");
+      rows.push(...result);
+      if(info!==undefined){
+        if(!plain(info)||info.page!==page||info.count!==result.length||!Number.isInteger(info.total_count)||
+           info.total_count<rows.length||(total!==undefined&&total!==info.total_count)) throw Error("CF_PAGINATION_UNVERIFIED");
+        total=info.total_count;
+        if(rows.length===total) return rows;
+        if(!result.length) throw Error("CF_PAGINATION_INCOMPLETE");
+      } else {
+        if(total!==undefined) throw Error("CF_PAGINATION_UNVERIFIED");
+        if(!result.length) return rows;
+      }
+    }
+    throw Error("CF_PAGINATION_LIMIT");
+  };
+  async function inventory(){
+    stage="ACCOUNT_SUBDOMAIN";
+    if((await get(acct+"/workers/subdomain"))?.subdomain!==SUBDOMAIN) throw Error("WRONG_SUBDOMAIN");
+    stage="ZONE_READ";
+    const zones=await list("/zones","account.id="+account+"&");
+    if(zones.length!==zonesExpected.length||new Set(zones.map(z=>z?.id)).size!==zones.length||
+       zones.some(z=>!zonesExpected.includes(z?.id)||z.account?.id!==account)) throw Error("ZONE_SCOPE_INCOMPLETE");
+    stage="WORKERS_ROUTES_READ";
+    for(const {id} of zones){
+      const routes=await get("/zones/"+id+"/workers/routes");
+      if(!Array.isArray(routes)||routes.some(r=>!plain(r)||typeof r.pattern!=="string"||
+        (r.script!=null&&typeof r.script!=="string")||r.script===NAME)) throw Error("WORKER_ROUTE_UNVERIFIED_OR_PRESENT");
+    }
+    stage="WORKER_DOMAINS_READ";
+    if((await list(acct+"/workers/domains")).some(d=>typeof d?.service!=="string"||d.service===NAME))
+      throw Error("WORKER_DOMAIN_UNVERIFIED_OR_PRESENT");
+  }
+
+  const readNamed=()=>get(workers+"/"+NAME);
+  const versions=()=>workers+"/"+workerId+"/versions";
+  const shape=w=>w?.name===NAME&&hex.test(w.id??"")&&w.subdomain?.url===ORIGIN&&
+    w.subdomain?.enabled===true&&w.subdomain?.previews_enabled===false&&zero(w.references?.domains);
+
+  async function verifyState(expectedVersion = null, expectedDeployment = null) {
+    const a=await readNamed(), b=await get(workers+"/"+workerId);
+    if(!shape(a)||!shape(b)||a.id!==workerId||b.id!==workerId||a.deployed_on!==b.deployed_on||
+       (expectedDeployment===null ? b.deployed_on!==null : !Number.isFinite(Date.parse(b.deployed_on))))
+      throw Error("WORKER_ID_FLAGS_OR_TRAFFIC_NOT_VERIFIED");
+    const ids=await list(versions());
+    if(expectedVersion===null ? !zero(ids) : ids.length!==1||ids[0]?.id!==expectedVersion)
+      throw Error("VERSION_SET_NOT_VERIFIED");
+    const rows=(await get(deployments))?.deployments;
+    if(expectedDeployment===null ? !zero(rows) :
+      !Array.isArray(rows)||rows.length!==1||rows[0]?.id!==expectedDeployment||rows[0]?.versions?.length!==1||
+      rows[0].versions[0]?.version_id!==expectedVersion||rows[0].versions[0]?.percentage!==100)
+      throw Error("DEPLOYMENT_SET_NOT_VERIFIED");
+  }
+
+  async function check() {
+    stage="GITHUB_MAIN_AND_QUEUE";
+    if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+    await inventory();
+    stage="HYPERDRIVE_READ";
+    if(await checkBindings()!==true) throw Error("HYPERDRIVE_NOT_VERIFIED");
+    stage="WORKER_ABSENCE";
+    if((await list(workers)).some(w=>typeof w?.name!=="string"||w.name===NAME))
+      throw Error("WORKER_EXISTS_OR_UNVERIFIED");
+  }
+
+  return Object.freeze({ async run({ upload, proof, hyperdrive } = {}) {
+    if(used) throw Error("DO_NOT_REPEAT");
+    used=true;
+    try{
+      await check();
+      if(envMode==="verify"){report("FIRST_PUBLIC_WORKER result=verify-only-passed");return true;}
+      if(typeof upload!=="function"||!Array.isArray(proof)||!proof.length||hyperdrive?.length!==2)
+        throw Error("EXACT_PACKAGE_REQUIRED");
+      stage="GITHUB_PRE_CREATE";
+      if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+      stage="CREATE_EMPTY_WORKER";
+      const created=(await call(workers,{name:NAME,subdomain:{enabled:true,previews_enabled:false}})).result;
+      if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
+      workerId=created.id;
+
+      stage="VERIFY_EMPTY_WORKER";
+      await verifyState();
+      stage="UPLOAD_FIRST_VERSION";
+      const receipt=await upload({ workerId, assertState:async (id=null)=>{
+        if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+        await verifyState(id);
+      }});
+      if(!uuid.test(receipt?.id??"")) throw Error("VERSION_RECEIPT_UNKNOWN");
+      versionId=receipt.id;
+
+      await inventory();
+      stage="VERIFY_VERSION_AND_BINDINGS";
+      if(await checkBindings()!==true) throw Error("HYPERDRIVE_NOT_VERIFIED");
+      const details=await get(versions()+"/"+versionId+"?include=modules");
+      assertVersionModules(details,versionId,proof);
+      assertExactVersionHyperdrive(details,hyperdrive);
+      const exactNames = {
+        HYPERDRIVE:"hyperdrive", WEB_HYPERDRIVE:"hyperdrive", ASSETS:"assets",
+        BETTER_AUTH_SECRET:"secret_text", GOOGLE_CLIENT_SECRET:"secret_text",
+        BETTER_AUTH_URL:"plain_text", GOOGLE_CLIENT_ID:"plain_text",
+      };
+      if(details.bindings.length!==Object.keys(exactNames).length||
+         Object.entries(exactNames).some(([name,type])=>details.bindings.filter(b=>b?.name===name&&b.type===type).length!==1)||
+         details.bindings.find(b=>b.name==="BETTER_AUTH_URL")?.text!==ORIGIN||
+         details.bindings.find(b=>b.name==="GOOGLE_CLIENT_ID")?.text!==googleClientId)
+        throw Error("PUBLIC_AUTH_OR_ASSET_BINDINGS_NOT_VERIFIED");
+      if(details.annotations?.["workers/message"]!=="Stage 6 exact "+sha||
+         details.hasPreview===true||details.has_preview===true||details.metadata?.hasPreview===true||details.metadata?.has_preview===true)
+        throw Error("VERSION_PROVENANCE_OR_PREVIEW_UNVERIFIED");
+      stage="CHECK_BEFORE_FIRST_DEPLOYMENT";
+      if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+      await verifyState(versionId);
+      stage="DEPLOY_FIRST_VERSION";
+      const deployed=(await call(deployments,{strategy:"percentage",versions:[{version_id:versionId,percentage:100}]})).result;
+      if(!uuid.test(deployed?.id??"")) throw Error("DEPLOYMENT_RECEIPT_UNKNOWN");
+      deploymentId=deployed.id;
+      stage="ACTIVE_DEPLOYMENT_READBACK";
+      await verifyState(versionId,deploymentId);
+      stage="PUBLIC_FORUM_SMOKE";
+      if(await smoke()!==true) throw Error("PUBLIC_SMOKE_FAILED");
+      await verifyState(versionId,deploymentId);
+      report("FIRST_PUBLIC_WORKER result=public-https-verified");
+      return true;
+    }catch{
+      const failed=stage;
+      if(wrote){
+        try{
+          const w=await readNamed();
+          if(shape(w)&&(!workerId||w.id===workerId)){
+            workerId=w.id;
+            await Promise.allSettled([get(versions()),get(deployments)]);
+          }
+        }catch{ /* Nothing is safe to retry. */ }
+      }
+      report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry");
+      return false;
+    }
+  }});
+}

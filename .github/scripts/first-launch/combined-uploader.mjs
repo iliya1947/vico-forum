@@ -9,16 +9,20 @@ const obj = x => x !== null && typeof x === "object" && !Array.isArray(x);
 
 // Offline integration candidate: no CLI, workflow or production entry point.
 // Trust boundary: a locked runner and its vetted artifact builder, not its callers' assertions.
-export function createUploader({account, fetchImpl, readMain, apiToken, expectedSha, artifact, hashAsset, publicLaunch=false}) {
+export function createUploader({account, fetchImpl, readMain, apiToken, expectedSha, artifact, hashAsset, publicLaunch=false, firstPublic}) {
   if (!HASH.test(account ?? "") || !SHA.test(expectedSha ?? "") || !checkedString(apiToken) ||
       typeof fetchImpl !== "function" || typeof readMain !== "function" || typeof hashAsset !== "function" ||
       artifact?.sha !== expectedSha || !obj(artifact?.manifest) || !obj(artifact?.metadata) ||
       !Array.isArray(artifact?.modules) || artifact.modules.length === 0)
     hold("UNVERIFIED_BUILD_OR_TARGET");
+  if (firstPublic != null && (!HASH.test(firstPublic.workerId ?? "") || typeof firstPublic.assertState !== "function"))
+    hold("FIRST_PUBLIC_WORKER_PROOF_REQUIRED");
   const prefix = "/accounts/" + account + "/workers";
   const script = prefix + "/scripts/" + worker;
   const assets = prefix + "/assets/upload?base64=true";
-  const versionCreate = script + "/versions?bindings_inherit=strict";
+  const versionCreate = firstPublic
+    ? prefix + "/workers/" + firstPublic.workerId + "/versions?deploy=false"
+    : script + "/versions?bindings_inherit=strict";
   const manifest = Object.create(null), byHash = new Map();
   const originalMetadata = structuredClone(artifact.metadata);
   for (const [path, item] of Object.entries(artifact.manifest)) {
@@ -114,9 +118,11 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
       cache.set(path,bytes);
     }
     if(await readMain()!==expectedSha) hold("MAIN_MOVED");
-    const before=await snapshot();
+    const before=firstPublic ? await firstPublic.assertState() : await snapshot();
     const completion=await stageAssets(cache);
-    if(await snapshot()!==before || await readMain()!==expectedSha) hold("PRE_UPLOAD_STATE_CHANGED");
+    if(firstPublic) await firstPublic.assertState();
+    else if(await snapshot()!==before) hold("PRE_UPLOAD_STATE_CHANGED");
+    if(await readMain()!==expectedSha) hold("PRE_UPLOAD_STATE_CHANGED");
     const form=new FormData();
     const metadata={...originalMetadata, annotations:{...originalMetadata.annotations,"workers/message":"Stage 6 exact "+expectedSha},
       assets:{...originalMetadata.assets,jwt:completion}};
@@ -125,6 +131,22 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     if(attemptedVersion) hold("DO_NOT_REPEAT_VERSION_POST");
     attemptedVersion=true;
     try {
+      if(firstPublic){
+        // Official Direct Upload: assets session remains name-scoped, version targets immutable Worker ID.
+        const { keep_bindings, ...body } = metadata;
+        if (body.bindings.some(x=>x?.name==="ASSETS")) hold("DUPLICATE_ASSET_BINDING");
+        body.bindings=[...body.bindings,{name:"ASSETS",type:"assets"}];
+        body.modules=await Promise.all(modules.map(async mod=>{
+          if(!checkedString(mod.data.type)) hold("MODULE_CONTENT_TYPE_UNVERIFIED");
+          return {name:mod.name,content_type:mod.data.type,content_base64:Buffer.from(await mod.data.arrayBuffer()).toString("base64")};
+        }));
+        await firstPublic.assertState();
+        const written=await envelope("POST",versionCreate,apiToken,JSON.stringify(body),{"Content-Type":"application/json"});
+        if(!UUID.test(written.id??"")||written.has_preview===true||written.hasPreview===true||written.metadata?.has_preview===true||written.metadata?.hasPreview===true)
+          hold("UNEXPECTED_VERSION_RECEIPT");
+        await firstPublic.assertState(written.id);
+        return {status:"UPLOADED_ONLY",id:written.id,sha:expectedSha};
+      }
       const written=await envelope("POST",versionCreate,apiToken,form);
       if(!UUID.test(written.id??"")||(written.metadata?.has_preview===true||written.metadata?.hasPreview===true)||JSON.parse(before)[3]===written.id.toLowerCase())
         hold("UNEXPECTED_VERSION_RECEIPT");
