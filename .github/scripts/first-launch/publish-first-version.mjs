@@ -46,7 +46,7 @@ export async function publishFirstVersion({account,token,fetchImpl,priorDeployme
   }
   stop('PROMOTION_READBACK_NOT_CONFIRMED_DO_NOT_RETRY');
 }
-export async function verifyPublicForum({fetchImpl}){
+export async function verifyPublicForum({fetchImpl,verifyHtmlAssets}){
   const read=path=>fetchImpl(origin+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{accept:'text/html','accept-language':'en','cache-control':'no-cache'}});
   const isPublicLocale=/^\/(?:[a-z]{2,3}(?:-[a-zA-Z0-9]+)*)\/?$/;
   const isRedirect=s=>[301,302,303,307,308].includes(s);
@@ -56,6 +56,7 @@ export async function verifyPublicForum({fetchImpl}){
     if(!/Vico Forum/i.test(body)||!/<(?:main|nav)(?:\s|>)/i.test(body)||
        /<title>[^<]*(?:server error|internal error|sign in)[^<]*<\/title>/i.test(body)||
        (section&&!/Questions/i.test(body)))stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
+    if(verifyHtmlAssets) await verifyHtmlAssets(body);
   };
   const seen=new Set(['/']);
   let response=await read('/');
@@ -72,4 +73,26 @@ export async function verifyPublicForum({fetchImpl}){
   if(!seen.has('/en')&&!seen.has('/en/'))await assertHtml(await read('/en'));
   await assertHtml(await read('/en/sections/help-solutions-questions'),true);
   return true;
+}
+
+export function exactPublicAssetVerifier({fetchImpl,manifest,hashAsset}){
+  const seen=new Set();
+  return async body=>{
+    // Only files referenced by this document and present in the reserved build may be read.
+    const referenced=[...body.matchAll(/["'](\/assets\/[a-zA-Z0-9_.\/-]+\.(?:css|js))["']/g)]
+      .map(x=>x[1]).filter(p=>Object.hasOwn(manifest,p));
+    const css=referenced.find(p=>p.endsWith(".css")), js=referenced.find(p=>p.endsWith(".js"));
+    if(!css||!js)stop("PUBLIC_ASSET_REFERENCES_NOT_CONFIRMED");
+    for(const path of [css,js]){
+      if(seen.has(path))continue;
+      const r=await fetchImpl(origin+path,{method:"GET",redirect:"error",signal:AbortSignal.timeout(10000)});
+      const mime=(r.headers.get("content-type")??"").split(";")[0].trim().toLowerCase();
+      if(r.status!==200||(path===css?mime!=="text/css":!["text/javascript","application/javascript"].includes(mime)))
+        stop("PUBLIC_ASSET_RESPONSE_NOT_CONFIRMED");
+      const b=Buffer.from(await r.arrayBuffer());
+      if(b.length!==manifest[path].size||hashAsset(path,b)!==manifest[path].hash)
+        stop("PUBLIC_ASSET_BYTES_NOT_CONFIRMED");
+      seen.add(path);
+    }
+  };
 }

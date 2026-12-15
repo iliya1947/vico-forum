@@ -49,6 +49,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
   if (!names.has(originalMetadata.main_module)) hold("MISSING_MAIN_MODULE");
   let started = false;
   let attemptedVersion = false;
+  const phase = label=>firstPublic?.report?.(label);
 
   async function envelope(method,path,token,body,headers={},exactStatus) {
     const response = await fetchImpl(api+path,{method,redirect:"error",headers:{...headers,Authorization:"Bearer "+token},body});
@@ -74,6 +75,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     return JSON.stringify([state.enabled,state.previews_enabled??null,top.id.toLowerCase(),top.versions[0].version_id.toLowerCase()]);
   }
   async function stageAssets(cache) {
+    phase("asset_session");
     const session = await envelope("POST",script+"/assets-upload-session",apiToken,JSON.stringify({manifest}),{"Content-Type":"application/json"});
     if (!checkedString(session.jwt) || !Array.isArray(session.buckets)) hold("UNVERIFIED_ASSET_SESSION");
     const all = new Set();
@@ -84,7 +86,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
         all.add(hash);
       }
     }
-    if (!all.size) return session.jwt; // provider confirms an empty missing-file set
+    if (!all.size) { phase("asset_completion_confirmed"); return session.jwt; } // no missing files
     let mode;
     try { mode=JSON.parse(Buffer.from(session.jwt.split(".")[1],"base64url").toString()); } catch { hold("UNKNOWN_ASSET_UPLOAD_PROFILE"); }
     if (!obj(mode) || (mode.wrangler_single_asset_uploads!=null && mode.wrangler_single_asset_uploads!==false &&
@@ -92,6 +94,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
       hold("UNSUPPORTED_ASSET_UPLOAD_PROFILE");
     // Wrangler 4.130.0 sends raw bytes to the per-hash endpoint in this mode.
     // Keep our serial, no-retry protocol and require the final completion receipt.
+    phase("asset_parts");
     if (firstPublic && mode.wrangler_single_asset_uploads===true) {
       const hashes=[...all];
       for (const [i,hash] of hashes.entries()) {
@@ -102,6 +105,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
         if (!last && receipt.jwt!=null) hold("UNEXPECTED_EARLY_ASSET_COMPLETION");
         if (last) {
           if(!checkedString(receipt.jwt))hold("ASSET_COMPLETION_NOT_CONFIRMED");
+          phase("asset_completion_confirmed");
           return receipt.jwt;
         }
       }
@@ -119,6 +123,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
       else if (result.jwt!=null) hold("UNEXPECTED_EARLY_ASSET_COMPLETION");
     }
     if (!checkedString(completion)) hold("ASSET_COMPLETION_NOT_CONFIRMED");
+    phase("asset_completion_confirmed");
     return completion;
   }
   return Object.freeze({async run() {
@@ -158,9 +163,11 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
           return {name:mod.name,content_type:mod.data.type,content_base64:Buffer.from(await mod.data.arrayBuffer()).toString("base64")};
         }));
         await firstPublic.assertState();
+        phase("version_request");
         const written=await envelope("POST",versionCreate,apiToken,JSON.stringify(body),{"Content-Type":"application/json"});
         if(!UUID.test(written.id??"")||written.has_preview===true||written.hasPreview===true||written.metadata?.has_preview===true||written.metadata?.hasPreview===true)
           hold("UNEXPECTED_VERSION_RECEIPT");
+        phase("version_receipt_confirmed");
         await firstPublic.assertState(written.id);
         return {status:"UPLOADED_ONLY",id:written.id,sha:expectedSha};
       }
