@@ -191,3 +191,22 @@ test("domains diagnostic identifies partial metadata without changing existing d
   assert.equal(await h.run(),true);assert.equal(posts(h).length,0);
   assert.match(h.reports[1],/envelope=EMPTY_ARRAY pagination=CONTRADICTORY_OR_PARTIAL/);
 });
+
+test("unexpected domain error field reports independent shapes and stays read-only",async()=>{
+  for(const [fields, errorsShape, resultShape, pagination] of [
+    [{result:[]},"MISSING","EMPTY_ARRAY","ABSENT"],
+    [{errors:null,result:[],result_info:{page:1,total_count:0}},"NULL","EMPTY_ARRAY","PRESENT"],
+    [{errors:"PRIVATE_ERR",result:[{hostname:"PRIVATE_HOST"}]},"OTHER","NONEMPTY_ARRAY","ABSENT"],
+    [{errors:{message:"PRIVATE_ERR"},result:{hostname:"PRIVATE_HOST"}},"OTHER","OTHER","ABSENT"],
+    [{errors:null,result:null},"NULL","NULL","ABSENT"],
+    [{errors:null},"NULL","MISSING","ABSENT"],
+    [{errors:null,result:[],result_info:{page:1,total_count:1,total_pages:2}},"NULL","EMPTY_ARRAY","CONTRADICTORY_OR_PARTIAL"]
+  ]){
+    const h=harness({verify:true,domainReply:()=>Response.json({success:true,...fields})});
+    assert.equal(await h.run(),false);
+    assert.ok(h.calls.every(c=>c.method==="GET"));
+    assert.match(h.reports[0],/stage=WORKER_DOMAINS_READ result=hold/);
+    assert.equal(h.reports[1],"FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=ERRORS_NOT_ARRAY pagination="+pagination+" errors_shape="+errorsShape+" result_shape="+resultShape);
+    assert.doesNotMatch(h.reports.join("\n"),/PRIVATE/);
+  }
+});
