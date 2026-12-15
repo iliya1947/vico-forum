@@ -1,0 +1,29 @@
+name: Diagnose first publication GitHub gate (read-only)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_main_sha:
+        description: Current reviewed main SHA to compare (40 lowercase hex characters)
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: read
+jobs:
+  read:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - name: Read live main and publication queue
+        env:
+          EXPECTED_MAIN_SHA: ${{ inputs.expected_main_sha }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/first-launch/diagnose-github-gate.mjs
