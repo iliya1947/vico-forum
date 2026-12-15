@@ -6,6 +6,7 @@ const origin="https://vico-forum.iliya1947a.workers.dev";
 const account="1".repeat(32), sha="a".repeat(40);
 const a="00000000-0000-4000-8000-000000000001";
 const b="00000000-0000-4000-8000-000000000002";
+const heldVersion="00000000-0000-4000-8000-000000000003";
 const old="00000000-0000-4000-8000-000000000010";
 const staged="00000000-0000-4000-8000-000000000011";
 const newer="00000000-0000-4000-8000-000000000012";
@@ -15,9 +16,9 @@ const times={
   [old]:"2026-12-15T16:00:00.000Z",[staged]:"2026-12-15T16:01:00.000Z",[newer]:"2026-12-15T16:02:00.000Z",
 };
 
-function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
+function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false,held=null,heldTraffic=null}={}){
   let active=mode==="promote"||fault==="foreign-stage"?staged:old;
-  let versions=mode==="promote"||fault==="foreign-stage"?Z:fault==="wrong-baseline"?B:A;
+  let versions=heldTraffic??(mode==="promote"||fault==="foreign-stage"?Z:fault==="wrong-baseline"?B:A);
   let mainReads=0;
   const calls=[],reports=[],smokeCalls=[],published=[];
   const getWorkers=()=>({
@@ -65,7 +66,7 @@ function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
   };
   const release=createActiveWorkerRelease({
     account,token:"fixture",sha,baseline:a,deploymentId:mode==="discover"?null:mode==="promote"?staged:old,
-    candidate:mode==="promote"?b:null,request,
+    candidate:mode==="promote"?b:null,held,request,
     readMain:async()=>{ mainReads++;return fault==="main-drift"&&mainReads>=2?"f".repeat(40):sha; },
     checkBindings:async()=>{assert.notEqual(mode,"discover");return fault!=="binding";},
     verifyVersion:async id=>{assert.equal(id,b);if(fault==="unverified-module")throw Error("bad module");},
@@ -73,8 +74,10 @@ function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
     recordStaged:async r=>reports.push(r),report:m=>reports.push(m),delay:async()=>undefined,
   });
   const upload=async({assertState,assertMain})=>{
-    await assertState();await assertMain();await assertState(b);
-    return {status:"UPLOADED_ONLY",id:b,sha};
+    await assertState();await assertMain();
+    const uploaded=fault==="reused-held-version"?held:b;
+    await assertState(uploaded);
+    return {status:"UPLOADED_ONLY",id:uploaded,sha};
   };
   return {run:()=>release.run(mode,{upload}),calls,reports,smokeCalls,published};
 }
@@ -163,5 +166,26 @@ for(const mode of ["discover","stage"]){
     assert.doesNotMatch(f.reports.join("\n"),/current_a100_deployment=/);
     assert.ok(f.calls.every(c=>c[0]==="GET"));
     assert.deepEqual(f.published,[]);
+  });
+}
+
+test("an exact held 0 percent candidate can be replaced without changing A100", async()=>{
+  const f=fixture({held:heldVersion,heldTraffic:[traffic(a,100),traffic(heldVersion,0)]});
+  assert.equal(await f.run(),true);
+  assert.deepEqual(f.published,[Z]);
+  assert.deepEqual(f.smokeCalls,[b]);
+  assert.ok(f.reports.some(r=>r?.candidate===b&&r?.deployment===staged));
+});
+for(const [label,heldTraffic,fault] of [
+  ["old version differs", Z, undefined],
+  ["old version serves traffic", [traffic(a,99),traffic(heldVersion,1)], undefined],
+  ["unexpected third version", [traffic(a,100),traffic(heldVersion,0),traffic(b,0)], undefined],
+  ["upload returned the old version", [traffic(a,100),traffic(heldVersion,0)], "reused-held-version"],
+]){
+  test("restaging rejects "+label, async()=>{
+    const f=fixture({held:heldVersion,heldTraffic,fault});
+    assert.equal(await f.run(),false);
+    assert.deepEqual(f.published,[]);
+    assert.deepEqual(f.smokeCalls,[]);
   });
 }

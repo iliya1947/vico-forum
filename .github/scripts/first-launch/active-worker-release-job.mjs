@@ -17,8 +17,8 @@ import {createActiveWorkerRelease,releaseUuid,workerId,workerName} from "./activ
 const e=process.env, repo="iliya1947/vico-forum", workflow=".github/workflows/active-worker-release.yml";
 const sha=e.EXPECTED_SHA, mode=e.RELEASE_MODE, phase=process.argv[2], run=e.GITHUB_RUN_ID;
 const baseline=e.BASELINE_VERSION_ID, deployment=e.EXPECTED_DEPLOYMENT_ID;
-const candidate=e.CANDIDATE_VERSION_ID||null;
-const confirm={stage:"stage-active-vico-forum",promote:"promote-active-vico-forum"};
+const candidate=e.CANDIDATE_VERSION_ID||null, held=e.HELD_VERSION_ID||null;
+const confirm={stage:held===null?"stage-active-vico-forum":"replace-held-vico-forum",promote:"promote-active-vico-forum"};
 const smokeScope="guest-root-locale-home-en-questions-reserved-css-js";
 const pin=/^[a-f0-9]{40}$/, hex=/^[a-f0-9]{32}$/, runId=/^[1-9]\d*$/;
 const fail=()=>{throw Error("ACTIVE_RELEASE_CONTEXT_UNVERIFIED");};
@@ -35,11 +35,11 @@ async function main(){
     e.GITHUB_WORKFLOW_REF!==repo+"/"+workflow+"@refs/heads/main"||e.GITHUB_RUN_ATTEMPT!=="1"||
     !pin.test(sha??"")||e.GITHUB_SHA!==sha||!runId.test(run??"")||!e.GITHUB_TOKEN||!okId(baseline))fail();
   if(discover){
-    if(deployment||candidate!==null||e.RELEASE_CONFIRMATION||e.OVERRIDE_ATTESTATION)fail();
+    if(deployment||candidate!==null||held!==null||e.RELEASE_CONFIRMATION||e.OVERRIDE_ATTESTATION)fail();
   }else if(!Object.hasOwn(confirm,mode)||e.RELEASE_CONFIRMATION!==confirm[mode]||
     !["probe","reserve","write","receipt"].includes(phase)||(phase==="receipt"&&mode!=="stage")||!okId(deployment)||
-    (mode==="stage"?candidate!==null||e.OVERRIDE_ATTESTATION:
-      !okId(candidate)||candidate===baseline||e.OVERRIDE_ATTESTATION!==candidate+"/observed-at-zero-en-ru-he-no-cpu")||
+    (mode==="stage"?candidate!==null||e.OVERRIDE_ATTESTATION||(held!==null&&(!okId(held)||held===baseline)):
+      held!==null||!okId(candidate)||candidate===baseline||e.OVERRIDE_ATTESTATION!==candidate+"/observed-at-zero-en-ru-he-no-cpu")||
     e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==run)fail();
   const root=await realpath(process.cwd());
   if(gitHead(root)!==sha)fail();
@@ -87,9 +87,9 @@ async function main(){
   if(phase==="receipt"){
     const {id,claim:c}=await getTag(stageTag);
     const {STAGED_DEPLOYMENT_ID:staged,STAGED_CANDIDATE_ID:version}=e;
-    if(!okId(staged)||staged===deployment||!okId(version)||version===baseline||
+    if(!okId(staged)||staged===deployment||!okId(version)||version===baseline||version===held||
       !c||!["manifest","modules","package_contract"].every(k=>/^[a-f0-9]{64}$/.test(c[k]??""))||
-      !exactObject(c,{mode:"stage",sha,run,workerId,baseline,deployment,candidate:null,stageTagId:null,stagedReceiptId:null,
+      !exactObject(c,{mode:"stage",sha,run,workerId,baseline,deployment,candidate:null,held,stageTagId:null,stagedReceiptId:null,
         manifest:c.manifest,modules:c.modules,package_contract:c.package_contract}))fail();
     await createTag(receiptTag,{sha,run,workerId,stageTagId:id,baseline,deployment:staged,candidate:version,smokeScope});
     console.log("VICO_ACTIVE_RELEASE staged-receipt=confirmed");
@@ -112,7 +112,8 @@ async function main(){
   const checkStage=async ()=>{
     const {id,claim:c}=await getTag(stageTag);
     if(!c||!runId.test(c.run??"")||typeof c.run!=="string"||c.run===run||!okId(c.deployment)||
-      !exactObject(c,{mode:"stage",sha,run:c.run,workerId,baseline,deployment:c.deployment,candidate:null,
+      (c.held!==null&&(!okId(c.held)||c.held===baseline||c.held===candidate))||
+      !exactObject(c,{mode:"stage",sha,run:c.run,workerId,baseline,deployment:c.deployment,candidate:null,held:c.held,
         stageTagId:null,stagedReceiptId:null,...proofs}))fail();
     const staged=await getTag(receiptTag);
     if(!exactObject(staged.claim,{sha,run:c.run,workerId,stageTagId:id,baseline,deployment,candidate,smokeScope}))fail();
@@ -129,7 +130,7 @@ async function main(){
   let currentClaim, checkClaim;
   if(phase!=="probe"){
     const ancestry=mode==="promote"?await checkStage():{stageTagId:null,stagedReceiptId:null};
-    currentClaim={mode,sha,run,workerId,baseline,deployment,candidate,...ancestry,...proofs};
+    currentClaim={mode,sha,run,workerId,baseline,deployment,candidate,held,...ancestry,...proofs};
     checkClaim=async()=>{
       const found=await getTag(ownTag);
       if(!exactObject(found.claim,currentClaim))fail();
@@ -188,7 +189,7 @@ async function main(){
   }
 
   const checkPinnedMain=async()=>{if(checkClaim)await checkClaim();return readMain();};
-  const release=createActiveWorkerRelease({account,token,sha,baseline,deploymentId:deployment,candidate,
+  const release=createActiveWorkerRelease({account,token,sha,baseline,deploymentId:deployment,candidate,held,
     readMain:checkPinnedMain,checkBindings:async()=>{await verifyFirstPublicHyperdrive({account,token,bindings:hyperdrive});return true;},
     verifyVersion,smoke,recordStaged:async record=>{
       if(!e.GITHUB_OUTPUT||!okId(record.deployment)||!okId(record.candidate))fail();
