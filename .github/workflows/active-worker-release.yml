@@ -1,0 +1,238 @@
+name: Update active Vico Forum
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Stage the candidate at 0 percent or promote a previously verified candidate
+        type: choice
+        options: [stage, promote]
+        required: true
+      expected_sha:
+        description: Exact reviewed main and package commit
+        type: string
+        required: true
+      expected_deployment_id:
+        description: Exact current deployment UUID (A100 for stage, A100 B0 for promote)
+        type: string
+        required: true
+      baseline_version_id:
+        description: Exact version UUID currently serving normal traffic at 100 percent
+        type: string
+        required: true
+      candidate_version_id:
+        description: Exact staged candidate UUID for promote only
+        type: string
+        required: false
+      override_attestation:
+        description: For promote only, enter candidate UUID followed by /observed-at-zero-en-ru-he-no-cpu
+        type: string
+        required: false
+      confirmation:
+        description: Enter stage-active-vico-forum or promote-active-vico-forum for the respective mode
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: production-worker-rollout
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  EXPECTED_DEPLOYMENT_ID: ${{ inputs.expected_deployment_id }}
+  BASELINE_VERSION_ID: ${{ inputs.baseline_version_id }}
+  CANDIDATE_VERSION_ID: ${{ inputs.candidate_version_id }}
+  OVERRIDE_ATTESTATION: ${{ inputs.override_attestation }}
+  RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
+  RELEASE_MODE: ${{ inputs.mode }}
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  verify-db:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: production-db
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run_id: ${{ steps.read.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Verify exact target and runtime privileges read-only
+        id: read
+        env:
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
+          WEB_RUNTIME_DATABASE_ROLE: ${{ vars.WEB_RUNTIME_DATABASE_ROLE }}
+          MIGRATION_DATABASE_ROLE_MEMBERSHIPS: ${{ vars.MIGRATION_DATABASE_ROLE_MEMBERSHIPS }}
+          PRODUCTION_MIGRATION_PHASE: post
+          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=30000'
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          case "$RELEASE_MODE" in
+            stage) test "$RELEASE_CONFIRMATION" = stage-active-vico-forum ;;
+            promote) test "$RELEASE_CONFIRMATION" = promote-active-vico-forum ;;
+            *) exit 1 ;;
+          esac
+          node .github/scripts/first-launch/first-launch-db-target.mjs
+          node .github/scripts/verify-production-migration.mjs
+          node .github/scripts/verify-production-runtime-privileges.mjs
+          printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+  verify-cf:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    needs: verify-db
+    environment: production-worker
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run_id: ${{ steps.read.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - name: Read exact existing Worker, domains scope, current traffic and Hyperdrive
+        id: read
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/first-launch/active-worker-release-job.mjs probe
+          printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+  reserve:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    needs: [verify-db, verify-cf]
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build exact package without deployment credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/active-version.multipart" --message "Stage 6 exact $EXPECTED_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/active-version.multipart" --local-only
+      - name: Reserve this exact release operation once without Cloudflare credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+        run: node .github/scripts/first-launch/active-worker-release-job.mjs reserve "$RUNNER_TEMP/active-version.multipart"
+
+  write:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    needs: [verify-db, verify-cf, reserve]
+    environment: production-worker
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      staged_deployment: ${{ steps.operation.outputs.staged_deployment }}
+      staged_candidate: ${{ steps.operation.outputs.staged_candidate }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Rebuild exact bytes without deployment credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/active-version.multipart" --message "Stage 6 exact $EXPECTED_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/active-version.multipart" --local-only
+      - name: Stage at zero or promote only the proven candidate
+        id: operation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
+          BETTER_AUTH_SECRET: ${{ inputs.mode == 'stage' && secrets.BETTER_AUTH_SECRET || '' }}
+          GOOGLE_CLIENT_SECRET: ${{ inputs.mode == 'stage' && secrets.GOOGLE_CLIENT_SECRET || '' }}
+        run: node .github/scripts/first-launch/active-worker-release-job.mjs write "$RUNNER_TEMP/active-version.multipart"
+
+  receipt:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'stage'
+    runs-on: ubuntu-latest
+    needs: [verify-db, verify-cf, write]
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - name: Bind the exact validated zero-percent deployment to its original stage claim
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+          STAGED_DEPLOYMENT_ID: ${{ needs.write.outputs.staged_deployment }}
+          STAGED_CANDIDATE_ID: ${{ needs.write.outputs.staged_candidate }}
+        run: node .github/scripts/first-launch/active-worker-release-job.mjs receipt
