@@ -14,15 +14,7 @@ const config=JSON.parse(await readFile('wrangler.jsonc','utf8'));
 if(config.name!=='vico-forum'||!Array.isArray(config.hyperdrive))throw Error('WRONG_WORKER_CONFIGURATION');
 const bindings=config.hyperdrive.map(({binding,id})=>({name:binding,id,type:'hyperdrive'}));
 const publicLaunch=e.UPLOAD_CONFIRMATION==='production-worker-first-public-launch-confirmed';
-const confirmMainBeforeWrite=async()=>{
-  if(!e.GITHUB_TOKEN)throw Error('GITHUB_READ_TOKEN_MISSING');
-  const res=await fetch('https://api.github.com/repos/iliya1947/vico-forum/git/ref/heads/main',{
-    method:'GET',redirect:'error',headers:{authorization:'Bearer '+e.GITHUB_TOKEN,accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12000)});
-  if(!res.ok)throw Error('CANNOT_CONFIRM_CURRENT_MAIN');
-  const data=await res.json();
-  return data?.ref==='refs/heads/main'&&data.object?.type==='commit'&&data.object?.sha===sha;
-};
 const result=await preflightCloudflare({account:e.CLOUDFLARE_ACCOUNT_ID,token:e.CLOUDFLARE_API_TOKEN,
-  bindings,publicLaunch,allowDisableVersionUrls:publicLaunch,confirmMainBeforeWrite});
+  bindings,publicLaunch,requireClosedPrimary:true,allowDisableVersionUrls:false});
 appendFileSync(e.GITHUB_OUTPUT,'sha='+sha+'\nrun_id='+e.GITHUB_RUN_ID+'\n');
 console.log(JSON.stringify(result));
