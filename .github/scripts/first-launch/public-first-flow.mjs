@@ -18,16 +18,20 @@ export async function readPublicationMain(get) {
 }
 
 export function publicFirstFlow({ account, token, expectedZones, request = fetch, readMain,
-  checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log, observability }) {
+  checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log, observability,
+  resumeWorkerId = null, packageSha = sha }) {
   if (!hex.test(account ?? "") || typeof token !== "string" || !token.trim() || /[\r\n]/.test(token) ||
-      !/^[a-f0-9]{40}$/.test(sha ?? "") || !["verify","publish"].includes(envMode) ||
+      !/^[a-f0-9]{40}$/.test(sha ?? "") || !["verify","publish","resume-verify"].includes(envMode) ||
       typeof readMain !== "function" || typeof checkBindings !== "function" ||
-      typeof smoke !== "function" || typeof googleClientId !== "string" || !googleClientId) throw Error("INVALID_PUBLIC_FIRST_CONTEXT");
+      typeof smoke !== "function" || typeof googleClientId !== "string" || !googleClientId ||
+      !/^[a-f0-9]{40}$/.test(packageSha??"") ||
+      (resumeWorkerId===null ? packageSha!==sha||envMode==="resume-verify" : !hex.test(resumeWorkerId)||envMode==="verify"||expectedZones!=="none"))
+    throw Error("INVALID_PUBLIC_FIRST_CONTEXT");
   const zonesExpected = expectedZones === "none" ? [] : (expectedZones ?? "").split(",");
   if (zonesExpected.some(z => !hex.test(z)) || new Set(zonesExpected).size !== zonesExpected.length)
     throw Error("EXPECTED_ZONE_INVENTORY_REQUIRED");
 
-  const obs = envMode==="publish" ? firstPublicationObservability({observability}) : null;
+  const obs = envMode!=="verify" ? firstPublicationObservability({observability}) : null;
   const observable = w=>obs===null||Object.entries(obs).every(([key,value])=>w?.observability?.[key]===value);
   const root = "https://api.cloudflare.com/client/v4";
   const acct = "/accounts/" + account;
@@ -36,7 +40,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   const deployments = script + "/deployments";
   const domainsList = acct + "/workers/domains?service=" + NAME;
   let workerId, versionId, deploymentId;
-  let stage = "PREFLIGHT";
+  let stage = "PREFLIGHT", substage = "none";
   let wrote = false, used = false, domainsLog;
   async function call(path, payload) {
     if (payload !== undefined) wrote = true;
@@ -86,7 +90,15 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       throw Error("CF_READ_OR_RECEIPT_UNVERIFIED");
     }
     if (!domainsRequest) x = await r.json();
-    if (x?.success !== true || !zero(x.errors) || !Object.hasOwn(x,"result")) throw Error("CF_ENVELOPE_UNVERIFIED");
+    // Cloudflare Audit + protected run 49615399098: this exact GET returns
+    // HTTP 200, success, null/null notices and a fully paginated result.
+    // No other GET or any write is allowed to use this response shape.
+    const pagedWorkerVersions = payload===undefined && workerId!==undefined &&
+      path.startsWith(versions()+"?") && /^page=[1-9][0-9]*&per_page=100$/.test(path.slice(versions().length+1));
+    const versionListSuccess = pagedWorkerVersions && r.status===200 && x?.errors===null &&
+      x?.messages===null && Array.isArray(x?.result);
+    if (x?.success !== true || (!zero(x.errors)&&!versionListSuccess) || !Object.hasOwn(x,"result"))
+      throw Error("CF_ENVELOPE_UNVERIFIED");
     return x;
   }
   const get = async p => (await call(p)).result;
@@ -164,18 +176,25 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     (w.references?.domains===undefined||zero(w.references.domains));
 
   async function verifyState(expectedVersion = null, expectedDeployment = null) {
-    const a=await readNamed(), b=await get(workers+"/"+workerId);
+    substage="worker_name";
+    const a=await readNamed();
+    substage="worker_id";
+    const b=await get(workers+"/"+workerId);
+    substage="worker_identity";
     if(!shape(a)||!shape(b)||!observable(a)||!observable(b)||a.id!==workerId||b.id!==workerId||a.deployed_on!==b.deployed_on||
        (expectedDeployment===null ? b.deployed_on!==null : !Number.isFinite(Date.parse(b.deployed_on))))
       throw Error("WORKER_ID_FLAGS_OR_TRAFFIC_NOT_VERIFIED");
+    substage="versions_list";
     const ids=await list(versions());
     if(expectedVersion===null ? !zero(ids) : ids.length!==1||ids[0]?.id!==expectedVersion)
       throw Error("VERSION_SET_NOT_VERIFIED");
+    substage="deployments_list";
     const rows=(await get(deployments))?.deployments;
     if(expectedDeployment===null ? !zero(rows) :
       !Array.isArray(rows)||rows.length!==1||rows[0]?.id!==expectedDeployment||rows[0]?.versions?.length!==1||
       rows[0].versions[0]?.version_id!==expectedVersion||rows[0].versions[0]?.percentage!==100)
       throw Error("DEPLOYMENT_SET_NOT_VERIFIED");
+    substage="none";
   }
 
   async function requireMain() {
@@ -197,6 +216,12 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     await inventory();
     stage="HYPERDRIVE_READ";
     if(await checkBindings()!==true) throw Error("HYPERDRIVE_NOT_VERIFIED");
+    if(resumeWorkerId!==null){
+      stage="VERIFY_EXISTING_EMPTY_WORKER";
+      workerId=resumeWorkerId;
+      await verifyState();
+      return;
+    }
     stage="WORKER_ABSENCE";
     if(zonesExpected.length===0) await requireNoNamedWorker();
     else if((await list(workers)).some(w=>typeof w?.name!=="string"||w.name===NAME))
@@ -208,20 +233,25 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     used=true;
     try{
       await check();
-      if(envMode==="verify"){report("FIRST_PUBLIC_WORKER result=verify-only-passed");return true;}
+      if(envMode==="verify"||envMode==="resume-verify"){
+        report("FIRST_PUBLIC_WORKER result="+(envMode==="verify"?"verify-only-passed":"recovery-readback-passed"));return true;
+      }
       if(typeof upload!=="function"||!Array.isArray(proof)||!proof.length||hyperdrive?.length!==2)
         throw Error("EXACT_PACKAGE_REQUIRED");
-      stage="GITHUB_PRE_CREATE";
-      if(zonesExpected.length===0) await inventory();
-      await requireMain();
-      stage="CREATE_EMPTY_WORKER";
-      const created=(await call(workers,{name:NAME,observability:obs,subdomain:{enabled:true,previews_enabled:false}})).result;
-      if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
-      workerId=created.id;
+      if(resumeWorkerId===null){
+        stage="GITHUB_PRE_CREATE";
+        if(zonesExpected.length===0) await inventory();
+        await requireMain();
+        stage="CREATE_EMPTY_WORKER";
+        const created=(await call(workers,{name:NAME,observability:obs,subdomain:{enabled:true,previews_enabled:false}})).result;
+        if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
+        workerId=created.id;
+      }
 
       stage="VERIFY_EMPTY_WORKER";
       await verifyState();
       stage="UPLOAD_FIRST_VERSION";
+      wrote=true; // The guarded uploader can write; an ambiguous outcome requires readback only.
       const receipt=await upload({ workerId, assertMain:requireMain, assertState:async (id=null)=>{
         await requireMain();
         await verifyState(id);
@@ -245,7 +275,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
          details.bindings.find(b=>b.name==="BETTER_AUTH_URL")?.text!==ORIGIN||
          details.bindings.find(b=>b.name==="GOOGLE_CLIENT_ID")?.text!==googleClientId)
         throw Error("PUBLIC_AUTH_OR_ASSET_BINDINGS_NOT_VERIFIED");
-      if(details.annotations?.["workers/message"]!=="Stage 6 exact "+sha||
+      if(details.annotations?.["workers/message"]!=="Stage 6 exact "+packageSha||
          details.hasPreview===true||details.has_preview===true||details.metadata?.hasPreview===true||details.metadata?.has_preview===true)
         throw Error("VERSION_PROVENANCE_OR_PREVIEW_UNVERIFIED");
       stage="CHECK_BEFORE_FIRST_DEPLOYMENT";
@@ -256,18 +286,23 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         await requireMain();
       }
       stage="DEPLOY_FIRST_VERSION";
+      if(resumeWorkerId)report("FIRST_PUBLIC_WORKER_RECOVERY phase=deploy_request");
       const deployed=(await call(deployments,{strategy:"percentage",versions:[{version_id:versionId,percentage:100}]})).result;
       if(!uuid.test(deployed?.id??"")) throw Error("DEPLOYMENT_RECEIPT_UNKNOWN");
       deploymentId=deployed.id;
       stage="ACTIVE_DEPLOYMENT_READBACK";
-      await verifyState(versionId,deploymentId);
+      for(let attempt=0;;attempt++){
+        try{await verifyState(versionId,deploymentId);break;}
+        catch(e){if(attempt===2)throw e;await new Promise(r=>setTimeout(r,2000*(attempt+1)));}
+      }
       stage="PUBLIC_FORUM_SMOKE";
+      if(resumeWorkerId)report("FIRST_PUBLIC_WORKER_RECOVERY phase=active_deployment_confirmed");
       if(await smoke()!==true) throw Error("PUBLIC_SMOKE_FAILED");
       await verifyState(versionId,deploymentId);
       report("FIRST_PUBLIC_WORKER result=public-https-verified");
       return true;
     }catch{
-      const failed=stage;
+      const failed=stage, failedSubstage=substage;
       if(wrote){
         try{
           const w=await readNamed();
@@ -277,7 +312,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
           }
         }catch{ /* Nothing is safe to retry. */ }
       }
-      report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry");
+      report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry substage="+failedSubstage);
       return false;
     } finally {
       if (domainsLog) report(domainsLog);

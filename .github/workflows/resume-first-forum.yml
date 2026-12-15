@@ -1,0 +1,214 @@
+name: Resume first forum publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Reviewed current main commit for recovery control
+        type: string
+        required: true
+      upload_confirmation:
+        description: Exact confirmation of one resume of the original package
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: production-worker-rollout
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  UPLOAD_CONFIRMATION: ${{ inputs.upload_confirmation }}
+  SOURCE_SHA: b90f17476fc068a4d7bf8db7ac4ad7eb31215b09
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  verify-db:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    environment: production-db
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run_id: ${{ steps.read.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b90f17476fc068a4d7bf8db7ac4ad7eb31215b09
+          path: source
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+          package_json_file: source/package.json
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: source/.node-version
+      - run: pnpm install --frozen-lockfile
+      - name: Verify the original package's Neon target and runtime privileges
+        id: read
+        env:
+          DATABASE_URL: ${{ secrets.NEON_MIGRATION_DATABASE_URL }}
+          RUNTIME_DATABASE_ROLE: ${{ vars.RUNTIME_DATABASE_ROLE }}
+          WEB_RUNTIME_DATABASE_ROLE: ${{ vars.WEB_RUNTIME_DATABASE_ROLE }}
+          MIGRATION_DATABASE_ROLE_MEMBERSHIPS: ${{ vars.MIGRATION_DATABASE_ROLE_MEMBERSHIPS }}
+          PRODUCTION_MIGRATION_PHASE: post
+          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=30000'
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
+          [[ "$UPLOAD_CONFIRMATION" == resume-first-real-forum-publication-confirmed ]]
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          node .github/scripts/first-launch/first-launch-db-target.mjs
+          node .github/scripts/verify-production-migration.mjs
+          node .github/scripts/verify-production-runtime-privileges.mjs
+          printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+  verify-cf:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    needs: verify-db
+    environment: production-worker
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+      run_id: ${{ steps.read.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b90f17476fc068a4d7bf8db7ac4ad7eb31215b09
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: source/.node-version
+      - name: Read the existing empty Worker, account routes, and Hyperdrive pair
+        id: read
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          node ../control/.github/scripts/first-launch/resume-first-forum-job.mjs probe
+          printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+
+  reserve-resume:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    needs: [verify-db, verify-cf]
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b90f17476fc068a4d7bf8db7ac4ad7eb31215b09
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+          package_json_file: source/package.json
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: source/.node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the original reserved package without Cloudflare credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $SOURCE_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+      - name: Atomically reserve one continuation; preserve the original marker
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+        run: node ../control/.github/scripts/first-launch/resume-first-forum-job.mjs reserve "$RUNNER_TEMP/first-version.multipart"
+
+  upload:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: source
+    needs: [verify-db, verify-cf, reserve-resume]
+    environment: production-worker
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b90f17476fc068a4d7bf8db7ac4ad7eb31215b09
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          path: control
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 12.3.4
+          package_json_file: source/package.json
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: source/.node-version
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the original reserved package without Cloudflare credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $SOURCE_SHA"
+          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+      - name: Upload only the reserved version and publish only after exact readback
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PREFLIGHT_SHA: ${{ needs.verify-db.outputs.sha }}
+          DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
+          CF_PREFLIGHT_SHA: ${{ needs.verify-cf.outputs.sha }}
+          CF_PREFLIGHT_RUN: ${{ needs.verify-cf.outputs.run_id }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
+        run: node ../control/.github/scripts/first-launch/resume-first-forum-job.mjs publish "$RUNNER_TEMP/first-version.multipart"
