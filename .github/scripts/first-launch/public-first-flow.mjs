@@ -312,7 +312,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
           }
         }catch{ /* Nothing is safe to retry. */ }
       }
-      report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry substage="+failedSubstage);
+      report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry"+
+        (resumeWorkerId?" substage="+failedSubstage:""));
       return false;
     } finally {
       if (domainsLog) report(domainsLog);

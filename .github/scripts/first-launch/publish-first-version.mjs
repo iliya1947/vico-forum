@@ -50,12 +50,15 @@ export async function verifyPublicForum({fetchImpl,verifyHtmlAssets}){
   const read=path=>fetchImpl(origin+path,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{accept:'text/html','accept-language':'en','cache-control':'no-cache'}});
   const isPublicLocale=/^\/(?:[a-z]{2,3}(?:-[a-zA-Z0-9]+)*)\/?$/;
   const isRedirect=s=>[301,302,303,307,308].includes(s);
-  const assertHtml=async (r,section=false)=>{
+  const assertHtml=async (r,screen='forum')=>{
     if(r.status!==200||!(r.headers.get('content-type')??'').toLowerCase().startsWith('text/html'))stop('PUBLIC_FORUM_PAGE_FAILED');
     const body=await r.text();
     if(!/Vico Forum/i.test(body)||!/<(?:main|nav)(?:\s|>)/i.test(body)||
-       /<title>[^<]*(?:server error|internal error|sign in)[^<]*<\/title>/i.test(body)||
-       (section&&!/Questions/i.test(body)))stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
+       /<title>[^<]*(?:server error|internal error)[^<]*<\/title>/i.test(body)||
+       (screen==='questions'&&!(/class=["']help-solutions-page["']/.test(body)&&/<h1(?:\s[^>]*)?>\s*Help\s*(?:&|&amp;)\s*solutions\s*<\/h1>/i.test(body)))||
+       (screen!=='sign-in'&&/<title>[^<]*sign in[^<]*<\/title>/i.test(body))||
+       (screen==='sign-in'&&!/<h1(?:\s[^>]*)?>\s*Sign in to Vico Forum\s*<\/h1>/i.test(body)))
+      stop('PUBLIC_FORUM_CONTENT_NOT_CONFIRMED');
     if(verifyHtmlAssets) await verifyHtmlAssets(body);
   };
   const seen=new Set(['/']);
@@ -71,7 +74,9 @@ export async function verifyPublicForum({fetchImpl,verifyHtmlAssets}){
   }
   await assertHtml(response);
   if(!seen.has('/en')&&!seen.has('/en/'))await assertHtml(await read('/en'));
-  await assertHtml(await read('/en/sections/help-solutions-questions'),true);
+  // The Questions storage section is intentionally private to the public category view.
+  await assertHtml(await read('/en/categories/help-solutions'),'questions');
+  await assertHtml(await read('/en/sign-in'),'sign-in');
   return true;
 }
 

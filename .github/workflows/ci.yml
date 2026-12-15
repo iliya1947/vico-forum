@@ -92,6 +92,8 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Check precompiled translations and guest session boundaries
+        run: pnpm test:static-common
       - name: Build
         run: pnpm build
       - name: Validate migration metadata
