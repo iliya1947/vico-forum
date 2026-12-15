@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { assertFirstLaunchDbTarget } from "./first-launch/first-launch-db-target.mjs";
 
-const APPROVED_TARGET = "a455e541393ebb7155d7b6a55e730eda23eb34f3f56b48eedf432d1bbc1e38a6";
 const RUNTIME = "vico_forum_runtime";
 const WEB = "vico_forum_web";
 
@@ -117,7 +116,7 @@ export async function verifyOnly({
   try {
     const url = assertContext(env, "verify-only");
     stage = "direct-target";
-    assertFirstLaunchDbTarget(url, APPROVED_TARGET);
+    assertFirstLaunchDbTarget(url);
     stage = "blank-preflight";
     client = await connectClient(url);
     client.on("error", () => {});
@@ -146,7 +145,7 @@ export async function bootstrap({
   try {
     const url = assertContext(env, "migrate");
     stage = "direct-target";
-    assertFirstLaunchDbTarget(url, APPROVED_TARGET);
+    assertFirstLaunchDbTarget(url);
     stage = "metadata";
     runCommand("pnpm", ["db:check"]);
     stage = "blank-preflight";

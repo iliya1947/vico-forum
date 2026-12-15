@@ -9,6 +9,17 @@ function latest(result){
   if(second&&Date.parse(top.created_on)===Date.parse(second.created_on)||!Array.isArray(v)||v.length!==1||v[0].percentage!==100||!uuid.test(v[0]?.version_id??''))stop('ACTIVE_DEPLOYMENT_UNVERIFIED');
   return {id:top.id.toLowerCase(),version:v[0].version_id.toLowerCase()};
 }
+export async function assertActiveDeployment({account,token,fetchImpl,deploymentId,versionId}){
+  if(!/^[a-f0-9]{32}$/i.test(account??'')||typeof token!=='string'||!token||
+    !uuid.test(deploymentId??'')||!uuid.test(versionId??''))stop('INVALID_ACTIVE_DEPLOYMENT_TARGET');
+  const url='https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/scripts/vico-forum/deployments';
+  const r=await fetchImpl(url,{method:'GET',headers:{authorization:'Bearer '+token},redirect:'error'});
+  const x=r.ok&&await r.json();
+  if(x?.success!==true)stop('DEPLOYMENT_GET_FAILED');
+  const active=latest(x.result);
+  if(active.id!==deploymentId.toLowerCase()||active.version!==versionId.toLowerCase())stop('ACTIVE_DEPLOYMENT_CHANGED');
+  return active;
+}
 export async function publishFirstVersion({account,token,fetchImpl,priorDeploymentId,priorVersionId,versionId}){
   if(!/^[a-f0-9]{32}$/i.test(account??'')||typeof token!=='string'||!token||
     [priorDeploymentId,priorVersionId,versionId].some(v=>!uuid.test(v??''))||priorVersionId.toLowerCase()===versionId.toLowerCase())stop('INVALID_PROMOTION_TARGET');
