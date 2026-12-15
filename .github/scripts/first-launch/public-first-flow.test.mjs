@@ -135,3 +135,14 @@ test("first-public job contains no Actions queue API and needs no actions scope"
   assert.doesNotMatch(y,/actions: read/);
   assert.match(y,/group: production-worker-rollout\s+cancel-in-progress: false/);
 });
+
+test("manual verify-only ignores a supplied upload, reads inventory and makes zero writes",async()=>{
+  const h=harness({verify:true});
+  assert.equal(await h.run(),true);
+  assert.equal(h.smokeCalls(),0);
+  assert.ok(h.calls.some(c=>c.p.endsWith("/workers/subdomain")));
+  assert.ok(h.calls.some(c=>c.p==="/zones"));
+  assert.ok(h.calls.some(c=>c.p.endsWith("/workers/workers")));
+  assert.ok(h.calls.every(c=>c.method==="GET"));
+  assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=verify-only-passed"]);
+});

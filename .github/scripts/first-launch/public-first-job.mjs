@@ -16,12 +16,15 @@ const markerName="stage6-first-upload-vico-forum";
 const mode=process.argv[2];
 const fail=()=>{throw Error("PROTECTED_FIRST_PUBLIC_CONTEXT_FAILED");};
 const pin=/^[a-f0-9]{40}$/;
+const publishConfirmed = e.FIRST_PUBLICATION_MODE === "publish" &&
+  e.UPLOAD_CONFIRMATION === "first-real-forum-publication-confirmed";
+const verifyOnly = e.FIRST_PUBLICATION_MODE === "verify-only" && !e.UPLOAD_CONFIRMATION;
 async function main(){
   if(e.GITHUB_ACTIONS!=="true"||e.GITHUB_REPOSITORY!==repo||e.GITHUB_REF!=="refs/heads/main"||e.GITHUB_RUN_ATTEMPT!=="1"||
      !pin.test(sha??"")||sha!==e.GITHUB_SHA||!/^[1-9]\d*$/.test(e.GITHUB_RUN_ID??"")||
-     e.UPLOAD_CONFIRMATION!=="first-real-forum-publication-confirmed"||!e.GITHUB_TOKEN||
+     !e.GITHUB_TOKEN||
      e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==e.GITHUB_RUN_ID||
-     !["verify","publish"].includes(mode)||
+     !((mode==="verify"&&(verifyOnly||publishConfirmed))||(mode==="publish"&&publishConfirmed))||
      execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim()!==sha)fail();
   assertProtectedAuthInputs(e);
   const gh=async path=>{
