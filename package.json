@@ -12,7 +12,7 @@
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:reconcile-ui-bundles": "tsx scripts/reconcile-ui-translation-bundles.ts",
+    "db:reconcile-ui-bundles": "node --import tsx scripts/generate-static-common.ts && tsx scripts/reconcile-ui-translation-bundles.ts",
     "dev": "node --import tsx scripts/generate-static-common.ts && react-router dev",
     "preview": "pnpm build && vite preview",
     "lint": "eslint .",
