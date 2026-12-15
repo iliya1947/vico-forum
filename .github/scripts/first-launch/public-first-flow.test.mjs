@@ -21,7 +21,7 @@ const auth=[{name:"BETTER_AUTH_SECRET",type:"secret_text",text:"SYNTHETIC_BETTER
 
 function harness(o={}){
   const calls=[],reports=[];
-  let w,v,depl, smokeCalls=0, mainReads=0, inspectedVersion=false;
+  let w,v,depl, smokeCalls=0, mainReads=0, zoneReads=0, inspectedVersion=false;
   const json=(result,info)=>Response.json({success:true,errors:[],result,...(info?{result_info:info}:{})});
   const page=(result,size=100,overrides={})=>json(result,{page:1,per_page:size,count:result.length,total_count:result.length,total_pages:result.length?1:0,...overrides});
   const request=async (raw,{method,body})=>{
@@ -29,7 +29,7 @@ function harness(o={}){
     const b=typeof body==="string"?JSON.parse(body):undefined;
     calls.push({method,p,q:u.search,b});
     if(p.endsWith("/workers/subdomain")){if(o.timeout)throw new DOMException("fixture","TimeoutError");return json({subdomain:o.wrongAccount?"other":"iliya1947a"});}
-    if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");return page(o.droppedZone?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
+    if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");zoneReads++;return page(o.droppedZone||(o.noZones&&!o.unexpectedZone&&o.zoneAppearsAt!==zoneReads)?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
     if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");if(o.domainReply)return o.domainReply();return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
     if(p.endsWith("/workers/workers")&&method==="GET"){
@@ -42,11 +42,18 @@ function harness(o={}){
     }
     if(p.endsWith("/workers/workers")&&method==="POST"){
       assert.deepEqual(b,{name:"vico-forum",observability:obs,subdomain:{enabled:true,previews_enabled:false}});
-      w={id:worker,name:"vico-forum",deployed_on:null,observability:o.badObservability?{...obs,redact_query_string:false}:obs,subdomain:{url:host,...b.subdomain},references:{domains:[]}};
+      if(o.createConflict)return Response.json({success:false,result:null,errors:[{code:10040}]},{status:409});
+      w={id:worker,name:"vico-forum",deployed_on:null,observability:o.badObservability?{...obs,redact_query_string:false}:obs,subdomain:{url:host,...b.subdomain},references:{domains:o.customRef?[{id:"UNEXPECTED"}]:[]}};
       if(o.unknownCreate)throw Error("SYNTHETIC");
       return json(w);
     }
-    if(p.endsWith("/workers/workers/vico-forum"))return json(o.workerDrift?{...w,id:"0".repeat(32)}:w);
+    if(p.endsWith("/workers/workers/vico-forum")){
+      if(o.noZones&&!w){
+        if(o.namedReply)return o.namedReply();
+        return Response.json({success:false,errors:[{code:10007,message:"WORKER NOT FOUND"}],messages:[],result:null},{status:404});
+      }
+      return json(o.workerDrift?{...w,id:"0".repeat(32)}:w);
+    }
     if(p.endsWith("/workers/workers/"+worker))return json(w);
     if(p.endsWith("/versions")&&method==="GET")return page(v?[v]:o.alreadyVersion?[{id:version}]:[]);
     if(p.endsWith("/assets-upload-session")){
@@ -77,7 +84,7 @@ function harness(o={}){
     }
     throw Error("Unexpected mock request");
   };
-  const flow=publicFirstFlow({account,token:"SYNTHETIC_TOKEN",expectedZones:zone,request,sha,googleClientId:"SYNTHETIC_CLIENT",envMode:o.verify?"verify":"publish",
+  const flow=publicFirstFlow({account,token:"SYNTHETIC_TOKEN",expectedZones:o.noZones?"none":zone,request,sha,googleClientId:"SYNTHETIC_CLIENT",envMode:o.verify?"verify":"publish",
     readMain:async()=>{if(o.mainUnavailable)throw Error("SYNTHETIC"); return ++mainReads===(o.driftAt??-1)||o.driftAfterReadback&&inspectedVersion?"2".repeat(40):sha;},
     observability:obs,checkBindings:async()=>!o.badBinding,smoke:async()=>{smokeCalls++;return !o.badSmoke;},report:s=>reports.push(s)});
   const run=()=>flow.run({proof,hyperdrive,upload:({workerId,assertState})=>createUploader({account,fetchImpl:request,
@@ -208,5 +215,52 @@ test("unexpected domain error field reports independent shapes and stays read-on
     assert.match(h.reports[0],/stage=WORKER_DOMAINS_READ result=hold/);
     assert.equal(h.reports[1],"FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=ERRORS_NOT_ARRAY pagination="+pagination+" errors_shape="+errorsShape+" result_shape="+resultShape);
     assert.doesNotMatch(h.reports.join("\n"),/PRIVATE/);
+  }
+});
+
+test("verified empty zones use exact Worker absence and keep full first-publication readback",async()=>{
+  for(const verify of [true,false]){
+    const h=harness({noZones:true,verify});
+    assert.equal(await h.run(),true);
+    assert.ok(h.calls.some(x=>x.method==="GET"&&x.p.endsWith("/workers/workers/vico-forum")));
+    assert.ok(!h.calls.some(x=>x.method==="GET"&&(/\/workers\/(?:domains|routes)$/.test(x.p)||x.p.endsWith("/workers/workers"))));
+    assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),verify?[]:["workers","assets-upload-session","versions","deployments"]);
+    assert.equal(h.smokeCalls(),verify?0:1);
+  }
+});
+test("zero-zone path rejects ambiguous or conflicting Worker evidence",async()=>{
+  for(const [status,body] of [
+    [404,{success:false,result:null,errors:[{code:7003}]}],
+    [404,{success:false,result:null,errors:[{code:10007},{code:7003}]}],
+    [404,{success:true,result:null,errors:[{code:10007}]}],
+    [404,{success:false,errors:[{code:10007}]}],
+    [404,{success:false,result:null,errors:null}],
+    [403,{success:false,result:null,errors:[{code:10007}]}],
+    [200,{success:true,result:{name:"vico-forum"},errors:[]}],
+  ]){
+    const h=harness({noZones:true,namedReply:()=>Response.json(body,{status})});
+    assert.equal(await h.run(),false);
+    assert.equal(posts(h).length,0);
+    assert.match(h.reports[0],/stage=WORKER_ABSENCE/);
+  }
+  const zoneDrift=harness({noZones:true,unexpectedZone:true});
+  assert.equal(await zoneDrift.run(),false);
+  assert.equal(posts(zoneDrift).length,0);
+  assert.ok(!zoneDrift.calls.some(x=>x.p.endsWith("/workers/workers/vico-forum")));
+  for(const opts of [{createConflict:true},{customRef:true}]){
+    const h=harness({noZones:true,...opts});
+    assert.equal(await h.run(),false);
+    assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),["workers"]);
+    assert.equal(h.smokeCalls(),0);
+  }
+});
+
+test("zero-zone launch stops if the account gains a zone before creation or traffic",async()=>{
+  for(const [zoneAppearsAt, expectedWrites] of [[2,[]],[4,["workers","assets-upload-session","versions"]]]){
+    const h=harness({noZones:true,zoneAppearsAt});
+    assert.equal(await h.run(),false);
+    assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),expectedWrites);
+    assert.match(h.reports[0],/stage=ZONE_READ result=hold/);
+    assert.equal(h.smokeCalls(),0);
   }
 });
