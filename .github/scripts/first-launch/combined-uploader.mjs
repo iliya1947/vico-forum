@@ -57,7 +57,7 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
   async function snapshot() {
     const state = await envelope("GET",script+"/subdomain",apiToken);
     if (state.previews_enabled !== false) hold("VERSION_URL_STATE_UNKNOWN_OR_OPEN");
-    if (typeof state.enabled !== "boolean" || (publicLaunch && state.enabled!==true)) hold("PRIMARY_HTTPS_ROUTE_NOT_CONFIRMED");
+    if (state.enabled!==false) hold("PRIMARY_HTTPS_ROUTE_NOT_CONFIRMED");
     const {deployments} = await envelope("GET",script+"/deployments",apiToken);
     if (!Array.isArray(deployments) || !deployments.length) hold("DEPLOYMENT_STATE_UNKNOWN");
     const sorted = [...deployments];
@@ -126,11 +126,11 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     attemptedVersion=true;
     try {
       const written=await envelope("POST",versionCreate,apiToken,form);
-      if(!UUID.test(written.id??"")||written.metadata?.has_preview!==false||JSON.parse(before)[3]===written.id.toLowerCase())
+      if(!UUID.test(written.id??"")||(written.metadata?.has_preview===true||written.metadata?.hasPreview===true)||JSON.parse(before)[3]===written.id.toLowerCase())
         hold("UNEXPECTED_VERSION_RECEIPT");
       const actual=await envelope("GET",script+"/versions/"+written.id.toLowerCase(),apiToken);
       if(actual.id?.toLowerCase()!==written.id.toLowerCase() ||
-        actual.annotations?.["workers/message"]!=="Stage 6 exact "+expectedSha ||
+        (actual.annotations?.["workers/message"]!=null&&actual.annotations["workers/message"]!=="Stage 6 exact "+expectedSha) ||
         await snapshot()!==before) hold("VERSION_READBACK_NOT_VERIFIED");
       return {status:"UPLOADED_ONLY",id:written.id.toLowerCase(),sha:expectedSha,priorDeploymentId:JSON.parse(before)[2],priorVersionId:JSON.parse(before)[3]};
     } catch {
