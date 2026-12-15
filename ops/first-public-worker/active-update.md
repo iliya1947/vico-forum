@@ -1,7 +1,10 @@
 # Update the already-live Stage 6 Worker
 This is an independently reviewed replacement for the disabled production-worker-rollout.yml only for the exact existing zero-zone Vico Forum account and Worker. It does not modify the disabled legacy workflow or the first-launch/recovery reservation. No previews, custom domains, new Worker, database write, force deployment, or paid-plan change.
 
-## Before either dispatch
+## Find the current A100 deployment UUID
+Dispatch `discover` from reviewed `main` with `expected_sha` and the expected A version UUID only; leave the deployment, candidate, attestation and confirmation fields blank. The sole discovery job uses the existing protected Cloudflare credential to re-read the exact Worker, zero-zone account and active mapping. It prints the deployment UUID only for a unique current A100 mapping with no staged candidate. No database, Hyperdrive, package, reservation, upload or deploy step runs. A stale or ambiguous mapping holds rather than guessing.
+
+## Before either write dispatch
 * Review and accept the exact current main SHA. Make sure other GitHub runs in the production-worker-rollout group, Cloudflare Builds and other operators will not deploy concurrently. Cloudflare's deployment API is not compare-and-swap and GitHub can replace an existing pending run even with cancel-in-progress disabled.
 * Confirm the existing Cloudflare token's whole-account Zone Read scope and that the complete source account has no zones, not merely no visible zones under a scoped identity. Confirm Worker by immutable ID, previews off, initially A at 100%, and the exact active deployment UUID. A is the rollback anchor, not a certification that A is healthy.
 * Keep protection rules for production-db and production-worker. Do not change them if the workflow holds.

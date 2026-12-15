@@ -16,8 +16,8 @@ const times={
 };
 
 function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
-  let active=mode==="promote"?staged:old;
-  let versions=mode==="promote"?Z:A;
+  let active=mode==="promote"||fault==="foreign-stage"?staged:old;
+  let versions=mode==="promote"||fault==="foreign-stage"?Z:fault==="wrong-baseline"?B:A;
   let mainReads=0;
   const calls=[],reports=[],smokeCalls=[],published=[];
   const getWorkers=()=>({
@@ -46,7 +46,8 @@ function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
     assert.equal(u.search,"");
     if(init.method==="GET"){
       const vv=wrongCandidate&&active===staged?[traffic(a,100),traffic(newer,0)]:versions;
-      return response({deployments:[{id:active,created_on:times[active],versions:vv}]});
+      return response({deployments:[{id:active,created_on:times[active],versions:vv},
+        ...(fault==="ambiguous-deployment"?[{id:newer,created_on:times[active],versions:A}]:[])]});
     }
     assert.equal(init.method,"POST");
     const d=JSON.parse(init.body);
@@ -59,10 +60,10 @@ function fixture({mode="stage",fault,overrideMeta,wrongCandidate=false}={}){
     return response({id:active});
   };
   const release=createActiveWorkerRelease({
-    account,token:"fixture",sha,baseline:a,deploymentId:mode==="promote"?staged:old,
+    account,token:"fixture",sha,baseline:a,deploymentId:mode==="discover"?null:mode==="promote"?staged:old,
     candidate:mode==="promote"?b:null,request,
     readMain:async()=>{ mainReads++;return fault==="main-drift"&&mainReads>=2?"f".repeat(40):sha; },
-    checkBindings:async()=>fault!=="binding",
+    checkBindings:async()=>{assert.notEqual(mode,"discover");return fault!=="binding";},
     verifyVersion:async id=>{assert.equal(id,b);if(fault==="unverified-module")throw Error("bad module");},
     smoke:async id=>{smokeCalls.push(id);return !(fault==="smoke-failed"||fault==="public-failed"&&id===null);},
     recordStaged:async r=>reports.push(r),report:m=>reports.push(m),delay:async()=>undefined,
@@ -132,3 +133,21 @@ test("failed post-promotion smoke stops without an automatic rollback",async()=>
   assert.deepEqual(f.published,[B]);
   assert.deepEqual(f.smokeCalls,[b,null]);
 });
+
+test("discover reports exact sole A100 with protection and no other effects",async()=>{
+  const f=fixture({mode:"discover"});
+  assert.equal(await f.run(),true);
+  assert.deepEqual(f.reports,["VICO_ACTIVE_RELEASE current_a100_deployment="+old+" baseline_version="+a]);
+  assert.ok(f.calls.every(c=>c[0]==="GET"));
+  assert.deepEqual(f.published,[]);
+  assert.deepEqual(f.smokeCalls,[]);
+});
+for(const fault of ["foreign-stage","wrong-baseline","ambiguous-deployment","open-preview","zone-present","main-drift"]){
+  test("discover holds on "+fault+" and reports no deployment UUID",async()=>{
+    const f=fixture({mode:"discover",fault});
+    assert.equal(await f.run(),false);
+    assert.doesNotMatch(f.reports.join("\n"),/current_a100_deployment=/);
+    assert.ok(f.calls.every(c=>c[0]==="GET"));
+    assert.deepEqual(f.published,[]);
+  });
+}

@@ -30,17 +30,20 @@ const exactObject=(a,b)=>a&&typeof a==="object"&&!Array.isArray(a)&&
   Object.keys(a).length===Object.keys(b).length&&Object.entries(b).every(([k,v])=>a[k]===v);
 
 async function main(){
+  const discover=mode==="discover"&&phase==="discover";
   if(e.GITHUB_ACTIONS!=="true"||e.GITHUB_REPOSITORY!==repo||e.GITHUB_REF!=="refs/heads/main"||
     e.GITHUB_WORKFLOW_REF!==repo+"/"+workflow+"@refs/heads/main"||e.GITHUB_RUN_ATTEMPT!=="1"||
-    !pin.test(sha??"")||e.GITHUB_SHA!==sha||!runId.test(run??"")||!e.GITHUB_TOKEN||
-    !Object.hasOwn(confirm,mode)||e.RELEASE_CONFIRMATION!==confirm[mode]||
-    !["probe","reserve","write","receipt"].includes(phase)||(phase==="receipt"&&mode!=="stage")||!okId(baseline)||!okId(deployment)||
+    !pin.test(sha??"")||e.GITHUB_SHA!==sha||!runId.test(run??"")||!e.GITHUB_TOKEN||!okId(baseline))fail();
+  if(discover){
+    if(deployment||candidate!==null||e.RELEASE_CONFIRMATION||e.OVERRIDE_ATTESTATION)fail();
+  }else if(!Object.hasOwn(confirm,mode)||e.RELEASE_CONFIRMATION!==confirm[mode]||
+    !["probe","reserve","write","receipt"].includes(phase)||(phase==="receipt"&&mode!=="stage")||!okId(deployment)||
     (mode==="stage"?candidate!==null||e.OVERRIDE_ATTESTATION:
       !okId(candidate)||candidate===baseline||e.OVERRIDE_ATTESTATION!==candidate+"/observed-at-zero-en-ru-he-no-cpu")||
     e.DB_PREFLIGHT_SHA!==sha||e.DB_PREFLIGHT_RUN!==run)fail();
   const root=await realpath(process.cwd());
   if(gitHead(root)!==sha)fail();
-  if(phase!=="probe"&&(e.CF_PREFLIGHT_SHA!==sha||e.CF_PREFLIGHT_RUN!==run))fail();
+  if(!discover&&phase!=="probe"&&(e.CF_PREFLIGHT_SHA!==sha||e.CF_PREFLIGHT_RUN!==run))fail();
 
   const prefix="stage6-active-release-vico-forum-";
   const stageTag=prefix+"stage-"+sha, receiptTag=prefix+"staged-"+sha, ownTag=prefix+mode+"-"+sha;
@@ -48,6 +51,7 @@ async function main(){
   const allowedRefs=new Set(["/git/ref/heads/main",tagRef(stageTag),tagRef(receiptTag),tagRef(ownTag)]);
   const apiGh=async(path,body)=>{
     const method=body===undefined?"GET":"POST";
+    if(discover&&(method!=="GET"||path!=="/git/ref/heads/main"))fail();
     if(method==="POST"?(!["reserve","receipt"].includes(phase)||!["/git/tags","/git/refs"].includes(path)):
        !(allowedRefs.has(path)||/^\/git\/tags\/[a-f0-9]{40}$/.test(path)||/^\/actions\/runs\/[1-9]\d*(?:\/jobs)?$/.test(path)))fail();
     return fetch("https://api.github.com/repos/"+repo+path,{method,redirect:"error",signal:AbortSignal.timeout(12000),
@@ -57,6 +61,10 @@ async function main(){
   const gh=async path=>{const r=await apiGh(path);if(r.status!==200)fail();return r.json();};
   const readMain=()=>readPublicationMain(gh);
   if(await readMain()!==sha)fail();
+  if(discover) return createActiveWorkerRelease({
+    account:e.CLOUDFLARE_ACCOUNT_ID,token:e.CLOUDFLARE_API_TOKEN,sha,baseline,deploymentId:null,
+    readMain,checkBindings:async()=>fail()
+  }).run("discover");
   const getTag=async name=>{
     const ref=await gh(tagRef(name));
     if(ref.ref!=="refs/tags/"+name||ref.object?.type!=="tag"||!pin.test(ref.object.sha??""))fail();

@@ -19,7 +19,7 @@ export function createActiveWorkerRelease({
   delay=ms=>new Promise(resolve=>setTimeout(resolve,ms)),
 }) {
   if(!hex.test(account??"")||typeof token!=="string"||!token.trim()||/[\r\n]/.test(token)||
-    !pin.test(sha??"")||!idOk(baseline)||!idOk(deploymentId)||
+    !pin.test(sha??"")||!idOk(baseline)||(deploymentId!==null&&!idOk(deploymentId))||
     (candidate!==null&&(!idOk(candidate)||candidate===baseline))||
     typeof readMain!=="function"||typeof checkBindings!=="function")fail("RELEASE_CONTEXT_UNVERIFIED");
 
@@ -75,7 +75,7 @@ export function createActiveWorkerRelease({
        new Set(list.map(row=>row.id)).size!==list.length)fail("RELEASE_DEPLOYMENT_HISTORY_UNVERIFIED");
     const [top,second]=[...list].sort((a,b)=>Date.parse(b.created_on)-Date.parse(a.created_on));
     if(second&&Date.parse(second.created_on)===Date.parse(top.created_on))fail("RELEASE_ACTIVE_TIE");
-    if(top.id!==id||!Array.isArray(top.versions)||
+    if((id!==null&&top.id!==id)||!Array.isArray(top.versions)||
        top.versions.some(v=>!idOk(v?.version_id)||!Number.isFinite(v.percentage))||
        new Set(top.versions.map(v=>v.version_id)).size!==top.versions.length||!idsEqual(top.versions,versions))
       fail("RELEASE_ACTIVE_MAPPING_UNVERIFIED");
@@ -115,11 +115,21 @@ export function createActiveWorkerRelease({
   }
   return Object.freeze({
     async run(mode,{upload}={}){
-      if(started||!["probe","stage","promote"].includes(mode)||
+      if(started||!["discover","probe","stage","promote"].includes(mode)||
+         (mode==="discover")!==(deploymentId===null)||(mode==="discover"&&candidate!==null)||
          (mode==="stage"&&(candidate!==null||typeof upload!=="function"))||
          (mode==="promote"&&candidate===null))fail("INVALID_ACTIVE_RELEASE_MODE");
       started=true;
       try {
+        if(mode==="discover"){
+          phase="main"; await requireMain();
+          phase="zones"; await verifyZeroZones();
+          phase="worker_identity"; await verifyIdentity();
+          phase="active_traffic"; const current=await requireTraffic(null,activeOld);
+          phase="main"; await requireMain();
+          report("VICO_ACTIVE_RELEASE current_a100_deployment="+current+" baseline_version="+baseline);
+          return true;
+        }
         await preflight();
         if(mode==="probe"){safeReport("PASS");return true;}
         if(mode==="stage"){

@@ -4,18 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Stage the candidate at 0 percent or promote a previously verified candidate
+        description: Observe A100 only, stage at 0 percent, or promote a previously verified candidate
         type: choice
-        options: [stage, promote]
+        options: [discover, stage, promote]
         required: true
       expected_sha:
         description: Exact reviewed main and package commit
         type: string
         required: true
       expected_deployment_id:
-        description: Exact current deployment UUID (A100 for stage, A100 B0 for promote)
+        description: Blank for discover; exact current A100 or staged A100 B0 deployment UUID otherwise
         type: string
-        required: true
+        required: false
       baseline_version_id:
         description: Exact version UUID currently serving normal traffic at 100 percent
         type: string
@@ -29,9 +29,9 @@ on:
         type: string
         required: false
       confirmation:
-        description: Enter stage-active-vico-forum or promote-active-vico-forum for the respective mode
+        description: Blank for discover; otherwise enter stage-active-vico-forum or promote-active-vico-forum
         type: string
-        required: true
+        required: false
 
 permissions: {}
 concurrency:
@@ -49,8 +49,30 @@ env:
   WRANGLER_SEND_METRICS: 'false'
 
 jobs:
+  discover:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'discover'
+    runs-on: ubuntu-latest
+    environment: production-worker
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f
+        with:
+          node-version-file: .node-version
+      - name: Read the exact sole A100 deployment only
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node .github/scripts/first-launch/active-worker-release-job.mjs discover
+
   verify-db:
-    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode != 'discover'
     runs-on: ubuntu-latest
     environment: production-db
     timeout-minutes: 12
@@ -95,7 +117,7 @@ jobs:
           printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
 
   verify-cf:
-    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode != 'discover'
     runs-on: ubuntu-latest
     needs: verify-db
     environment: production-worker
@@ -127,7 +149,7 @@ jobs:
           printf 'sha=%s\nrun_id=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
 
   reserve:
-    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode != 'discover'
     runs-on: ubuntu-latest
     needs: [verify-db, verify-cf]
     timeout-minutes: 18
@@ -164,7 +186,7 @@ jobs:
         run: node .github/scripts/first-launch/active-worker-release-job.mjs reserve "$RUNNER_TEMP/active-version.multipart"
 
   write:
-    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode != 'discover'
     runs-on: ubuntu-latest
     needs: [verify-db, verify-cf, reserve]
     environment: production-worker
@@ -212,7 +234,7 @@ jobs:
         run: node .github/scripts/first-launch/active-worker-release-job.mjs write "$RUNNER_TEMP/active-version.multipart"
 
   receipt:
-    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode == 'stage'
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && inputs.mode != 'discover' && inputs.mode == 'stage'
     runs-on: ubuntu-latest
     needs: [verify-db, verify-cf, write]
     timeout-minutes: 5
