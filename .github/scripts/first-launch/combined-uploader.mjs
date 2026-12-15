@@ -87,8 +87,25 @@ export function createUploader({account, fetchImpl, readMain, apiToken, expected
     if (!all.size) return session.jwt; // provider confirms an empty missing-file set
     let mode;
     try { mode=JSON.parse(Buffer.from(session.jwt.split(".")[1],"base64url").toString()); } catch { hold("UNKNOWN_ASSET_UPLOAD_PROFILE"); }
-    if (!obj(mode) || (mode.wrangler_single_asset_uploads!=null && mode.wrangler_single_asset_uploads!==false))
+    if (!obj(mode) || (mode.wrangler_single_asset_uploads!=null && mode.wrangler_single_asset_uploads!==false &&
+        !(firstPublic && mode.wrangler_single_asset_uploads===true)))
       hold("UNSUPPORTED_ASSET_UPLOAD_PROFILE");
+    // Wrangler 4.130.0 sends raw bytes to the per-hash endpoint in this mode.
+    // Keep our serial, no-retry protocol and require the final completion receipt.
+    if (firstPublic && mode.wrangler_single_asset_uploads===true) {
+      const hashes=[...all];
+      for (const [i,hash] of hashes.entries()) {
+        const entry=byHash.get(hash);
+        const last=i===hashes.length-1;
+        const receipt=await envelope("POST",prefix+"/assets/upload/"+hash,session.jwt,
+          cache.get(entry.path),{"Content-Type":entry.mime??"application/null"},last?201:undefined);
+        if (!last && receipt.jwt!=null) hold("UNEXPECTED_EARLY_ASSET_COMPLETION");
+        if (last) {
+          if(!checkedString(receipt.jwt))hold("ASSET_COMPLETION_NOT_CONFIRMED");
+          return receipt.jwt;
+        }
+      }
+    }
     let completion;
     for (let i=0;i<session.buckets.length;i++) {
       const form = new FormData();

@@ -6,7 +6,7 @@ import {assertProtectedAuthInputs} from "./protected-auth-inputs.mjs";
 import {decodeDryRunPacket} from "./dry-run-packet.mjs";
 import {snapshotViteAssets} from "./vite-static-snapshot.mjs";
 import {createUploader} from "./combined-uploader.mjs";
-import {makeFirstLaunchMetadata,firstLaunchAssetManifest} from "./first-launch-metadata.mjs";
+import {makeFirstLaunchMetadata,firstLaunchAssetManifest,firstPublicationPackageContract} from "./first-launch-metadata.mjs";
 import {verifyFirstPublicHyperdrive} from "./first-launch-cloudflare-preflight.mjs";
 import {verifyPublicForum} from "./publish-first-version.mjs";
 import {publicFirstFlow,readPublicationMain} from "./public-first-flow.mjs";
@@ -40,7 +40,7 @@ async function main(){
   const raw=JSON.parse(await readFile(resolve(root,"wrangler.jsonc"),"utf8"));
   const hyperdrive=raw.hyperdrive.map(({binding,id})=>({name:binding,type:"hyperdrive",id}));
   const account=e.CLOUDFLARE_ACCOUNT_ID,token=e.CLOUDFLARE_API_TOKEN;
-  const flow=publicFirstFlow({account,token,sha,googleClientId:e.GOOGLE_CLIENT_ID,expectedZones:e.EXPECTED_ZONE_IDS,envMode:mode,readMain,
+  const flow=publicFirstFlow({account,token,sha,googleClientId:e.GOOGLE_CLIENT_ID,expectedZones:e.EXPECTED_ZONE_IDS,envMode:mode,readMain,observability:raw.observability,
     checkBindings:async()=>{await verifyFirstPublicHyperdrive({account,token,bindings:hyperdrive});return true;},
     smoke:()=>verifyPublicForum({fetchImpl:fetch})});
   if(mode==="verify"){
@@ -59,6 +59,7 @@ async function main(){
   const tag=await gh("/git/tags/"+marker.sha), lock=JSON.parse(tag.message);
   if(tag.tag!==markerName||tag.object?.type!=="commit"||tag.object.sha!==sha||
      lock.sha!==sha||lock.worker!=="vico-forum"||String(lock.run)!==e.GITHUB_RUN_ID||lock.manifest!==snap.manifestDigest||
+     lock.package_contract!==firstPublicationPackageContract({raw,config,dry,snapshot:snap})||
      lock.modules!==createHash("sha256").update(JSON.stringify(dry.proof)).digest("hex"))fail();
 
   const metadata=makeFirstLaunchMetadata(dry.metadata,config,e);
@@ -68,11 +69,15 @@ async function main(){
       const prefix="/client/v4/accounts/"+account+"/workers";
       const paths=new Set([prefix+"/scripts/vico-forum/assets-upload-session",
         prefix+"/assets/upload?base64=true",prefix+"/workers/"+workerId+"/versions?deploy=false"]);
+      const allowedSingle=new Set(Object.values(manifest).map(x=>prefix+"/assets/upload/"+x.hash));
       const request=(input,init)=>{
         const u=new URL(input);
         if(u.origin!=="https://api.cloudflare.com"||u.username||u.password||u.hash||
-           init.method!=="POST"||!paths.has(u.pathname+u.search))fail();
-        return fetch(u,{...init,redirect:"error",signal:AbortSignal.timeout(120000)});
+           init.method!=="POST"||!(paths.has(u.pathname+u.search)||(!u.search&&allowedSingle.has(u.pathname))))fail();
+        return fetch(u,{...init,redirect:"error",signal:AbortSignal.timeout(120000)}).catch(e=>{
+          if(e?.name==="TimeoutError")console.error("FIRST_PUBLIC_WORKER transport=TIMEOUT result=hold action=readback-no-retry");
+          throw e;
+        });
       };
       return createUploader({account,fetchImpl:request,readMain:async()=>{await assertMain();return sha;},apiToken:token,expectedSha:sha,
         artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset,firstPublic:{workerId,assertState}}).run();
