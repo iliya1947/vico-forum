@@ -8,6 +8,7 @@ import { ContentGenerationPlanningUnavailableError, type ContentGenerationAction
 import type { ContentGenerationStatusReader } from "./content-generation-status";
 
 export const localeContext = createContext<ResolvedLocaleContext>();
+export const compactDocumentCatalogsContext = createContext<boolean>(false);
 export const registryLoaderContext = createContext<() => Promise<LoadedLocaleRegistry>>();
 export type RuntimeUiTranslationStore = UiTranslationStore & TranslationBundleReader;
 // No configured machine policy means manual/local/fallback-only UI resources.
