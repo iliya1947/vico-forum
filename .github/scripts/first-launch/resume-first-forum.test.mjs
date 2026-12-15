@@ -20,7 +20,7 @@ const artifact={sha:source,manifest,metadata:{main_module:"index.js",bindings},m
 const assetSession="testsession."+Buffer.from(JSON.stringify({wrangler_single_asset_uploads:false})).toString("base64url")+".fixture";
 const complete="completed.fixture.jwt";
 async function run(fault){
- let versionBody=null,deployment=false, observed=[],messages=[];
+ let versionBody=null,deployment=false, observed=[],messages=[],betweenReads=false,drift=false;
  const ok=(result,status=200,page)=>{
    return new Response(JSON.stringify({success:true,errors:[],messages:[],result,...(page?{result_info:page}:{})}),{status});
  };
@@ -64,7 +64,10 @@ async function run(fault){
    }
    if(p.endsWith("/versions/"+vid))return ok({id:vid,...versionBody,
      modules:fault==="bad-module"?[{...versionBody.modules[0],content_base64:Buffer.from("changed").toString("base64")}]:versionBody.modules});
-   if(p.endsWith("/deployments"))return ok({deployments:deployment?[{id:did,versions:[{version_id:vid,percentage:100}]}]:[]});
+   if(p.endsWith("/deployments")){
+     if(fault==="main-drift"&&betweenReads&&!versionBody)drift=true;
+     return ok({deployments:deployment?[{id:did,versions:[{version_id:vid,percentage:100}]}]:[]});
+   }
    throw Error("unexpected GET");
  };
  const fakePublic=async(url)=>{
@@ -75,16 +78,16 @@ async function run(fault){
    return new Response('<title>Vico Forum</title><main>Questions<link href="/assets/app.css"><script src="/assets/app.js"></script></main>',{headers:{"content-type":"text/html"}});
  };
  const flow=publicFirstFlow({account:acct,token:"account-fixture",sha,packageSha:source,resumeWorkerId:wid,googleClientId:"fixture-client",expectedZones:"none",
-   request:fake,readMain:async()=>sha,checkBindings:async()=>true,envMode:"publish",observability:model,report:m=>messages.push(m),
+   request:fake,readMain:async()=>drift?source:sha,checkBindings:async()=>true,envMode:"publish",observability:model,report:m=>messages.push(m),
    smoke:()=>verifyPublicForum({fetchImpl:fakePublic,verifyHtmlAssets:exactPublicAssetVerifier({fetchImpl:fakePublic,manifest,hashAsset})})});
- const result=await flow.run({proof,hyperdrive,upload:({workerId,assertState,assertMain})=>createUploader({
+ const result=await flow.run({proof,hyperdrive,upload:({workerId,assertState,assertMain})=>{betweenReads=true;return createUploader({
    account:acct,apiToken:"account-fixture",artifact,fetchImpl:fake,expectedSha:source,
    readMain:async()=>{await assertMain();return source;},
-   hashAsset,firstPublic:{workerId,assertState}}).run()});
+   hashAsset,firstPublic:{workerId,assertState}}).run();}});
  const writes=observed.filter(x=>x.method==="POST").map(x=>x.path);
  return {result,writes,messages};
 }
-for(const fault of ["none","bad-assets","bad-module","version-real-error","version-incomplete"]){
+for(const fault of ["none","bad-assets","bad-module","version-real-error","version-incomplete","main-drift"]){
  const r=await run(fault);
  assert.equal(r.result,fault==="none",JSON.stringify(r));
  assert.deepEqual(r.writes,fault==="none"?["assets-upload-session","upload","versions","deployments"]:
