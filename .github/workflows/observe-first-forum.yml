@@ -1,0 +1,82 @@
+name: Observe first forum publication
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_worker_id:
+        description: Immutable Worker ID from the original creation audit
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: production-worker-rollout
+  cancel-in-progress: false
+
+jobs:
+  readback:
+    if: github.repository == 'iliya1947/vico-forum' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    environment: production-worker
+    timeout-minutes: 3
+    steps:
+      - name: Observe five account-bound read endpoints without writing
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_FIRST_PUBLICATION_API_TOKEN }}
+          EXPECTED_WORKER_ID: ${{ inputs.expected_worker_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          const hex = /^[a-f0-9]{32}$/;
+          const uid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+          const name = "vico-forum";
+          const origin = "https://vico-forum.iliya1947a.workers.dev";
+          const object = x => x !== null && typeof x === "object" && !Array.isArray(x);
+          const has = (x,k) => object(x) && Object.hasOwn(x,k);
+          const kind = (x,k) => !has(x,k) ? "missing" : x[k] === null ? "null" : Array.isArray(x[k])
+            ? (x[k].length === 0 ? "empty-array" : "nonempty-array")
+            : object(x[k]) ? "object" : typeof x[k];
+          const number = (x,k) => has(x,k) && Number.isSafeInteger(x[k]) && x[k] >= 0 ? x[k] : null;
+          const rows = x => Array.isArray(x) ? x.length : null;
+          const pageKinds = info => Object.fromEntries(["page","per_page","count","total_count","total_pages"].map(k=>[k,kind(info,k)]));
+          async function observe({account, id, token, request=fetch, report=console.log}) {
+            if(!hex.test(account??"") || !hex.test(id??"") || typeof token!=="string" || !token.trim() || /[\r\n]/.test(token))
+              throw Error("READBACK_CONTEXT_INVALID");
+            const base = "https://api.cloudflare.com/client/v4/accounts/" + account + "/workers/";
+            const spec = [
+              ["worker_name", "workers/" + name, "worker"],
+              ["worker_id", "workers/" + id, "worker"],
+              ["versions_100", "workers/" + id + "/versions?page=1&per_page=100", "versions"],
+              ["versions_1", "workers/" + id + "/versions?page=1&per_page=1", "versions"],
+              ["deployments", "scripts/" + name + "/deployments", "deployments"]
+            ];
+            async function inspect([label,path,purpose]) {
+              let response, x;
+              try {
+                response = await request(base+path,{method:"GET",redirect:"error",signal:AbortSignal.timeout(12000),
+                  headers:{Authorization:"Bearer "+token,Accept:"application/json"}});
+              } catch { return {label,state:"transport-failed"}; }
+              const http = Number.isInteger(response.status) && response.status>=100 && response.status<=599 ? response.status : null;
+              try { x=await response.json(); } catch { return {label,http,state:"non-json"}; }
+              const r=x?.result, info=x?.result_info;
+              const summary={label,http,success:x?.success===true,errors:kind(x,"errors"),messages:kind(x,"messages"),
+                codes:Array.isArray(x?.errors)?x.errors.slice(0,6).map(e=>e?.code).filter(e=>Number.isSafeInteger(e)&&e>=0&&e<10000000):[],
+                result:kind(x,"result"),pageInfo:kind(x,"result_info")};
+              if(purpose==="worker") return {...summary,
+                identity:r?.id===id&&r?.name===name,exactOrigin:r?.subdomain?.url===origin,publicEnabled:r?.subdomain?.enabled===true,
+                previewsDisabled:r?.subdomain?.previews_enabled===false,deployedOn:kind(r,"deployed_on"),
+                obsEnabled:r?.observability?.enabled===true,obsSampleOne:r?.observability?.head_sampling_rate===1,
+                redactQuery:r?.observability?.redact_query_string===true,domainRefs:kind(r?.references,"domains")};
+              return {...summary,page:number(info,"page"),perPage:number(info,"per_page"),count:number(info,"count"),
+                total:number(info,"total_count"),pages:number(info,"total_pages"),paginationFields:pageKinds(info),
+                ...(purpose==="versions" ? {rows:rows(r),validIds:Array.isArray(r)&&r.every(v=>uid.test(v?.id??"")),
+                uniqueIds:Array.isArray(r)&&new Set(r.map(v=>v?.id)).size===r.length}
+                  : {deploymentShape:kind(r,"deployments"),rows:rows(r?.deployments)})};
+            }
+            for(const summary of await Promise.all(spec.map(inspect))) report(JSON.stringify(summary));
+          }
+          try {
+            await observe({account:process.env.CLOUDFLARE_ACCOUNT_ID,id:process.env.EXPECTED_WORKER_ID,
+              token:process.env.CLOUDFLARE_API_TOKEN});
+          } catch { console.log("READBACK_CONTEXT_INVALID"); process.exitCode=1; }
+          NODE
