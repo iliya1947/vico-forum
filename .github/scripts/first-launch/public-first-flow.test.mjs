@@ -31,7 +31,7 @@ function harness(o={}){
     if(p.endsWith("/workers/subdomain")){if(o.timeout)throw new DOMException("fixture","TimeoutError");return json({subdomain:o.wrongAccount?"other":"iliya1947a"});}
     if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");return page(o.droppedZone?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
-    if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
+    if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");if(o.domainReply)return o.domainReply();return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
     if(p.endsWith("/workers/workers")&&method==="GET"){
       if(o.workerPage2){
         const pageNumber=Number(u.searchParams.get("page"));
@@ -92,7 +92,8 @@ const posts=h=>h.calls.filter(c=>c.method==="POST");
 test("first version is the real package, publishes only after byte and binding proof",async()=>{
   const h=harness();assert.equal(await h.run(),true);assert.equal(h.smokeCalls(),1);
   assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),["workers","assets-upload-session","versions","deployments"]);
-  assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=public-https-verified"]);
+  assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=public-https-verified",
+    "FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=EMPTY_ARRAY pagination=ABSENT"]);
   await assert.rejects(h.run,/DO_NOT_REPEAT/);
 });
 test("read-only preflight executes no writes",async()=>{const h=harness({verify:true});assert.equal(await h.run(),true);assert.equal(posts(h).length,0);});
@@ -150,7 +151,8 @@ test("manual verify-only ignores a supplied upload, reads inventory and makes ze
   assert.ok(h.calls.some(c=>c.p==="/zones"));
   assert.ok(h.calls.some(c=>c.p.endsWith("/workers/workers")));
   assert.ok(h.calls.every(c=>c.method==="GET"));
-  assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=verify-only-passed"]);
+  assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=verify-only-passed",
+    "FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=EMPTY_ARRAY pagination=ABSENT"]);
 });
 
 test("first launch supports Wrangler single-asset raw bytes without calling bulk upload",async()=>{
@@ -165,4 +167,27 @@ test("observability mismatch after create holds before any asset or version writ
 test("transport timeout is reported without provider details or retry",async()=>{
   const h=harness({timeout:true});assert.equal(await h.run(),false);assert.equal(h.calls.length,1);
   assert.match(h.reports[0],/stage=ACCOUNT_SUBDOMAIN_TIMEOUT result=hold action=readback-no-retry/);
+});
+
+test("domains diagnostic distinguishes provider HTTP rejection without logging private strings",async()=>{
+  const h=harness({verify:true,domainReply:()=>Response.json({success:false,errors:[
+    {code:7003,message:"PRIVATE_TOKEN_AND_HOST"}, {code:"PRIVATE_NOT_A_NUMBER"}],result:null},{status:404,headers:{"x-test":"PRIVATE_HEADER"}})});
+  assert.equal(await h.run(),false);assert.equal(posts(h).length,0);
+  assert.match(h.reports[0],/stage=WORKER_DOMAINS_READ result=hold/);
+  assert.deepEqual(h.reports.slice(1),["FIRST_PUBLIC_WORKER_DOMAINS http=404 cf_codes=7003 envelope=SUCCESS_NOT_TRUE pagination=ABSENT"]);
+});
+test("domains diagnostic distinguishes invalid JSON and unexpected successful shape",async()=>{
+  for(const [domainReply,shape] of [
+    [()=>new Response("PRIVATE_HTML",{status:502}),"NON_JSON"],
+    [()=>Response.json({success:true,errors:[],result:{hostname:"PRIVATE_HOST"}}),"RESULT_NOT_ARRAY"]
+  ]){
+    const h=harness({verify:true,domainReply});assert.equal(await h.run(),false);assert.equal(posts(h).length,0);
+    assert.match(h.reports[1],new RegExp("envelope="+shape));assert.doesNotMatch(h.reports.join("\n"),/PRIVATE/);
+  }
+});
+test("domains diagnostic identifies partial metadata without changing existing decision",async()=>{
+  const h=harness({verify:true,domainReply:()=>Response.json({success:true,errors:[],result:[],
+    result_info:{page:1,count:0,total_count:2,total_pages:2}})});
+  assert.equal(await h.run(),true);assert.equal(posts(h).length,0);
+  assert.match(h.reports[1],/envelope=EMPTY_ARRAY pagination=CONTRADICTORY_OR_PARTIAL/);
 });

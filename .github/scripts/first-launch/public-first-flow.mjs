@@ -34,25 +34,48 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   const workers = acct + "/workers/workers";
   const script = acct + "/workers/scripts/" + NAME;
   const deployments = script + "/deployments";
+  const domainsList = acct + "/workers/domains?service=" + NAME;
   let workerId, versionId, deploymentId;
   let stage = "PREFLIGHT";
-  let wrote = false, used = false;
+  let wrote = false, used = false, domainsLog;
   async function call(path, payload) {
     if (payload !== undefined) wrote = true;
+    const domainsRequest = path === domainsList && payload === undefined;
     let r;
     try { r = await request(root + path, { method: payload === undefined ? "GET" : "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
       redirect: "error", signal: AbortSignal.timeout(15000) });
     } catch (e) {
-      if (e?.name === "TimeoutError") stage += "_TIMEOUT";
+      const timeout = e?.name === "TimeoutError";
+      if (timeout) stage += "_TIMEOUT";
+      if (domainsRequest) domainsLog="FIRST_PUBLIC_WORKER_DOMAINS http=unknown cf_codes=none envelope="+
+        (timeout?"TRANSPORT_TIMEOUT":"TRANSPORT_FAILURE")+" pagination=UNKNOWN";
       throw Error("CF_TRANSPORT_UNVERIFIED");
+    }
+    let x;
+    if (domainsRequest) {
+      let decoded = false;
+      try { x = await r.json(); decoded = true; } catch { /* Report shape, never raw data. */ }
+      const status = Number.isInteger(r.status) && r.status >= 100 && r.status <= 599 ? r.status : "unknown";
+      const codes = Array.isArray(x?.errors) ? [...new Set(x.errors.slice(0, 8).map(e=>e?.code)
+        .filter(n=>Number.isSafeInteger(n)&&n>=0&&n<=9999999))].join(",") || "none" : "none";
+      const shape = !decoded ? "NON_JSON" : !plain(x) ? "NOT_OBJECT" : x.success !== true ? "SUCCESS_NOT_TRUE" :
+        !Array.isArray(x.errors) ? "ERRORS_NOT_ARRAY" : x.errors.length ? "PROVIDER_ERRORS" :
+        !Object.hasOwn(x,"result") ? "RESULT_MISSING" : !Array.isArray(x.result) ? "RESULT_NOT_ARRAY" :
+        x.result.length ? "NONEMPTY_ARRAY" : "EMPTY_ARRAY";
+      const info = x?.result_info;
+      const pagination = !Object.hasOwn(x ?? {}, "result_info") ? "ABSENT" : !plain(info) ? "UNRECOGNIZED" :
+        (Number.isSafeInteger(info.page) && info.page > 1) || (Number.isSafeInteger(info.total_pages) && info.total_pages > 1) ||
+        (Array.isArray(x?.result) && ["count","total_count"].some(k=>Number.isSafeInteger(info[k])&&info[k]!==x.result.length)) ?
+          "CONTRADICTORY_OR_PARTIAL" : "PRESENT";
+      domainsLog="FIRST_PUBLIC_WORKER_DOMAINS http="+status+" cf_codes="+codes+" envelope="+shape+" pagination="+pagination;
     }
     if (!r.ok) {
       if (r.status === 401 || r.status === 403) stage += "_ACCESS_DENIED";
       throw Error("CF_READ_OR_RECEIPT_UNVERIFIED");
     }
-    const x = await r.json();
+    if (!domainsRequest) x = await r.json();
     if (x?.success !== true || !zero(x.errors) || !Object.hasOwn(x,"result")) throw Error("CF_ENVELOPE_UNVERIFIED");
     return x;
   }
@@ -102,8 +125,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         (r.script!=null&&typeof r.script!=="string")||r.script===NAME)) throw Error("WORKER_ROUTE_UNVERIFIED_OR_PRESENT");
     }
     stage="WORKER_DOMAINS_READ";
-    // Domains is not page-number paginated; service is a documented exact filter.
-    const domains=await get(acct+"/workers/domains?service="+NAME);
+    // Domains SDK uses SinglePage; the REST envelope may still include result_info.
+    const domains=await get(domainsList);
     if(!zero(domains))
       throw Error("WORKER_DOMAIN_UNVERIFIED_OR_PRESENT");
   }
@@ -224,6 +247,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       }
       report("FIRST_PUBLIC_WORKER stage="+failed+" result=hold action=readback-no-retry");
       return false;
+    } finally {
+      if (domainsLog) report(domainsLog);
     }
   }});
 }
