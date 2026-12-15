@@ -1,8 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { Client } from "pg";
-import { assertFirstLaunchDbTarget } from "./first-launch/first-launch-db-target.mjs";
+import { assertFirstLaunchDbTarget, FIRST_LAUNCH_NEON_SHA256 } from "./first-launch/first-launch-db-target.mjs";
 
-const APPROVED_TARGET = "a455e541393ebb7155d7b6a55e730eda23eb34f3f56b48eedf432d1bbc1e38a6";
 const RUNTIME = "vico_forum_runtime";
 const WEB = "vico_forum_web";
 
@@ -62,7 +61,7 @@ export async function bootstrap() {
         RUNTIME_DATABASE_ROLE !== RUNTIME || WEB_RUNTIME_DATABASE_ROLE !== WEB ||
         MIGRATION_DATABASE_ROLE_MEMBERSHIPS !== "") throw new Error("invalid launch context");
     stage = "direct-target";
-    assertFirstLaunchDbTarget(DATABASE_URL, APPROVED_TARGET);
+    assertFirstLaunchDbTarget(DATABASE_URL, FIRST_LAUNCH_NEON_SHA256);
     stage = "metadata";
     run("pnpm", ["db:check"]);
     stage = "blank-preflight";
