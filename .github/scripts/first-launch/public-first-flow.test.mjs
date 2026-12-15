@@ -21,7 +21,7 @@ const auth=[{name:"BETTER_AUTH_SECRET",type:"secret_text",text:"SYNTHETIC_BETTER
 
 function harness(o={}){
   const calls=[],reports=[];
-  let w,v,depl, smokeCalls=0, mainReads=0, zoneReads=0, inspectedVersion=false;
+  let w,v,depl, smokeCalls=0, mainReads=0, zoneReads=0, inspectedVersion=false, mainMovedDuringZone=false;
   const json=(result,info)=>Response.json({success:true,errors:[],result,...(info?{result_info:info}:{})});
   const page=(result,size=100,overrides={})=>json(result,{page:1,per_page:size,count:result.length,total_count:result.length,total_pages:result.length?1:0,...overrides});
   const request=async (raw,{method,body})=>{
@@ -29,7 +29,7 @@ function harness(o={}){
     const b=typeof body==="string"?JSON.parse(body):undefined;
     calls.push({method,p,q:u.search,b});
     if(p.endsWith("/workers/subdomain")){if(o.timeout)throw new DOMException("fixture","TimeoutError");return json({subdomain:o.wrongAccount?"other":"iliya1947a"});}
-    if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");zoneReads++;return page(o.droppedZone||(o.noZones&&!o.unexpectedZone&&o.zoneAppearsAt!==zoneReads)?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
+    if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");zoneReads++;if(o.mainDriftDuringZoneAt===zoneReads)mainMovedDuringZone=true;return page(o.droppedZone||(o.noZones&&!o.unexpectedZone&&o.zoneAppearsAt!==zoneReads)?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
     if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");if(o.domainReply)return o.domainReply();return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
     if(p.endsWith("/workers/workers")&&method==="GET"){
@@ -85,7 +85,7 @@ function harness(o={}){
     throw Error("Unexpected mock request");
   };
   const flow=publicFirstFlow({account,token:"SYNTHETIC_TOKEN",expectedZones:o.noZones?"none":zone,request,sha,googleClientId:"SYNTHETIC_CLIENT",envMode:o.verify?"verify":"publish",
-    readMain:async()=>{if(o.mainUnavailable)throw Error("SYNTHETIC"); return ++mainReads===(o.driftAt??-1)||o.driftAfterReadback&&inspectedVersion?"2".repeat(40):sha;},
+    readMain:async()=>{if(o.mainUnavailable)throw Error("SYNTHETIC"); return ++mainReads===(o.driftAt??-1)||o.driftAfterReadback&&inspectedVersion||mainMovedDuringZone?"2".repeat(40):sha;},
     observability:obs,checkBindings:async()=>!o.badBinding,smoke:async()=>{smokeCalls++;return !o.badSmoke;},report:s=>reports.push(s)});
   const run=()=>flow.run({proof,hyperdrive,upload:({workerId,assertState})=>createUploader({account,fetchImpl:request,
     readMain:async()=>sha,apiToken:"SYNTHETIC_TOKEN",expectedSha:sha,hashAsset:async()=>"f".repeat(32),
@@ -261,6 +261,16 @@ test("zero-zone launch stops if the account gains a zone before creation or traf
     assert.equal(await h.run(),false);
     assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),expectedWrites);
     assert.match(h.reports[0],/stage=ZONE_READ result=hold/);
+    assert.equal(h.smokeCalls(),0);
+  }
+});
+
+test("zero-zone launch pins main again after the final zone reads",async()=>{
+  for(const [mainDriftDuringZoneAt, expectedWrites] of [[2,[]],[4,["workers","assets-upload-session","versions"]]]){
+    const h=harness({noZones:true,mainDriftDuringZoneAt});
+    assert.equal(await h.run(),false);
+    assert.deepEqual(posts(h).map(x=>x.p.split("/").at(-1)),expectedWrites);
+    assert.match(h.reports[0],/stage=GITHUB_MAIN_DRIFT result=hold/);
     assert.equal(h.smokeCalls(),0);
   }
 });
