@@ -26,14 +26,24 @@ export function isGuestEmailVerificationRequest(request: Request): boolean {
     /^\/[^/]+\/(?:forgot-password|reset-password)(?:\.data)?$/.test(path);
 }
 
-/** Resolves Better Auth exactly once before React Router handles ordinary requests. */
+function isPublicReadWithoutSessionCredentials(request: Request): boolean {
+  if ((request.method !== "GET" && request.method !== "HEAD") ||
+      request.headers.has("cookie") || request.headers.has("authorization")) return false;
+  const path = new URL(request.url).pathname;
+  // Pinned Better Auth getSession returns null without a session cookie and
+  // may clear its cache cookies. Never skip a request carrying any credential
+  // header, an auth API/command, or a non-public route. Keep aliases conservative.
+  return path === "/" || /^\/(?:en|he|ru)(?:\/?|\.data|\/_root\.data|\/(?:categories\/help-solutions|sign-in)(?:\/?|\.data))$/.test(path);
+}
+
+/** Resolves Better Auth once when a pre-routing lookup is necessary. */
 export async function initializeAuthContext(
   context: RouterContextProvider,
   request: Request,
   runtime: AuthRuntime,
 ): Promise<Headers> {
   context.set(authRuntimeContext, runtime);
-  if (isGuestEmailVerificationRequest(request)) {
+  if (isGuestEmailVerificationRequest(request) || isPublicReadWithoutSessionCredentials(request)) {
     context.set(authSessionContext, null);
     return new Headers();
   }

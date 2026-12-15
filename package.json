@@ -7,15 +7,17 @@
   },
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "build": "react-router build",
+    "build": "node --import tsx scripts/generate-static-common.ts && react-router build",
+    "generate:static-common": "node --import tsx scripts/generate-static-common.ts",
     "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:reconcile-ui-bundles": "tsx scripts/reconcile-ui-translation-bundles.ts",
-    "dev": "react-router dev",
+    "dev": "node --import tsx scripts/generate-static-common.ts && react-router dev",
     "preview": "pnpm build && vite preview",
     "lint": "eslint .",
-    "typecheck": "wrangler types && react-router typegen && tsc -b"
+    "test:static-common": "node --import tsx scripts/generate-static-common.ts && node --import tsx --test scripts/test-static-common.ts scripts/test-credentialless-session.ts",
+    "typecheck": "node --import tsx scripts/generate-static-common.ts && wrangler types && react-router typegen && tsc -b"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.7",

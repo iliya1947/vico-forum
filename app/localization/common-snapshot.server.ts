@@ -5,6 +5,7 @@ import { uiGenerationPolicyContext, uiTranslationStoreForRequest } from "./reque
 import { TranslationResourceLoader, type TranslationSnapshot } from "./resource-loader";
 import { DatabaseMachineTranslationSource, DatabaseManualTranslationSource } from "./persistent-sources";
 import { CanonicalEnglishSource, LocalTranslationSource } from "./sources";
+import { readPreparedCommonBundle } from "./prepared-common.server";
 
 const localSource = new LocalTranslationSource(manualTranslationPacks);
 const canonicalEnglishSource = new CanonicalEnglishSource();
@@ -26,7 +27,7 @@ export function commonTranslationSnapshot(context: RouterContextProvider, locale
       new DatabaseManualTranslationSource(store),
       ...(policy === null ? [] : [new DatabaseMachineTranslationSource(store, undefined, policy)]),
       canonicalEnglishSource,
-    ], store, policy).load(locale, ["common"]);
+    ], store, policy, (tag, namespace, policy) => readPreparedCommonBundle(store, tag, namespace, policy)).load(locale, ["common"]);
     snapshots.set(locale, snapshot);
   }
   return snapshot;

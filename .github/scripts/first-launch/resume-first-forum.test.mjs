@@ -75,7 +75,10 @@ async function run(fault){
    const u=new URL(url);assert.equal(u.origin,origin);
    if(u.pathname==="/")return new Response(null,{status:302,headers:{location:"/en"}});
    if(data.has(u.pathname))return new Response(data.get(u.pathname),{headers:{"content-type":manifest[u.pathname].mime}});
-   return new Response('<title>Vico Forum</title><main>Questions<link href="/assets/app.css"><script src="/assets/app.js"></script></main>',{headers:{"content-type":"text/html"}});
+   assert.ok(["/en","/en/categories/help-solutions","/en/sign-in"].includes(u.pathname), "only canonical public routes");
+   const view=u.pathname==="/en/categories/help-solutions"?'<div class="help-solutions-page"><h1>Help &amp; solutions</h1></div>':
+     u.pathname==="/en/sign-in"?"<h1 id=credential-heading>Sign in to Vico Forum</h1>":"<h1>Vico Forum</h1>";
+   return new Response('<title>Vico Forum</title><main>'+view+'<link href="/assets/app.css"><script src="/assets/app.js"></script></main>',{headers:{"content-type":"text/html"}});
  };
  const flow=publicFirstFlow({account:acct,token:"account-fixture",sha,packageSha:source,resumeWorkerId:wid,googleClientId:"fixture-client",expectedZones:"none",
    request:fake,readMain:async()=>drift?source:sha,checkBindings:async()=>true,envMode:"publish",observability:model,report:m=>messages.push(m),

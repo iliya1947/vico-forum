@@ -1,6 +1,6 @@
 import type { ResolvedLocaleContext } from "./locale";
 import { compileNamespaceBundle } from "./bundles";
-import type { TranslationBundleReader } from "./bundles";
+import type { CompiledNamespaceBundle, TranslationBundleReader } from "./bundles";
 import type {
   ResourceBundle,
   TranslationSource,
@@ -15,11 +15,20 @@ export interface TranslationSnapshot {
   staleKeys: Record<string, string[]>;
 }
 
+export interface PreparedTranslationBundle extends CompiledNamespaceBundle {
+  readonly staleKeys: readonly string[];
+}
+
+type ReadPreparedTranslationBundle = (
+  locale: string, namespace: string, generationPolicyVersion: string | null,
+) => Promise<PreparedTranslationBundle | undefined>;
+
 export class TranslationResourceLoader {
   constructor(
     private readonly sources: readonly TranslationSource[],
     private readonly bundleStore?: TranslationBundleReader,
     private readonly generationPolicyVersion: string | null = null,
+    private readonly readPrepared?: ReadPreparedTranslationBundle,
   ) {}
 
   async load(locale: ResolvedLocaleContext, namespaces: readonly string[]): Promise<TranslationSnapshot> {
@@ -41,7 +50,15 @@ export class TranslationResourceLoader {
           runtimeBundle[namespace] = persisted.resources;
           versions[namespace] = persisted.bundleVersion;
         } else {
-          missingNamespaces.push(namespace);
+          const prepared = await this.readPrepared?.(tag, namespace, this.generationPolicyVersion);
+          if (prepared) {
+            // The build artifact is shared, but each request owns its resource object.
+            runtimeBundle[namespace] = { ...prepared.resources };
+            versions[namespace] = prepared.bundleVersion;
+            if (prepared.staleKeys.length) (staleKeys[tag] ??= []).push(...prepared.staleKeys);
+          } else {
+            missingNamespaces.push(namespace);
+          }
         }
       }
 

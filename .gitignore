@@ -3,6 +3,7 @@ node_modules/
 
 # Build and generated files
 /build/
+/app/localization/generated/static-common.ts
 .react-router/
 .wrangler/
 .vite/
