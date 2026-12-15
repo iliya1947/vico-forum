@@ -41,7 +41,7 @@ export async function publishFirstVersion({account,token,fetchImpl,priorDeployme
     receipt=x.result.id.toLowerCase();
   }catch{stop('PROMOTION_RESULT_UNKNOWN_CHECK_CLOUDFLARE_DO_NOT_RETRY');}
   for(let n=0;n<3;n++){
-    try{const d=await get();if(d.id===receipt&&d.version===versionId.toLowerCase())return receipt;}catch{}
+    try{const d=await get();if(d.id===receipt&&d.version===versionId.toLowerCase())return receipt;}catch{ /* A later GET may still prove the exact deployment. */ }
     if(n<2)await new Promise(resolve=>setTimeout(resolve,1000));
   }
   stop('PROMOTION_READBACK_NOT_CONFIRMED_DO_NOT_RETRY');
@@ -79,7 +79,7 @@ export function exactPublicAssetVerifier({fetchImpl,manifest,hashAsset}){
   const seen=new Set();
   return async body=>{
     // Only files referenced by this document and present in the reserved build may be read.
-    const referenced=[...body.matchAll(/["'](\/assets\/[a-zA-Z0-9_.\/-]+\.(?:css|js))["']/g)]
+    const referenced=[...body.matchAll(/["'](\/assets\/[a-zA-Z0-9_./-]+\.(?:css|js))["']/g)]
       .map(x=>x[1]).filter(p=>Object.hasOwn(manifest,p));
     const css=referenced.find(p=>p.endsWith(".css")), js=referenced.find(p=>p.endsWith(".js"));
     if(!css||!js)stop("PUBLIC_ASSET_REFERENCES_NOT_CONFIRMED");

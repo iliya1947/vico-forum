@@ -26,6 +26,7 @@ export async function snapshotViteAssets({projectRoot,configPath,sha}) {
   const dir=resolve(dirname(configPath),config.assets.directory);
   if(dir!==join(root,"build","client")||await realpath(dir)!==dir) throw Error("UNEXPECTED_ASSET_DIRECTORY");
   const safeRelative = p => {
+    // eslint-disable-next-line no-control-regex -- Reject the exact ASCII control range and backslash before using a filesystem path.
     if(!p||isAbsolute(p)||p.split(sep).some(x=>!x||x==="."||x==="..")||/[\\\x00-\x1f]/.test(p)) throw Error("UNSAFE_ASSET_PATH");
     return p.split(sep).join("/");
   };
