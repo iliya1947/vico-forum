@@ -9,7 +9,7 @@ import {createUploader} from "./combined-uploader.mjs";
 import {makeFirstLaunchMetadata,firstLaunchAssetManifest} from "./first-launch-metadata.mjs";
 import {verifyFirstPublicHyperdrive} from "./first-launch-cloudflare-preflight.mjs";
 import {verifyPublicForum} from "./publish-first-version.mjs";
-import {publicFirstFlow} from "./public-first-flow.mjs";
+import {publicFirstFlow,readPublicationMain} from "./public-first-flow.mjs";
 
 const e=process.env, sha=e.EXPECTED_SHA, repo="iliya1947/vico-forum";
 const markerName="stage6-first-upload-vico-forum";
@@ -31,23 +31,13 @@ async function main(){
     if(!response.ok)fail();
     return response.json();
   };
-  const readMain=async()=>(await gh("/git/ref/heads/main")).object?.sha;
-  const checkMainAndQueue=async()=>{
-    if(await readMain()!==sha)return false;
-    const checks=await Promise.all(["queued","in_progress","waiting","pending","requested"].map(status=>
-      gh("/actions/runs?status="+status+"&per_page=100")));
-    return checks.every(({total_count,workflow_runs:runs})=>
-      Array.isArray(runs)&&total_count===runs.length&&runs.every(r=>
-        typeof r.path==="string"&&Number.isSafeInteger(r.id)&&
-        (String(r.id)===e.GITHUB_RUN_ID||!/^\.github\/workflows\/(?:production-.*worker.*|first-real-forum|initialize-closed-worker)\.ya?ml(?:@.*)?$/.test(r.path))))&&
-      await readMain()===sha;
-  };
+  const readMain=()=>readPublicationMain(gh);
 
   const root=await realpath(process.cwd());
   const raw=JSON.parse(await readFile(resolve(root,"wrangler.jsonc"),"utf8"));
   const hyperdrive=raw.hyperdrive.map(({binding,id})=>({name:binding,type:"hyperdrive",id}));
   const account=e.CLOUDFLARE_ACCOUNT_ID,token=e.CLOUDFLARE_API_TOKEN;
-  const flow=publicFirstFlow({account,token,sha,googleClientId:e.GOOGLE_CLIENT_ID,expectedZones:e.EXPECTED_ZONE_IDS,envMode:mode,checkMainAndQueue,
+  const flow=publicFirstFlow({account,token,sha,googleClientId:e.GOOGLE_CLIENT_ID,expectedZones:e.EXPECTED_ZONE_IDS,envMode:mode,readMain,
     checkBindings:async()=>{await verifyFirstPublicHyperdrive({account,token,bindings:hyperdrive});return true;},
     smoke:()=>verifyPublicForum({fetchImpl:fetch})});
   if(mode==="verify"){
@@ -71,7 +61,7 @@ async function main(){
   const metadata=makeFirstLaunchMetadata(dry.metadata,config,e);
   const manifest=firstLaunchAssetManifest(snap.manifest);
   return flow.run({proof:dry.proof,hyperdrive,
-    upload:({workerId,assertState})=>{
+    upload:({workerId,assertState,assertMain})=>{
       const prefix="/client/v4/accounts/"+account+"/workers";
       const paths=new Set([prefix+"/scripts/vico-forum/assets-upload-session",
         prefix+"/assets/upload?base64=true",prefix+"/workers/"+workerId+"/versions?deploy=false"]);
@@ -81,7 +71,7 @@ async function main(){
            init.method!=="POST"||!paths.has(u.pathname+u.search))fail();
         return fetch(u,{...init,redirect:"error",signal:AbortSignal.timeout(120000)});
       };
-      return createUploader({account,fetchImpl:request,readMain,apiToken:token,expectedSha:sha,
+      return createUploader({account,fetchImpl:request,readMain:async()=>{await assertMain();return sha;},apiToken:token,expectedSha:sha,
         artifact:{...snap,manifest,metadata,modules:dry.modules},hashAsset:snap.hashAsset,firstPublic:{workerId,assertState}}).run();
     }});
 }

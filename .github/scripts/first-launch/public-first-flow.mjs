@@ -9,11 +9,18 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const zero = (xs) => Array.isArray(xs) && xs.length === 0;
 const plain = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 
-export function publicFirstFlow({ account, token, expectedZones, request = fetch, checkMainAndQueue,
+export async function readPublicationMain(get) {
+  const ref=await get("/git/ref/heads/main");
+  if(ref?.ref!=="refs/heads/main"||ref.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(ref.object.sha??""))
+    throw Error("GITHUB_MAIN_REF_UNVERIFIED");
+  return ref.object.sha;
+}
+
+export function publicFirstFlow({ account, token, expectedZones, request = fetch, readMain,
   checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log }) {
   if (!hex.test(account ?? "") || typeof token !== "string" || !token.trim() || /[\r\n]/.test(token) ||
       !/^[a-f0-9]{40}$/.test(sha ?? "") || !["verify","publish"].includes(envMode) ||
-      typeof checkMainAndQueue !== "function" || typeof checkBindings !== "function" ||
+      typeof readMain !== "function" || typeof checkBindings !== "function" ||
       typeof smoke !== "function" || typeof googleClientId !== "string" || !googleClientId) throw Error("INVALID_PUBLIC_FIRST_CONTEXT");
   const zonesExpected = expectedZones === "none" ? [] : (expectedZones ?? "").split(",");
   if (zonesExpected.some(z => !hex.test(z)) || new Set(zonesExpected).size !== zonesExpected.length)
@@ -114,9 +121,22 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       throw Error("DEPLOYMENT_SET_NOT_VERIFIED");
   }
 
+  async function requireMain() {
+    let observed;
+    try { observed=await readMain(); }
+    catch {
+      stage="GITHUB_MAIN_READ_UNVERIFIED";
+      throw Error("GITHUB_MAIN_READ_UNVERIFIED");
+    }
+    if(observed!==sha){
+      stage="GITHUB_MAIN_DRIFT";
+      throw Error("GITHUB_MAIN_DRIFT");
+    }
+  }
+
   async function check() {
-    stage="GITHUB_MAIN_AND_QUEUE";
-    if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+    stage="GITHUB_MAIN";
+    await requireMain();
     await inventory();
     stage="HYPERDRIVE_READ";
     if(await checkBindings()!==true) throw Error("HYPERDRIVE_NOT_VERIFIED");
@@ -134,7 +154,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       if(typeof upload!=="function"||!Array.isArray(proof)||!proof.length||hyperdrive?.length!==2)
         throw Error("EXACT_PACKAGE_REQUIRED");
       stage="GITHUB_PRE_CREATE";
-      if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+      await requireMain();
       stage="CREATE_EMPTY_WORKER";
       const created=(await call(workers,{name:NAME,subdomain:{enabled:true,previews_enabled:false}})).result;
       if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
@@ -143,8 +163,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       stage="VERIFY_EMPTY_WORKER";
       await verifyState();
       stage="UPLOAD_FIRST_VERSION";
-      const receipt=await upload({ workerId, assertState:async (id=null)=>{
-        if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+      const receipt=await upload({ workerId, assertMain:requireMain, assertState:async (id=null)=>{
+        await requireMain();
         await verifyState(id);
       }});
       if(!uuid.test(receipt?.id??"")) throw Error("VERSION_RECEIPT_UNKNOWN");
@@ -170,7 +190,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
          details.hasPreview===true||details.has_preview===true||details.metadata?.hasPreview===true||details.metadata?.has_preview===true)
         throw Error("VERSION_PROVENANCE_OR_PREVIEW_UNVERIFIED");
       stage="CHECK_BEFORE_FIRST_DEPLOYMENT";
-      if(await checkMainAndQueue()!==true) throw Error("GITHUB_SCOPE_NOT_VERIFIED");
+      await requireMain();
       await verifyState(versionId);
       stage="DEPLOY_FIRST_VERSION";
       const deployed=(await call(deployments,{strategy:"percentage",versions:[{version_id:versionId,percentage:100}]})).result;

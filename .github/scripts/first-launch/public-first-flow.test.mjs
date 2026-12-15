@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
-import { publicFirstFlow } from "./public-first-flow.mjs";
+import { readFileSync } from "node:fs";
+import { publicFirstFlow, readPublicationMain } from "./public-first-flow.mjs";
 import { createUploader } from "./combined-uploader.mjs";
 import { verifyPublicForum } from "./publish-first-version.mjs";
 
@@ -19,7 +20,7 @@ const auth=[{name:"BETTER_AUTH_SECRET",type:"secret_text",text:"SYNTHETIC_BETTER
 
 function harness(o={}){
   const calls=[],reports=[];
-  let w,v,depl, smokeCalls=0, queueChecks=0;
+  let w,v,depl, smokeCalls=0, mainReads=0, inspectedVersion=false;
   const json=(result,info)=>Response.json({success:true,errors:[],result,...(info?{result_info:info}:{})});
   const page=(result,size=100,overrides={})=>json(result,{page:1,per_page:size,count:result.length,total_count:result.length,total_pages:result.length?1:0,...overrides});
   const request=async (raw,{method,body})=>{
@@ -60,7 +61,7 @@ function harness(o={}){
       if(o.unknownVersion)throw Error("SYNTHETIC");
       return json(v);
     }
-    if(p.endsWith("/versions/"+version))return json(o.badVersion?{...v,modules:[]}:v);
+    if(p.endsWith("/versions/"+version)){inspectedVersion=true;return json(o.badVersion?{...v,modules:[]}:v);}
     if(p.endsWith("/deployments")&&method==="GET")return json({deployments:depl?[o.wrongActive?{...depl,versions:[{version_id:"other",percentage:100}]}:depl]:o.alreadyDeployment?[{}]:[]});
     if(p.endsWith("/deployments")&&method==="POST"){
       assert.deepEqual(b,{strategy:"percentage",versions:[{version_id:version,percentage:100}]});
@@ -71,7 +72,7 @@ function harness(o={}){
     throw Error("Unexpected mock request");
   };
   const flow=publicFirstFlow({account,token:"SYNTHETIC_TOKEN",expectedZones:zone,request,sha,googleClientId:"SYNTHETIC_CLIENT",envMode:o.verify?"verify":"publish",
-    checkMainAndQueue:async()=>!o.queue&&++queueChecks!==(o.driftAt??-1),
+    readMain:async()=>{if(o.mainUnavailable)throw Error("SYNTHETIC"); return ++mainReads===(o.driftAt??-1)||o.driftAfterReadback&&inspectedVersion?"2".repeat(40):sha;},
     checkBindings:async()=>!o.badBinding,smoke:async()=>{smokeCalls++;return !o.badSmoke;},report:s=>reports.push(s)});
   const run=()=>flow.run({proof,hyperdrive,upload:({workerId,assertState})=>createUploader({account,fetchImpl:request,
     readMain:async()=>sha,apiToken:"SYNTHETIC_TOKEN",expectedSha:sha,hashAsset:async()=>"f".repeat(32),
@@ -97,10 +98,12 @@ for(const [name, opts, writes, stage] of [
   ["foreign zone route",{hasRoute:true},0,"WORKERS_ROUTES_READ"],
   ["custom domain already attached",{hasDomain:true},0,"WORKER_DOMAINS_READ"],
   ["wrong Hyperdrive",{badBinding:true},0,"HYPERDRIVE_READ"],
-  ["competing runs",{queue:true},0,"GITHUB_MAIN_AND_QUEUE"],
+  ["main ref read failed",{mainUnavailable:true},0,"GITHUB_MAIN_READ_UNVERIFIED"],
   ["existing Worker",{exists:true},0,"WORKER_ABSENCE"],
   ["existing Worker on second page",{workerPage2:true},0,"WORKER_ABSENCE"],
-  ["main drift before create",{driftAt:2},0,"GITHUB_PRE_CREATE"],
+  ["main drift before create",{driftAt:2},0,"GITHUB_MAIN_DRIFT"],
+  ["main drift before upload",{driftAt:3},1,"GITHUB_MAIN_DRIFT"],
+  ["main drift before deployment",{driftAfterReadback:true},3,"GITHUB_MAIN_DRIFT"],
   ["unknown create",{unknownCreate:true},1,"CREATE_EMPTY_WORKER"],
   ["Worker ID changed",{workerDrift:true},1,"VERIFY_EMPTY_WORKER"],
   ["unexpected prior version",{alreadyVersion:true},1,"VERIFY_EMPTY_WORKER"],
@@ -116,4 +119,19 @@ for(const [name, opts, writes, stage] of [
 });
 test("HTTP 200 placeholder is not readiness",async()=>{
   await assert.rejects(verifyPublicForum({fetchImpl:async()=>new Response("<title>Hello World</title>",{headers:{"Content-Type":"text/html"}})}),/CONTENT_NOT_CONFIRMED/);
+});
+
+test("main reader uses only the exact ref and rejects an invalid response",async()=>{
+  const calls=[];
+  assert.equal(await readPublicationMain(async p=>{calls.push(p);return {ref:"refs/heads/main",object:{type:"commit",sha}};}),sha);
+  assert.deepEqual(calls,["/git/ref/heads/main"]);
+  await assert.rejects(readPublicationMain(async()=>({ref:"refs/heads/other",object:{type:"commit",sha}})),/REF_UNVERIFIED/);
+});
+test("first-public job contains no Actions queue API and needs no actions scope",()=>{
+  const here=new URL("./public-first-job.mjs",import.meta.url);
+  const yml=new URL("../../workflows/first-real-forum.yml",import.meta.url);
+  assert.doesNotMatch(readFileSync(here,"utf8"),/\/actions\/runs|checkMainAndQueue/);
+  const y=readFileSync(yml,"utf8");
+  assert.doesNotMatch(y,/actions: read/);
+  assert.match(y,/group: production-worker-rollout\s+cancel-in-progress: false/);
 });
