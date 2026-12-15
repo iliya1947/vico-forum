@@ -21,16 +21,23 @@ function harness(o={}){
   const calls=[],reports=[];
   let w,v,depl, smokeCalls=0, queueChecks=0;
   const json=(result,info)=>Response.json({success:true,errors:[],result,...(info?{result_info:info}:{})});
-  const page=result=>json(result,{page:1,count:result.length,total_count:result.length});
+  const page=(result,size=100,overrides={})=>json(result,{page:1,per_page:size,count:result.length,total_count:result.length,total_pages:result.length?1:0,...overrides});
   const request=async (raw,{method,body})=>{
     const u=new URL(raw), p=u.pathname.replace("/client/v4","");
     const b=typeof body==="string"?JSON.parse(body):undefined;
     calls.push({method,p,q:u.search,b});
     if(p.endsWith("/workers/subdomain"))return json({subdomain:o.wrongAccount?"other":"iliya1947a"});
-    if(p==="/zones")return page(o.droppedZone?[]:[{id:zone,account:{id:account}}]);
+    if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");return page(o.droppedZone?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
-    if(p.endsWith("/workers/domains"))return page(o.hasDomain?[{service:"vico-forum"}]:[]);
-    if(p.endsWith("/workers/workers")&&method==="GET")return page(o.exists?[{name:"vico-forum"}]:[]);
+    if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
+    if(p.endsWith("/workers/workers")&&method==="GET"){
+      if(o.workerPage2){
+        const pageNumber=Number(u.searchParams.get("page"));
+        return page(pageNumber===1?Array.from({length:100},(_,i)=>({id:String(i),name:"other-"+i})):[{id:worker,name:"vico-forum"}],
+          100,{page:pageNumber,total_count:101,total_pages:2});
+      }
+      return page(o.exists?[{name:"vico-forum",id:worker}]:[]);
+    }
     if(p.endsWith("/workers/workers")&&method==="POST"){
       assert.deepEqual(b,{name:"vico-forum",subdomain:{enabled:true,previews_enabled:false}});
       w={id:worker,name:"vico-forum",deployed_on:null,subdomain:{url:host,...b.subdomain},references:{domains:[]}};
@@ -85,12 +92,14 @@ test("read-only preflight executes no writes",async()=>{const h=harness({verify:
 for(const [name, opts, writes, stage] of [
   ["wrong account",{wrongAccount:true},0,"ACCOUNT_SUBDOMAIN"],
   ["partial zone list",{droppedZone:true},0,"ZONE_READ"],
+  ["contradictory pagination",{badMetadata:true},0,"ZONE_READ"],
   ["missing route permission",{denied:true},0,"WORKERS_ROUTES_READ_ACCESS_DENIED"],
   ["foreign zone route",{hasRoute:true},0,"WORKERS_ROUTES_READ"],
   ["custom domain already attached",{hasDomain:true},0,"WORKER_DOMAINS_READ"],
   ["wrong Hyperdrive",{badBinding:true},0,"HYPERDRIVE_READ"],
   ["competing runs",{queue:true},0,"GITHUB_MAIN_AND_QUEUE"],
   ["existing Worker",{exists:true},0,"WORKER_ABSENCE"],
+  ["existing Worker on second page",{workerPage2:true},0,"WORKER_ABSENCE"],
   ["main drift before create",{driftAt:2},0,"GITHUB_PRE_CREATE"],
   ["unknown create",{unknownCreate:true},1,"CREATE_EMPTY_WORKER"],
   ["Worker ID changed",{workerDrift:true},1,"VERIFY_EMPTY_WORKER"],

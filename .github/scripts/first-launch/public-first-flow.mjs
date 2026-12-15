@@ -42,23 +42,34 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     return x;
   }
   const get = async p => (await call(p)).result;
-  const list = async (p, params="") => {
-    const rows=[];
-    let total;
+  // Workers/versions: per_page <= 100; Zones: <= 50. All use page, not cursor.
+  const list = async (p,{limit=100,filter=""}={}) => {
+    const rows=[], seen=new Set();
+    let total, pages, pageSize;
     for(let page=1;page<=100;page++){
-      const {result,result_info:info}=await call(p+"?"+params+"page="+page+"&per_page=100");
-      if (!Array.isArray(result)) throw Error("CF_LIST_UNVERIFIED");
-      rows.push(...result);
-      if(info!==undefined){
-        if(!plain(info)||info.page!==page||info.count!==result.length||!Number.isInteger(info.total_count)||
-           info.total_count<rows.length||(total!==undefined&&total!==info.total_count)) throw Error("CF_PAGINATION_UNVERIFIED");
-        total=info.total_count;
-        if(rows.length===total) return rows;
-        if(!result.length) throw Error("CF_PAGINATION_INCOMPLETE");
-      } else {
-        if(total!==undefined) throw Error("CF_PAGINATION_UNVERIFIED");
-        if(!result.length) return rows;
+      const {result,result_info:info}=await call(p+"?"+filter+"page="+page+"&per_page="+limit);
+      if(!Array.isArray(result)||!plain(info)||info.page!==page||
+         !Number.isInteger(info.per_page)||info.per_page<1||info.per_page>limit||
+         (pageSize!==undefined&&pageSize!==info.per_page)||result.length>info.per_page||
+         (info.count!==undefined&&info.count!==result.length)||
+         (info.total_count!==undefined&&(!Number.isInteger(info.total_count)||info.total_count<0))||
+         (info.total_pages!==undefined&&(!Number.isInteger(info.total_pages)||info.total_pages<0))||
+         (info.total_count===undefined&&info.total_pages===undefined)) throw Error("CF_PAGINATION_UNVERIFIED");
+      if(page>1&&(total!==info.total_count||pages!==info.total_pages)) throw Error("CF_PAGINATION_CHANGED");
+      total=info.total_count; pages=info.total_pages; pageSize=info.per_page;
+      if(total!==undefined&&pages!==undefined&&pages!==Math.ceil(total/pageSize)&&
+         !(total===0&&pages===1)) throw Error("CF_PAGINATION_INCONSISTENT");
+      for(const item of result){
+        if(typeof item?.id!=="string"||!item.id||seen.has(item.id)) throw Error("CF_LIST_ITEM_UNVERIFIED_OR_DUPLICATE");
+        seen.add(item.id); rows.push(item);
       }
+      const end=(total!==undefined&&rows.length===total)||(pages!==undefined&&page>=pages);
+      if(end){
+        if((total!==undefined&&rows.length!==total)||(pages!==undefined&&page<pages)||
+           (pages===0&&rows.length!==0)) throw Error("CF_PAGINATION_INCOMPLETE");
+        return rows;
+      }
+      if(result.length!==pageSize||total!==undefined&&rows.length>total) throw Error("CF_PAGINATION_INCOMPLETE");
     }
     throw Error("CF_PAGINATION_LIMIT");
   };
@@ -66,7 +77,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
     stage="ACCOUNT_SUBDOMAIN";
     if((await get(acct+"/workers/subdomain"))?.subdomain!==SUBDOMAIN) throw Error("WRONG_SUBDOMAIN");
     stage="ZONE_READ";
-    const zones=await list("/zones","account.id="+account+"&");
+    const zones=await list("/zones",{limit:50,filter:"account.id="+account+"&"});
     if(zones.length!==zonesExpected.length||new Set(zones.map(z=>z?.id)).size!==zones.length||
        zones.some(z=>!zonesExpected.includes(z?.id)||z.account?.id!==account)) throw Error("ZONE_SCOPE_INCOMPLETE");
     stage="WORKERS_ROUTES_READ";
@@ -76,14 +87,17 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
         (r.script!=null&&typeof r.script!=="string")||r.script===NAME)) throw Error("WORKER_ROUTE_UNVERIFIED_OR_PRESENT");
     }
     stage="WORKER_DOMAINS_READ";
-    if((await list(acct+"/workers/domains")).some(d=>typeof d?.service!=="string"||d.service===NAME))
+    // Domains is not page-number paginated; service is a documented exact filter.
+    const domains=await get(acct+"/workers/domains?service="+NAME);
+    if(!zero(domains))
       throw Error("WORKER_DOMAIN_UNVERIFIED_OR_PRESENT");
   }
 
   const readNamed=()=>get(workers+"/"+NAME);
   const versions=()=>workers+"/"+workerId+"/versions";
   const shape=w=>w?.name===NAME&&hex.test(w.id??"")&&w.subdomain?.url===ORIGIN&&
-    w.subdomain?.enabled===true&&w.subdomain?.previews_enabled===false&&zero(w.references?.domains);
+    w.subdomain?.enabled===true&&w.subdomain?.previews_enabled===false&&
+    (w.references?.domains===undefined||zero(w.references.domains));
 
   async function verifyState(expectedVersion = null, expectedDeployment = null) {
     const a=await readNamed(), b=await get(workers+"/"+workerId);
