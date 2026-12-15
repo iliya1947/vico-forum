@@ -31,8 +31,12 @@ function harness(o={}){
     if(p.endsWith("/workers/subdomain")){if(o.timeout)throw new DOMException("fixture","TimeoutError");return json({subdomain:o.wrongAccount?"other":"iliya1947a"});}
     if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");return page(o.droppedZone?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
-    if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");if(o.domainReply)return o.domainReply();return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
+    if(p.endsWith("/workers/domains")){
+      if(u.search===""){if(o.domainEvidence)return o.domainEvidence();return page([]);}
+      assert.equal(u.search,"?service=vico-forum");if(o.domainReply)return o.domainReply();return json(o.hasDomain?[{service:"vico-forum"}]:[]);
+    }
     if(p.endsWith("/workers/workers")&&method==="GET"){
+      if(o.workerEvidence)return o.workerEvidence();
       if(o.workerPage2){
         const pageNumber=Number(u.searchParams.get("page"));
         return page(pageNumber===1?Array.from({length:100},(_,i)=>({id:String(i),name:"other-"+i})):[{id:worker,name:"vico-forum"}],
@@ -206,7 +210,32 @@ test("unexpected domain error field reports independent shapes and stays read-on
     assert.equal(await h.run(),false);
     assert.ok(h.calls.every(c=>c.method==="GET"));
     assert.match(h.reports[0],/stage=WORKER_DOMAINS_READ result=hold/);
-    assert.equal(h.reports[1],"FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=ERRORS_NOT_ARRAY pagination="+pagination+" errors_shape="+errorsShape+" result_shape="+resultShape);
+    const log=h.reports.at(-1);
+    const count = fields.result_info?.count === undefined ? "MISSING" : "MATCH";
+    const scope = errorsShape==="NULL" ? " scoped_count_vs_rows="+count : "";
+    assert.equal(log,"FIRST_PUBLIC_WORKER_DOMAINS http=200 cf_codes=none envelope=ERRORS_NOT_ARRAY pagination="+pagination+scope+" errors_shape="+errorsShape+" result_shape="+resultShape);
     assert.doesNotMatch(h.reports.join("\n"),/PRIVATE/);
   }
+});
+
+test("null Domains HOLD observes both inventories independently without adopting either as PASS",async()=>{
+  const domainReply=()=>Response.json({success:true,errors:null,result:[],result_info:{count:0}});
+  const h=harness({verify:true,domainReply,domainEvidence:()=>{throw Error("PRIVATE_DOMAINS");},
+    workerEvidence:()=>Response.json({success:true,errors:null,result:[{id:"PRIVATE_WORKER_ID",name:"vico-forum",message:"PRIVATE_MESSAGE"}],
+      result_info:{page:1,count:1,total_count:2,total_pages:2}})});
+  assert.equal(await h.run(),false);
+  assert.ok(h.calls.every(c=>c.method==="GET"));
+  assert.equal(h.calls.filter(c=>c.p.endsWith("/workers/domains")).length,2);
+  assert.deepEqual(h.calls.filter(c=>c.p.endsWith("/workers/workers")).map(c=>c.q),["?page=1&per_page=100"]);
+  assert.match(h.reports[0],/stage=WORKER_DOMAINS_READ result=hold/);
+  assert.match(h.reports[1],/endpoint=DOMAINS_UNFILTERED outcome=TRANSPORT_FAILURE$/);
+  assert.match(h.reports[2],/endpoint=WORKERS_FIRST_PAGE http=200 outcome=OBSERVED errors_shape=NULL result_shape=NONEMPTY_ARRAY page=FIRST count_vs_rows=MATCH total_vs_rows=MORE pages=MULTIPLE target=OBSERVED$/);
+  assert.equal(h.reports[3],"FIRST_PUBLIC_WORKER_INVENTORY endpoint=HYPERDRIVE_BINDINGS outcome=VERIFIED");
+  assert.doesNotMatch(h.reports.join("\n"),/PRIVATE|vico-forum|verify-only-passed/);
+  const p=harness({domainReply});
+  assert.equal(await p.run(),false);
+  assert.ok(p.calls.every(c=>c.method==="GET"));
+  assert.equal(p.calls.filter(c=>c.p.endsWith("/workers/domains")).length,1);
+  assert.equal(p.calls.some(c=>c.p.endsWith("/workers/workers")),false);
+  assert.doesNotMatch(p.reports.join("\n"),/FIRST_PUBLIC_WORKER_INVENTORY/);
 });
