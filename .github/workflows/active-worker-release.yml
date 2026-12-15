@@ -20,6 +20,10 @@ on:
         description: Exact version UUID currently serving normal traffic at 100 percent
         type: string
         required: true
+      held_version_id:
+        description: For stage only, exact existing candidate at 0 percent to replace; otherwise blank
+        type: string
+        required: false
       candidate_version_id:
         description: Exact staged candidate UUID for promote only
         type: string
@@ -29,7 +33,7 @@ on:
         type: string
         required: false
       confirmation:
-        description: Blank for discover; otherwise enter stage-active-vico-forum or promote-active-vico-forum
+        description: Blank for discover; stage-active-vico-forum, replace-held-vico-forum, or promote-active-vico-forum
         type: string
         required: false
 
@@ -42,6 +46,7 @@ env:
   EXPECTED_SHA: ${{ inputs.expected_sha }}
   EXPECTED_DEPLOYMENT_ID: ${{ inputs.expected_deployment_id }}
   BASELINE_VERSION_ID: ${{ inputs.baseline_version_id }}
+  HELD_VERSION_ID: ${{ inputs.held_version_id }}
   CANDIDATE_VERSION_ID: ${{ inputs.candidate_version_id }}
   OVERRIDE_ATTESTATION: ${{ inputs.override_attestation }}
   RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
@@ -107,7 +112,12 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           case "$RELEASE_MODE" in
-            stage) test "$RELEASE_CONFIRMATION" = stage-active-vico-forum ;;
+            stage)
+              if [[ -z "$HELD_VERSION_ID" ]]; then
+                test "$RELEASE_CONFIRMATION" = stage-active-vico-forum
+              else
+                test "$RELEASE_CONFIRMATION" = replace-held-vico-forum
+              fi ;;
             promote) test "$RELEASE_CONFIRMATION" = promote-active-vico-forum ;;
             *) exit 1 ;;
           esac
