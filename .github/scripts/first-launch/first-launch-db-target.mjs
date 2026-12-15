@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-export const FIRST_LAUNCH_NEON_SHA256='bbbcfcd52cbd9a72499db5429085e4e496965be250cf2be120cc40a27de58598';
+export const FIRST_LAUNCH_NEON_SHA256='a455e541393ebb7155d7b6a55e730eda23eb34f3f56b48eedf432d1bbc1e38a6';
 export const hostDigest=name=>createHash('sha256').update(name).digest('hex');
 export function assertFirstLaunchDbTarget(raw, expectedHostSha256=FIRST_LAUNCH_NEON_SHA256) {
   const nope=()=>{throw Error('PRODUCTION_DB_TARGET_NOT_VERIFIED');};
