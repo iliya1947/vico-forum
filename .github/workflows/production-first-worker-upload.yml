@@ -83,7 +83,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version-file: .node-version
-      - name: Confirm bindings and close Version URLs only for explicitly approved public launch
+      - name: Verify protected auth inputs, bindings and closed routes
         id: read
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -91,6 +91,10 @@ jobs:
           DB_PREFLIGHT_RUN: ${{ needs.verify-db.outputs.run_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: node .github/scripts/first-launch/preflight-cf-job.mjs
 
   reserve:
