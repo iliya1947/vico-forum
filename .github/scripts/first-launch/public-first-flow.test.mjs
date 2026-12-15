@@ -9,6 +9,7 @@ import { verifyPublicForum } from "./publish-first-version.mjs";
 const account="a".repeat(32),worker="b".repeat(32),zone="c".repeat(32),sha="1".repeat(40);
 const version="7c6ae832-ab20-4496-9364-9f106b2cbc5f", deployment="288e44ce-ef8f-4f0a-b591-2bf4116c2098";
 const host="https://vico-forum.iliya1947a.workers.dev";
+const obs={enabled:true,head_sampling_rate:1,redact_query_string:true};
 const moduleCode="export default {fetch(){return new Response('fixture')}};";
 const proof=[{name:"index.js",type:"application/javascript+module",bytes:Buffer.byteLength(moduleCode),
   sha256:createHash("sha256").update(moduleCode).digest("hex")}];
@@ -27,7 +28,7 @@ function harness(o={}){
     const u=new URL(raw), p=u.pathname.replace("/client/v4","");
     const b=typeof body==="string"?JSON.parse(body):undefined;
     calls.push({method,p,q:u.search,b});
-    if(p.endsWith("/workers/subdomain"))return json({subdomain:o.wrongAccount?"other":"iliya1947a"});
+    if(p.endsWith("/workers/subdomain")){if(o.timeout)throw new DOMException("fixture","TimeoutError");return json({subdomain:o.wrongAccount?"other":"iliya1947a"});}
     if(p==="/zones"){assert.equal(u.searchParams.get("per_page"),"50");return page(o.droppedZone?[]:[{id:zone,account:{id:account}}],50,o.badMetadata?{total_count:2}:{});}
     if(p.endsWith("/workers/routes"))return o.denied?new Response("",{status:403}):json(o.hasRoute?[{script:"vico-forum",pattern:"example.org/*"}]:[]);
     if(p.endsWith("/workers/domains")){assert.equal(u.search,"?service=vico-forum");return json(o.hasDomain?[{service:"vico-forum"}]:[]);}
@@ -40,8 +41,8 @@ function harness(o={}){
       return page(o.exists?[{name:"vico-forum",id:worker}]:[]);
     }
     if(p.endsWith("/workers/workers")&&method==="POST"){
-      assert.deepEqual(b,{name:"vico-forum",subdomain:{enabled:true,previews_enabled:false}});
-      w={id:worker,name:"vico-forum",deployed_on:null,subdomain:{url:host,...b.subdomain},references:{domains:[]}};
+      assert.deepEqual(b,{name:"vico-forum",observability:obs,subdomain:{enabled:true,previews_enabled:false}});
+      w={id:worker,name:"vico-forum",deployed_on:null,observability:o.badObservability?{...obs,redact_query_string:false}:obs,subdomain:{url:host,...b.subdomain},references:{domains:[]}};
       if(o.unknownCreate)throw Error("SYNTHETIC");
       return json(w);
     }
@@ -50,7 +51,12 @@ function harness(o={}){
     if(p.endsWith("/versions")&&method==="GET")return page(v?[v]:o.alreadyVersion?[{id:version}]:[]);
     if(p.endsWith("/assets-upload-session")){
       assert.deepEqual(b,{manifest:{"/fixture.js":{hash:"f".repeat(32),size:1}}});
-      return json({jwt:"SYNTHETIC_ASSET_JWT",buckets:[]});
+      return o.singleAsset?json({jwt:"synthetic."+Buffer.from(JSON.stringify({wrangler_single_asset_uploads:true})).toString("base64url")+".fixture",buckets:[["f".repeat(32)]]}):
+        json({jwt:"SYNTHETIC_ASSET_JWT",buckets:[]});
+    }
+    if(p.endsWith("/workers/assets/upload/"+"f".repeat(32))){
+      assert.equal(method,"POST");assert.equal(u.search,"");assert.ok(Buffer.isBuffer(body));assert.equal(body.toString(),"A");
+      return Response.json({success:true,result:{jwt:"SYNTHETIC_ASSET_JWT"}},{status:201});
     }
     if(p.endsWith("/"+worker+"/versions")&&method==="POST"){
       assert.equal(u.search,"?deploy=false");
@@ -73,7 +79,7 @@ function harness(o={}){
   };
   const flow=publicFirstFlow({account,token:"SYNTHETIC_TOKEN",expectedZones:zone,request,sha,googleClientId:"SYNTHETIC_CLIENT",envMode:o.verify?"verify":"publish",
     readMain:async()=>{if(o.mainUnavailable)throw Error("SYNTHETIC"); return ++mainReads===(o.driftAt??-1)||o.driftAfterReadback&&inspectedVersion?"2".repeat(40):sha;},
-    checkBindings:async()=>!o.badBinding,smoke:async()=>{smokeCalls++;return !o.badSmoke;},report:s=>reports.push(s)});
+    observability:obs,checkBindings:async()=>!o.badBinding,smoke:async()=>{smokeCalls++;return !o.badSmoke;},report:s=>reports.push(s)});
   const run=()=>flow.run({proof,hyperdrive,upload:({workerId,assertState})=>createUploader({account,fetchImpl:request,
     readMain:async()=>sha,apiToken:"SYNTHETIC_TOKEN",expectedSha:sha,hashAsset:async()=>"f".repeat(32),
     artifact:{sha,manifest:simulatedFiles,metadata:{main_module:"index.js",keep_bindings:["secret_text","secret_key"],
@@ -145,4 +151,18 @@ test("manual verify-only ignores a supplied upload, reads inventory and makes ze
   assert.ok(h.calls.some(c=>c.p.endsWith("/workers/workers")));
   assert.ok(h.calls.every(c=>c.method==="GET"));
   assert.deepEqual(h.reports,["FIRST_PUBLIC_WORKER result=verify-only-passed"]);
+});
+
+test("first launch supports Wrangler single-asset raw bytes without calling bulk upload",async()=>{
+  const h=harness({singleAsset:true});assert.equal(await h.run(),true);
+  assert.equal(posts(h).filter(c=>c.p.includes("/workers/assets/upload/")).length,1);
+  assert.equal(posts(h).some(c=>c.p.endsWith("/workers/assets/upload")),false);
+});
+test("observability mismatch after create holds before any asset or version write",async()=>{
+  const h=harness({badObservability:true});assert.equal(await h.run(),false);assert.equal(posts(h).length,1);
+  assert.match(h.reports[0],/stage=VERIFY_EMPTY_WORKER result=hold/);
+});
+test("transport timeout is reported without provider details or retry",async()=>{
+  const h=harness({timeout:true});assert.equal(await h.run(),false);assert.equal(h.calls.length,1);
+  assert.match(h.reports[0],/stage=ACCOUNT_SUBDOMAIN_TIMEOUT result=hold action=readback-no-retry/);
 });

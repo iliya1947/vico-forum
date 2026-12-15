@@ -1,4 +1,5 @@
 import { assertVersionModules } from "./cloudflare-readback.mjs";
+import { firstPublicationObservability } from "./first-launch-metadata.mjs";
 import { assertExactVersionHyperdrive } from "./public-route-guard.mjs";
 
 const NAME = "vico-forum";
@@ -17,7 +18,7 @@ export async function readPublicationMain(get) {
 }
 
 export function publicFirstFlow({ account, token, expectedZones, request = fetch, readMain,
-  checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log }) {
+  checkBindings, smoke, sha, googleClientId, envMode = "verify", report = console.log, observability }) {
   if (!hex.test(account ?? "") || typeof token !== "string" || !token.trim() || /[\r\n]/.test(token) ||
       !/^[a-f0-9]{40}$/.test(sha ?? "") || !["verify","publish"].includes(envMode) ||
       typeof readMain !== "function" || typeof checkBindings !== "function" ||
@@ -26,6 +27,8 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   if (zonesExpected.some(z => !hex.test(z)) || new Set(zonesExpected).size !== zonesExpected.length)
     throw Error("EXPECTED_ZONE_INVENTORY_REQUIRED");
 
+  const obs = envMode==="publish" ? firstPublicationObservability({observability}) : null;
+  const observable = w=>obs===null||Object.entries(obs).every(([key,value])=>w?.observability?.[key]===value);
   const root = "https://api.cloudflare.com/client/v4";
   const acct = "/accounts/" + account;
   const workers = acct + "/workers/workers";
@@ -36,10 +39,15 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
   let wrote = false, used = false;
   async function call(path, payload) {
     if (payload !== undefined) wrote = true;
-    const r = await request(root + path, { method: payload === undefined ? "GET" : "POST",
+    let r;
+    try { r = await request(root + path, { method: payload === undefined ? "GET" : "POST",
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       ...(payload === undefined ? {} : { body: JSON.stringify(payload) }),
       redirect: "error", signal: AbortSignal.timeout(15000) });
+    } catch (e) {
+      if (e?.name === "TimeoutError") stage += "_TIMEOUT";
+      throw Error("CF_TRANSPORT_UNVERIFIED");
+    }
     if (!r.ok) {
       if (r.status === 401 || r.status === 403) stage += "_ACCESS_DENIED";
       throw Error("CF_READ_OR_RECEIPT_UNVERIFIED");
@@ -108,7 +116,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
 
   async function verifyState(expectedVersion = null, expectedDeployment = null) {
     const a=await readNamed(), b=await get(workers+"/"+workerId);
-    if(!shape(a)||!shape(b)||a.id!==workerId||b.id!==workerId||a.deployed_on!==b.deployed_on||
+    if(!shape(a)||!shape(b)||!observable(a)||!observable(b)||a.id!==workerId||b.id!==workerId||a.deployed_on!==b.deployed_on||
        (expectedDeployment===null ? b.deployed_on!==null : !Number.isFinite(Date.parse(b.deployed_on))))
       throw Error("WORKER_ID_FLAGS_OR_TRAFFIC_NOT_VERIFIED");
     const ids=await list(versions());
@@ -156,7 +164,7 @@ export function publicFirstFlow({ account, token, expectedZones, request = fetch
       stage="GITHUB_PRE_CREATE";
       await requireMain();
       stage="CREATE_EMPTY_WORKER";
-      const created=(await call(workers,{name:NAME,subdomain:{enabled:true,previews_enabled:false}})).result;
+      const created=(await call(workers,{name:NAME,observability:obs,subdomain:{enabled:true,previews_enabled:false}})).result;
       if(!shape(created)||created.deployed_on!==null) throw Error("CREATE_RECEIPT_UNKNOWN");
       workerId=created.id;
 
