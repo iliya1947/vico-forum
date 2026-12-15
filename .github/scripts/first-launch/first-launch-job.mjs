@@ -7,7 +7,8 @@ import {snapshotViteAssets} from './vite-static-snapshot.mjs';
 import {createUploader} from './combined-uploader.mjs';
 import {makeFirstLaunchMetadata,firstLaunchAssetManifest} from './first-launch-metadata.mjs';
 import {preflightCloudflare} from './first-launch-cloudflare-preflight.mjs';
-import {publishFirstVersion, verifyPublicForum} from './publish-first-version.mjs';
+import {publishFirstVersion, verifyPublicForum, assertActiveDeployment} from './publish-first-version.mjs';
+import {assertExactVersionHyperdrive,openAndSmoke} from './public-route-guard.mjs';
 import {assertVersionModules} from './cloudflare-readback.mjs';
 
 const SHA=/^[a-f\d]{40}$/;
@@ -89,6 +90,7 @@ if(process.argv[3]==='--local-only'){
     const envelope=await response.json();
     if(envelope.success!==true)fail('FULL_VERSION_READBACK_NOT_AVAILABLE');
     assertVersionModules(envelope.result,result.id,dry.proof);
+    assertExactVersionHyperdrive(envelope.result,dry.metadata.bindings.filter(x=>x.type==='hyperdrive'));
   } catch {
     console.log(JSON.stringify({status:'HOLD_VERIFY_EXISTING_VERSION_DO_NOT_RETRY',id:result.id,sha}));
     fail('VERIFY_EXISTING_VERSION_WITHOUT_REUPLOAD');
@@ -104,25 +106,31 @@ if(process.argv[3]==='--local-only'){
         priorDeploymentId:result.priorDeploymentId,priorVersionId:result.priorVersionId,versionId:result.id});
       promotionArmed=false;
       console.log(JSON.stringify({status:'PUBLIC_DEPLOYMENT_CONFIRMED',sha,id:result.id,deployment}));
-      if(await readMain()!==sha)fail('MAIN_MOVED_BEFORE_PUBLIC_ROUTE');
       const subdomainUrl='https://api.cloudflare.com'+base+'/subdomain';
       const headers={authorization:'Bearer '+e.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'};
       const readRoute=async()=>{
         const reply=await fetchCf(subdomainUrl,{method:'GET',headers});
         const data=reply.ok&&await reply.json();
-        if(data?.success!==true||data.result?.previews_enabled!==false)fail('VERSION_URL_READBACK_UNVERIFIED');
+        if(data?.success!==true||data.result?.previews_enabled!==false||typeof data.result?.enabled!=='boolean')
+          fail('VERSION_URL_READBACK_UNVERIFIED');
         return data.result.enabled;
       };
-      if(await readRoute()!==false)fail('PRIMARY_ROUTE_NOT_CLOSED_BEFORE_ACTIVATION');
-      publicRouteArmed=true;
-      try {
-        const response=await fetchCf(subdomainUrl,{method:'POST',headers,body:JSON.stringify({enabled:true,previews_enabled:false})});
-        const data=response.ok&&await response.json();
-        if(data?.success!==true||data.result?.enabled!==true||data.result?.previews_enabled!==false)
-          fail('VERIFY_EXISTING_ROUTE_DO_NOT_RETRY');
-      } finally { publicRouteArmed=false; }
-      if(await readRoute()!==true)fail('PRIMARY_ROUTE_READBACK_UNVERIFIED');
-      await verifyPublicForum({fetchImpl:fetch});
+      await openAndSmoke({
+        assertCurrentMain:async()=>{if(await readMain()!==sha)fail('MAIN_MOVED_BEFORE_PUBLIC_ROUTE');},
+        assertActive:()=>assertActiveDeployment({account,token:e.CLOUDFLARE_API_TOKEN,fetchImpl:fetchCf,
+          deploymentId:deployment,versionId:result.id}),
+        readRoute,
+        setRoute:async(enabled)=>{
+          publicRouteArmed=true;
+          try {
+            const response=await fetchCf(subdomainUrl,{method:'POST',headers,body:JSON.stringify({enabled,previews_enabled:false})});
+            const data=response.ok&&await response.json();
+            if(data?.success!==true||data.result?.enabled!==enabled||data.result?.previews_enabled!==false)
+              fail('PUBLIC_ROUTE_WRITE_RECEIPT_UNVERIFIED');
+          } finally {publicRouteArmed=false;}
+        },
+        smoke:()=>verifyPublicForum({fetchImpl:fetch}),
+      });
       console.log(JSON.stringify({status:'PUBLIC_HTTPS_VERIFIED',sha,id:result.id,url:fixedUrl+'/'}));
     } catch(error) {
       promotionArmed=false;
