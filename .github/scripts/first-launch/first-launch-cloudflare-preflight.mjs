@@ -12,21 +12,32 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
     new Set(bindings.map(x=>x.id)).size!==2) throw Error("CLOUDFLARE_PREFLIGHT_INPUT_INVALID");
   const api="https://api.cloudflare.com/client/v4/accounts/"+account;
   const allowed=new Set(["/workers/scripts/"+worker+"/subdomain",...bindings.map(x=>"/hyperdrive/configs/"+x.id)]);
-  const read=async path=>{
+  const read=async (path,label)=>{
     if(!allowed.has(path))throw Error("CLOUDFLARE_PREFLIGHT_PATH_REJECTED");
-    const r=await fetchImpl(api+path,{method:"GET",redirect:"error",signal:AbortSignal.timeout(12000),headers:{Authorization:"Bearer "+token}});
-    if(!r.ok)throw Error(path.startsWith("/hyperdrive/")?"HYPERDRIVE_READ_NOT_AUTHORIZED_OR_UNAVAILABLE":"VERSION_URL_STATE_UNAVAILABLE");
-    const x=await r.json();
-    if(x?.success!==true||!x.result||typeof x.result!=="object")throw Error("CLOUDFLARE_PREFLIGHT_INVALID_RESPONSE");
+    let r;
+    try{
+      r=await fetchImpl(api+path,{method:"GET",redirect:"error",signal:AbortSignal.timeout(12000),headers:{Authorization:"Bearer "+token}});
+    }catch(e){
+      throw Error(label+"_READ_"+(e?.name==="TimeoutError"?"TIMEOUT":"NETWORK_ERROR"));
+    }
+    const x=await r.json().catch(()=>null);
+    if(!r.ok||x?.success!==true||!x.result||typeof x.result!=="object"){
+      const http=Number.isInteger(r.status)&&r.status>=100&&r.status<=599?String(r.status):"UNKNOWN";
+      const codes=Array.isArray(x?.errors)?x.errors.slice(0,8).map(err=>err?.code).filter(code=>Number.isInteger(code)&&code>0&&code<=999999):[];
+      throw Error(label+"_READ_FAILED_HTTP_"+http+(codes.length?"_CF_"+codes.join("_"):""));
+    }
     return x.result;
   };
   const subdomain="/workers/scripts/"+worker+"/subdomain";
-  let state=await read(subdomain);
+  let state=await read(subdomain,"VERSION_URL");
   if(allowDisableVersionUrls&&!publicLaunch)throw Error("UNAUTHORIZED_VERSION_URL_CHANGE");
   if(publicLaunch&&state.enabled!==true)throw Error("PRIMARY_HTTPS_ROUTE_NOT_ENABLED");
   if(state.previews_enabled!==false&&!allowDisableVersionUrls)throw Error("VERSION_URL_NOT_CONFIRMED_DISABLED");
-  for(const b of bindings){
-    const cfg=await read("/hyperdrive/configs/"+b.id),o=cfg.origin;
+  const results=await Promise.allSettled(bindings.map(b=>read("/hyperdrive/configs/"+b.id,b.name)));
+  const failures=results.filter(x=>x.status==="rejected");
+  if(failures.length)throw Error(failures.map(x=>x.reason.message).join("; "));
+  for(const [index,b] of bindings.entries()){
+    const cfg=results[index].value,o=cfg.origin;
     if(cfg.id!==b.id||!o||!isoHost.test(o.host??"")||hostDigest(directHost(o.host))!==expectedHostSha256||o.database!=="vico_forum"||o.user!==roles[b.name]||
        !["postgres","postgresql"].includes(o.scheme)||(o.port!=null&&o.port!==5432)||o.service_id)
       throw Error("HYPERDRIVE_WRONG_ORIGIN_OR_ROLE_"+b.name);
@@ -47,7 +58,7 @@ export async function preflightCloudflare({account,token,expectedHostSha256=FIRS
     }catch{throw Error("VERSION_URL_UPDATE_RESULT_UNVERIFIED_DO_NOT_RETRY");}
     if(receipt?.success!==true||receipt.result?.enabled!==true||receipt.result?.previews_enabled!==false)
       throw Error("VERSION_URL_UPDATE_NOT_CONFIRMED");
-    state=await read(subdomain);
+    state=await read(subdomain,"VERSION_URL");
     if(state.enabled!==true||state.previews_enabled!==false)throw Error("VERSION_URL_READBACK_NOT_CONFIRMED");
     changedVersionUrls=true;
   }
