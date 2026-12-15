@@ -149,7 +149,7 @@ jobs:
           umask 077
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $SOURCE_SHA"
-          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+          EXPECTED_SHA="$SOURCE_SHA" node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
       - name: Atomically reserve one continuation; preserve the original marker
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -197,7 +197,7 @@ jobs:
           umask 077
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           pnpm exec wrangler versions upload --strict --config build/server/wrangler.json --name vico-forum --dry-run --outfile "$RUNNER_TEMP/first-version.multipart" --message "Stage 6 exact $SOURCE_SHA"
-          node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
+          EXPECTED_SHA="$SOURCE_SHA" node .github/scripts/first-launch/first-launch-job.mjs "$RUNNER_TEMP/first-version.multipart" --local-only
       - name: Upload only the reserved version and publish only after exact readback
         env:
           GITHUB_TOKEN: ${{ github.token }}
