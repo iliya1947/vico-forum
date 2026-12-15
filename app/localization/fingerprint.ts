@@ -1,26 +1,24 @@
-import type { UiMessageDescriptor, UiMessageSource } from "./catalog";
+import { canonicalEnglishCatalog, type UiMessageDescriptor } from "./catalog";
+import { reviewedCommonFingerprints } from "./manual-fingerprints";
+import { computeSourceFingerprint } from "./fingerprint-computation";
+import { codeOwnedTranslationIdentities } from "./generated/code-owned-identities";
 
-export async function sha256Text(value: string): Promise<string> {
-  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(bytes)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+export { sha256Text } from "./fingerprint-computation";
 
 export async function sourceFingerprint(descriptor: UiMessageDescriptor): Promise<string> {
-  const semantics = JSON.stringify({
-    source: canonicalSource(descriptor.source),
-    description: descriptor.description,
-    placeholders: [...descriptor.placeholders].sort(),
-    messageKind: descriptor.messageKind,
-    protectedTerms: [...descriptor.protectedTerms].sort(),
-  });
-  return sha256Text(semantics);
-}
-
-function canonicalSource(source: UiMessageSource): UiMessageSource {
-  if (typeof source === "string") return source;
-  return Object.fromEntries(Object.entries(source).sort(([left], [right]) => deterministicCompare(left, right)));
-}
-
-function deterministicCompare(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
+  const { namespace, key } = descriptor;
+  if (Object.hasOwn(canonicalEnglishCatalog, namespace)) {
+    const catalog = canonicalEnglishCatalog[namespace as keyof typeof canonicalEnglishCatalog] as Readonly<Record<string, UiMessageDescriptor>>;
+    const table = codeOwnedTranslationIdentities.fingerprints[namespace];
+    // The precomputed value belongs to the code-owned object, not an arbitrary
+    // descriptor with the same locale, namespace, or key.
+    if (Object.hasOwn(catalog, key) && catalog[key] === descriptor) {
+      if (table && Object.hasOwn(table, key)) return table[key]!;
+      // The build emits overrides for every common key whose canonical digest
+      // differs from the reviewed literal, including newly added canonical keys.
+      const reviewed = reviewedCommonFingerprints as Readonly<Record<string, string>>;
+      if (namespace === "common" && Object.hasOwn(reviewed, key)) return reviewed[key]!;
+    }
+  }
+  return computeSourceFingerprint(descriptor);
 }

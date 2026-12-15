@@ -1,5 +1,7 @@
 import { canonicalEnglishCatalog, type UiMessageDescriptor } from "./catalog";
 import { sha256Text, sourceFingerprint } from "./fingerprint";
+import { codeOwnedTranslationIdentities } from "./generated/code-owned-identities";
+import { computeCodeOwnedBundleInputs, deterministicCompare } from "./code-owned-identity-computation";
 import { manualTranslationPacks } from "./manual-packs";
 import { IntlLocaleRulesProvider, type LocaleRulesProvider } from "./locale-rules";
 import {
@@ -166,23 +168,13 @@ export async function codeOwnedBundleInputs(
   packs: Readonly<Record<string, TranslationPack>> = manualTranslationPacks,
 ): Promise<string> {
   assertBundleScope(locale, namespace);
+  if (packs === manualTranslationPacks && Object.hasOwn(codeOwnedTranslationIdentities.bundleInputs, locale)) {
+    const identities = codeOwnedTranslationIdentities.bundleInputs[locale];
+    if (identities && Object.hasOwn(identities, namespace)) return identities[namespace]!;
+  }
   const descriptors = [...descriptorMap(namespace).values()]
     .sort((left, right) => deterministicCompare(left.key, right.key));
-  const localMessages = packs[locale]?.[namespace] ?? {};
-  const canonical = await Promise.all(descriptors.map(async (descriptor) => [
-    descriptor.key,
-    await sourceFingerprint(descriptor),
-  ]));
-  const local = Object.entries(localMessages)
-    .sort(([left], [right]) => deterministicCompare(left, right))
-    .map(([key, translation]) => [
-      key,
-      translation.sourceFingerprint,
-      typeof translation.value === "string"
-        ? translation.value
-        : Object.fromEntries(Object.entries(translation.value).sort(([left], [right]) => deterministicCompare(left, right))),
-    ]);
-  return sha256Text(JSON.stringify({ format: "vico-ui-code-inputs-v1", canonical, local }));
+  return computeCodeOwnedBundleInputs(descriptors, packs[locale]?.[namespace] ?? {}, sourceFingerprint);
 }
 
 export function bundleCacheIdentity(locale: string, namespace: string, bundleVersion: string): string {
@@ -218,13 +210,4 @@ function descriptorMap(namespace: string): Map<string, UiMessageDescriptor> {
 
 function assertBundleVersion(bundleVersion: string): void {
   if (!SHA256_HEX.test(bundleVersion)) throw new CompiledBundleValidationError("bundle version must be a lowercase SHA-256 hex digest");
-}
-
-function deterministicCompare(left: string, right: string): number {
-  const leftBytes = new TextEncoder().encode(left);
-  const rightBytes = new TextEncoder().encode(right);
-  for (let index = 0; index < Math.min(leftBytes.length, rightBytes.length); index++) {
-    if (leftBytes[index] !== rightBytes[index]) return leftBytes[index]! - rightBytes[index]!;
-  }
-  return leftBytes.length - rightBytes.length;
 }
