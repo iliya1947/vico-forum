@@ -1,7 +1,7 @@
 import { startTransition, StrictMode } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
-import { isDocumentCatalogLocale, registerDocumentCatalog } from "./localization/document-catalog-wire";
+import { parseDocumentCatalogMeta, registerDocumentCatalog } from "./localization/document-catalog-wire";
 
 const loaders = {
   en: () => import("./localization/generated/document-catalog-en"),
@@ -10,14 +10,14 @@ const loaders = {
 };
 
 async function prepareDocumentCatalogs(): Promise<void> {
-  const value = document.querySelector<HTMLMetaElement>('meta[name="vico-document-catalogs"]')?.content;
-  if (!value) return;
-  const locales = value.split(",");
-  if (locales.length > 3 || new Set(locales).size !== locales.length || !locales.every(isDocumentCatalogLocale)) {
-    throw new Error("Invalid document catalog manifest");
-  }
-  await Promise.all(locales.map(async locale => {
+  const marker = document.querySelector<HTMLMetaElement>('meta[name="vico-document-catalogs"]');
+  if (!marker) return;
+  const references = parseDocumentCatalogMeta(marker.content);
+  await Promise.all(references.map(async ([locale, version]) => {
     const { documentCatalog } = await loaders[locale]();
+    if (documentCatalog.bundleVersion !== version) {
+      throw new Error("Document translation catalog identity mismatch");
+    }
     registerDocumentCatalog(locale, documentCatalog);
   }));
 }

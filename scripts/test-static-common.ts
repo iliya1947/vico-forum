@@ -7,7 +7,7 @@ import { sourceFingerprint } from "../app/localization/fingerprint";
 import { DatabaseManualTranslationSource } from "../app/localization/persistent-sources";
 import { PersistentBundleIntegrityError, verifyPersistedCompiledBundle } from "../db/ui-translation-bundle-store";
 import { manualTranslationPacks } from "../app/localization/manual-packs";
-import { documentCatalogMetaValue, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
+import { documentCatalogMetaValue, parseDocumentCatalogMeta, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
 import { prepareDocumentCatalogs } from "../app/localization/document-catalog-prepare.server";
 import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { createTranslationRuntime } from "../app/localization/runtime";
@@ -163,7 +163,11 @@ for (const language of ["en", "ru", "he"]) {
     const snapshot = await loader().load(lc(language), ["common"]);
     const compact = prepareDocumentCatalogs(snapshot);
     assert.ok(compact.documentCatalogs?.en);
-    assert.equal(documentCatalogMetaValue(compact), language === "en" ? "en" : `en,${language}`);
+    const expected = Object.entries(compact.documentCatalogs ?? {}).sort(([a], [b]) => a.localeCompare(b));
+    assert.deepEqual(expected.map(([locale]) => locale), language === "en" ? ["en"] : ["en", language]);
+    const meta = documentCatalogMetaValue(compact);
+    assert.ok(meta);
+    assert.deepEqual(parseDocumentCatalogMeta(meta), expected);
     assert.equal(compact.resourcesByLocale.en?.common, undefined);
     assert.ok(JSON.stringify(compact).length < JSON.stringify(snapshot).length / 10);
     const hydrated = JSON.parse(JSON.stringify(compact)) as typeof compact;
@@ -189,4 +193,14 @@ test("dynamic catalog versions stay inline and unrecognizable references fail cl
   assert.deepEqual(restoreDocumentCatalogs(compact), snapshot.resourcesByLocale);
   assert.throws(() => restoreDocumentCatalogs({ ...compact, documentCatalogs: { en: "e".repeat(64) } }),
     /catalog identity mismatch/);
+});
+
+
+test("document catalog marker rejects unknown, duplicate and malformed identities before hydration", () => {
+  const hex = "a".repeat(64);
+  for (const input of ["", "he", "he:", "ru:" + "f".repeat(63), "he:" + hex + ":extra",
+    "ja:" + hex, "he:" + hex + ",he:" + hex]) {
+    assert.throws(() => parseDocumentCatalogMeta(input), /Invalid document catalog manifest/);
+  }
+  assert.deepEqual(parseDocumentCatalogMeta("he:" + hex), [["he", hex]]);
 });

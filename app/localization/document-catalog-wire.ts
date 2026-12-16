@@ -7,6 +7,8 @@ export type DocumentTranslationSnapshot = TranslationSnapshot & {
 
 export const documentCatalogLocales = ["en", "ru", "he"] as const;
 type DocumentCatalogLocale = typeof documentCatalogLocales[number];
+type DocumentCatalogReference = readonly [DocumentCatalogLocale, string];
+const documentCatalogVersion = /^[0-9a-f]{64}$/;
 
 type ImmutableCatalog = {
   readonly locale: string;
@@ -20,7 +22,7 @@ const documentCatalogs = new Map<DocumentCatalogLocale, ImmutableCatalog>();
 
 export function registerDocumentCatalog(locale: DocumentCatalogLocale, catalog: ImmutableCatalog): void {
   const existing = documentCatalogs.get(locale);
-  if (catalog.locale !== locale || !/^[0-9a-f]{64}$/.test(catalog.bundleVersion) ||
+  if (catalog.locale !== locale || !documentCatalogVersion.test(catalog.bundleVersion) ||
       (existing && existing !== catalog)) {
     throw new Error("Invalid build-owned document catalog");
   }
@@ -78,7 +80,23 @@ export function documentCatalogMetaValue(value: unknown): string | undefined {
   if (!value || typeof value !== "object" || !("documentCatalogs" in value)) return undefined;
   const refs = value.documentCatalogs;
   if (!refs || typeof refs !== "object" || Array.isArray(refs)) return undefined;
-  const locales = Object.keys(refs);
-  if (!locales.length || !locales.every(isDocumentCatalogLocale)) return undefined;
-  return locales.sort().join(",");
+  const entries = Object.entries(refs).sort(([a], [b]) => a.localeCompare(b));
+  if (!entries.length || !entries.every(([locale, version]) => isDocumentCatalogLocale(locale) &&
+      typeof version === "string" && documentCatalogVersion.test(version))) return undefined;
+  return entries.map(([locale, version]) => `${locale}:${version}`).join(",");
+}
+
+/** Read the server's expected immutable references before starting React. */
+export function parseDocumentCatalogMeta(value: string): DocumentCatalogReference[] {
+  const references = value.split(",");
+  const seen = new Set<DocumentCatalogLocale>();
+  return references.map(reference => {
+    const [locale, version, extra] = reference.split(":");
+    if (extra !== undefined || !isDocumentCatalogLocale(locale) || seen.has(locale) ||
+        !documentCatalogVersion.test(version ?? "")) {
+      throw new Error("Invalid document catalog manifest");
+    }
+    seen.add(locale);
+    return [locale, version];
+  });
 }
