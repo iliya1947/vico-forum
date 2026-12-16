@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Outlet, redirect, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
+import { prepareDocumentCatalogs } from "../localization/document-catalog-prepare.server";
 import { commonTranslationSnapshot } from "../localization/common-snapshot.server";
 import { parseLocaleCandidate } from "../localization/locale";
 import {
   localeContext,
+  compactDocumentCatalogsContext,
   registryForRequest,
 } from "../localization/request-context";
 import { resolveExplicitLocale } from "../localization/resolver";
@@ -172,7 +174,7 @@ export async function loader(args: LocaleBoundaryArgs) {
     }
   }
   return {
-    ...snapshot,
+    ...(args.context.get(compactDocumentCatalogsContext) ? prepareDocumentCatalogs(snapshot) : snapshot),
     activeLocales,
     authUser: session
       ? {

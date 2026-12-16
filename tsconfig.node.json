@@ -139,6 +139,8 @@
     "app/localization/bundles.ts",
     "app/localization/resource-loader.ts",
     "app/localization/runtime.ts",
+    "app/localization/document-catalog-wire.ts",
+    "app/localization/generated/static-common.ts",
     "app/localization/resolver.ts",
     "app/localization/persistent-sources.ts",
     "app/localization/persistent-registry.ts",

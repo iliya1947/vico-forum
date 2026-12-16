@@ -7,6 +7,10 @@ import { sourceFingerprint } from "../app/localization/fingerprint";
 import { DatabaseManualTranslationSource } from "../app/localization/persistent-sources";
 import { PersistentBundleIntegrityError, verifyPersistedCompiledBundle } from "../db/ui-translation-bundle-store";
 import { manualTranslationPacks } from "../app/localization/manual-packs";
+import { documentCatalogMetaValue, parseDocumentCatalogMeta, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
+import { prepareDocumentCatalogs } from "../app/localization/document-catalog-prepare.server";
+import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
+import { createTranslationRuntime } from "../app/localization/runtime";
 import { readPreparedCommonBundle } from "../app/localization/prepared-common.server";
 import { TranslationResourceLoader } from "../app/localization/resource-loader";
 import { CanonicalEnglishSource, LocalTranslationSource } from "../app/localization/sources";
@@ -129,4 +133,74 @@ test("approved manual rows are still validated; stale source rows are rejected",
   const rejected = await stale.load("he", ["common"]);
   assert.deepEqual(rejected.staleKeys, ["common:skipToContent"]);
   assert.equal(rejected.resources.common, undefined);
+});
+
+test("only exact HTML documents negotiate build-matched catalog references", () => {
+  for (const locale of ["en", "he", "ru"]) {
+    for (const path of [`/${locale}`, `/${locale}/`, `/${locale}/sign-in`, `/${locale}/categories/help-solutions?mode=open`]) {
+      const url = "https://example.invalid" + path;
+      assert.equal(shouldCompactDocumentCatalogs(new Request(url, { headers: { accept: "text/html,application/xhtml+xml,*/*" } })), true);
+      assert.equal(shouldCompactDocumentCatalogs(new Request(url)), false);
+      assert.equal(shouldCompactDocumentCatalogs(new Request(url, { method: "POST", headers: { accept: "text/html" } })), false);
+    }
+  }
+  const url = "https://example.invalid/he/sign-in";
+  for (const accept of ["text/html;q=0,application/json", "*/*;q=1,text/html;q=0.000",
+    "text/html,text/html;Q=0.", "text/html;q=broken", "text/html;q=0.1254",
+    'application/json; note="in, text/html, parameter"']) {
+    assert.equal(shouldCompactDocumentCatalogs(new Request(url, { headers: { accept } })), false, accept);
+  }
+  for (const accept of ["text/html;q=0.123", "TEXT/HTML ;Q=1.000, */*;q=0.1"]) {
+    assert.equal(shouldCompactDocumentCatalogs(new Request(url, { headers: { accept } })), true, accept);
+  }
+  for (const path of ["/", "/ja/sign-in", "/he.data", "/he/_root.data", "/he/sign-in.data", "/ru/categories/help-solutions.data", "/en/admin", "/api/auth/sign-in"]) {
+    assert.equal(shouldCompactDocumentCatalogs(new Request("https://example.invalid" + path, { headers: { accept: "text/html" } })), false);
+  }
+});
+
+for (const language of ["en", "ru", "he"]) {
+  test(`document catalog wire preserves ${language} server rendering and hydration input`, async () => {
+    const snapshot = await loader().load(lc(language), ["common"]);
+    const compact = prepareDocumentCatalogs(snapshot);
+    assert.ok(compact.documentCatalogs?.en);
+    const expected = Object.entries(compact.documentCatalogs ?? {}).sort(([a], [b]) => a.localeCompare(b));
+    assert.deepEqual(expected.map(([locale]) => locale), language === "en" ? ["en"] : ["en", language]);
+    const meta = documentCatalogMetaValue(compact);
+    assert.ok(meta);
+    assert.deepEqual(parseDocumentCatalogMeta(meta), expected);
+    assert.equal(compact.resourcesByLocale.en?.common, undefined);
+    assert.ok(JSON.stringify(compact).length < JSON.stringify(snapshot).length / 10);
+    const hydrated = JSON.parse(JSON.stringify(compact)) as typeof compact;
+    assert.deepEqual(restoreDocumentCatalogs(hydrated), snapshot.resourcesByLocale);
+    const old = createTranslationRuntime(snapshot);
+    const fresh = createTranslationRuntime(hydrated);
+    for (const key of ["productName", "skipToContent", "helpSolutionsNeedsAttentionMode"]) {
+      assert.equal(fresh.t(key), old.t(key));
+    }
+    const restored = restoreDocumentCatalogs(hydrated);
+    restored.en!.common!.skipToContent = "sentinel";
+    assert.notEqual(restoreDocumentCatalogs(hydrated).en!.common!.skipToContent, "sentinel");
+  });
+}
+
+test("dynamic catalog versions stay inline and unrecognizable references fail closed", async () => {
+  const snapshot = await loader().load(lc("he"), ["common"]);
+  snapshot.bundleVersions.he!.common = "f".repeat(64);
+  snapshot.resourcesByLocale.he!.common!.skipToContent = "dynamic";
+  const compact = prepareDocumentCatalogs(snapshot);
+  assert.equal(compact.documentCatalogs?.he, undefined);
+  assert.equal(compact.resourcesByLocale.he?.common?.skipToContent, "dynamic");
+  assert.deepEqual(restoreDocumentCatalogs(compact), snapshot.resourcesByLocale);
+  assert.throws(() => restoreDocumentCatalogs({ ...compact, documentCatalogs: { en: "e".repeat(64) } }),
+    /catalog identity mismatch/);
+});
+
+
+test("document catalog marker rejects unknown, duplicate and malformed identities before hydration", () => {
+  const hex = "a".repeat(64);
+  for (const input of ["", "he", "he:", "ru:" + "f".repeat(63), "he:" + hex + ":extra",
+    "ja:" + hex, "he:" + hex + ",he:" + hex]) {
+    assert.throws(() => parseDocumentCatalogMeta(input), /Invalid document catalog manifest/);
+  }
+  assert.deepEqual(parseDocumentCatalogMeta("he:" + hex), [["he", hex]]);
 });
