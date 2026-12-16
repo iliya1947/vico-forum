@@ -144,6 +144,15 @@ test("only exact HTML documents negotiate build-matched catalog references", () 
       assert.equal(shouldCompactDocumentCatalogs(new Request(url, { method: "POST", headers: { accept: "text/html" } })), false);
     }
   }
+  const url = "https://example.invalid/he/sign-in";
+  for (const accept of ["text/html;q=0,application/json", "*/*;q=1,text/html;q=0.000",
+    "text/html,text/html;Q=0.", "text/html;q=broken", "text/html;q=0.1254",
+    'application/json; note="in, text/html, parameter"']) {
+    assert.equal(shouldCompactDocumentCatalogs(new Request(url, { headers: { accept } })), false, accept);
+  }
+  for (const accept of ["text/html;q=0.123", "TEXT/HTML ;Q=1.000, */*;q=0.1"]) {
+    assert.equal(shouldCompactDocumentCatalogs(new Request(url, { headers: { accept } })), true, accept);
+  }
   for (const path of ["/", "/ja/sign-in", "/he.data", "/he/_root.data", "/he/sign-in.data", "/ru/categories/help-solutions.data", "/en/admin", "/api/auth/sign-in"]) {
     assert.equal(shouldCompactDocumentCatalogs(new Request("https://example.invalid" + path, { headers: { accept: "text/html" } })), false);
   }
