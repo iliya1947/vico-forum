@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { useFetcher, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { AuthorizationUserManagementState } from "../../db/authorization-repository";
 import type { PermissionKey } from "../authorization/catalog";
 import type { AuthorizationFailure } from "../authorization/admin-view";
@@ -14,7 +14,7 @@ export function InlineUserAuthorization({ locale, actorId, userId, management,
   canManageElevated: boolean;
   canMutateAuthorization: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   const fetcherKey = `ap09-user-authz:${actorId}:${userId}`;
   const fetcher = useFetcher<{ ok?: true; error?: AuthorizationFailure }>({ key: fetcherKey });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { data, Link, useLoaderData } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { credentialPagePath, verificationReturnPath } from "../auth/credential-path";
 import { credentialRequest, type CredentialRequestResult } from "../auth/credential-recovery-client";
 import { ForumShell } from "../forum/ui";
@@ -15,7 +15,7 @@ export function loader({ request, params }: { request: Request; params: { locale
 
 export default function ForgotPasswordPage() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const [result, setResult] = useState<CredentialRequestResult | null>(null);
   const [pending, setPending] = useState(false);
   const inFlight = useRef(false);

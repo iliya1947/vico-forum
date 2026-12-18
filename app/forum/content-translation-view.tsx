@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 
 import type { ContentTranslationPresentation } from "../localization/content-translation-presentation";
 import { ForumMarkdown } from "./markdown";
@@ -8,7 +8,7 @@ function TranslationProvenance({
 }: {
   presentation: ContentTranslationPresentation;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   if (presentation.selected !== "translation" || !presentation.provenance) return null;
 
   return (
@@ -36,7 +36,7 @@ function OriginalDisclosure({
   presentation: ContentTranslationPresentation;
   markdown: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   if (presentation.selected !== "translation") return null;
 
   return (
@@ -100,7 +100,7 @@ export function PostBodyTranslationControls({
 }: {
   presentation: ContentTranslationPresentation;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   if (presentation.selected !== "translation") return null;
 
   return (

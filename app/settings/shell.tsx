@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { Breadcrumbs, ForumShell } from "../forum/ui";
 import { settingsForumPath, settingsPath, settingsUserPath, settingsAdministratorPath, settingsAccountPath, settingsPrivacyPath } from "./paths";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -14,7 +14,7 @@ export function SettingsShell({
   current?: "forum" | "user" | "administrator" | "account" | "privacy";
   children: ReactNode;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const header = useHeaderAuthUser();
   const canViewAdministrator = !!(header?.canViewAdminPanel || header?.canViewModerationAttention);
   return <ForumShell locale={locale} variant="system">

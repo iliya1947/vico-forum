@@ -1,7 +1,7 @@
 import { ReasonTextarea } from "../forum/reason-textarea";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useLocation, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { forumTopicPath } from "../forum/paths";
 import { readTopicWindowQuery } from "../forum/topic-window-query";
 import type { VisibilityActionResult } from "../forum/visibility-actions.server";
@@ -11,7 +11,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
   locale: string; topicId: string; actorId: string; revisionId: string;
   visibilityVersion: number; postId?: string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const fetcher = useFetcher<VisibilityActionResult>();
   const revalidator = useRevalidator();
   const refreshedDeniedResponse = useRef<unknown>(null);

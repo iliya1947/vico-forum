@@ -11,7 +11,7 @@ import { withOwnerHistoryFilters } from "../super-admin/history-query-links";
 import { OWNER_MONITORS } from "../../db/owner-monitor-catalog";
 import type { OwnerHistoryArea, OwnerHistoryMonitor, OwnerHistoryOptions } from "../../db/owner-sa02-history";
 import { SuperAdminShell, Timeline } from "../super-admin/view";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { superAdminAreaMonitorHistoryPath } from "../super-admin/paths";
 import type { SuperAdminMonitorScope } from "../administrative-routing/addresses";
 import { ForumRouteError } from "../forum/ui";
@@ -44,7 +44,7 @@ export async function loader({request,params,context}:{
 export default function SuperAdminMonitorHistoryRoute(){
   const {locale,area,monitorKey,page,viewerId,filters,filterCatalog}=useLoaderData<typeof loader>();
   const routing=useAdministrativeRouting();
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const currentArea=ownerAreaPath(routing,locale,area),currentAreaLabel=t(ownerAreaLabels[area]);
   return <SuperAdminShell locale={locale} current="monitoring">
     <p><Link to={currentArea}>{currentAreaLabel}</Link></p>

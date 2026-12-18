@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { ForumMutationError, TopicTitleEditResult } from "./mutations.server";
 import { forumTopicPath } from "./paths";
 
@@ -9,7 +9,7 @@ export function TopicTitleEditor({ topicId, actorId, locale, title, canEdit }: {
   topicId: string; actorId: string; locale: string;
   title: { id: string; originalContent: string }; canEdit: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const fetcher = useFetcher<TopicTitleEditResult | ForumMutationError>();
   const revalidator = useRevalidator();
   const [draft, setDraft] = useState<{ text: string; revisionId: string } | null>(null);

@@ -1,5 +1,5 @@
 import { data, Link, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { requireAdminAccess } from "../admin/access.server";
 import { AdminShell } from "../admin/shell";
 import { hiddenQueuePath, hiddenQueueQuery, hiddenInspectionPath } from "../admin/visibility-queue-path";
@@ -37,7 +37,7 @@ export async function loader({ request, params, context }: {
 
 export default function AdminHiddenContentRoute() {
   const { locale, access, query, page } = useLoaderData<typeof loader>();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   return <AdminShell locale={locale} access={access} current="forum">
     <section className="admin-forum" aria-labelledby="admin-hidden-queue-heading">

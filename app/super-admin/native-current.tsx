@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import type { NativeMonitorArea } from "../../db/owner-monitor-catalog";
 import { NATIVE_MONITOR_ACTIONS } from "../../db/owner-monitor-catalog";
@@ -14,7 +14,7 @@ import { nativeLabels,nativeAreaLabels } from "./native-labels";
 import { useOwnerSnapshot } from "./owner-snapshot";
 
 export function SuperAdminNativeCurrent({locale,area,viewerId,state}:{locale:string;area:NativeMonitorArea;viewerId:string;state:NativeCurrentState}){
-  const {t}=useTranslation("common"),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   const ownPath=routing.superAdmin.nativeArea(locale,area);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t("profileSectionUnavailable")}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="monitoring">

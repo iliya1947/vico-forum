@@ -1,5 +1,5 @@
 import {Link,useLocation,useParams} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {ForumDiscoveryWindow} from "../../db/forum-repository";
 
 export const DISCOVERY_PAGE_SIZE = 50;
@@ -18,7 +18,7 @@ export function discoveryWindow(page:number): ForumDiscoveryWindow {
   return {offset: page * DISCOVERY_PAGE_SIZE, limit: DISCOVERY_PAGE_SIZE + 1};
 }
 export function DiscoveryPager({page,more}: {page:number;more:boolean}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {locale="en"}=useParams();
   return page || more ? <nav aria-label={t("forumDiscoveryPages")}>
     {page>0 && <Link to={page===1?"?":"?page="+(page-1)}>{t("attentionCasePrevious")}</Link>}
@@ -31,7 +31,7 @@ export function DiscoveryPager({page,more}: {page:number;more:boolean}) {
 
 
 export function DiscoveryEmptyState({page, emptyCollection}: {page:number; emptyCollection:string}) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const { search } = useLocation();
   if (page === 0) return <p className="empty-state">{emptyCollection}</p>;
   const query = new URLSearchParams(search);

@@ -8,7 +8,7 @@ import {complaintHttpError,complaintCommandFailure,complaintPrivateHeaders,requi
 import {complaintId,ComplaintInputError} from "../../db/complaints-domain";
 import {ForumShell,ForumRouteError} from "../forum/ui";
 import {appealFeedbackKey,type AppealCommandError} from "../complaints/appeal-feedback";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 export function headers(){return complaintPrivateHeaders;}
 export function shouldRevalidate({actionStatus,formData,defaultShouldRevalidate}:ShouldRevalidateFunctionArgs){
  if(actionStatus===409&&formData?.get("intent")==="appeal")return true;
@@ -43,7 +43,7 @@ export default function ComplaintResultRoute(){
  return <ComplaintResultView key={JSON.stringify([data.accountId,data.result.caseId])} {...data}/>;
 }
 function ComplaintResultView({accountId,locale,result}:ReturnType<typeof useLoaderData<typeof loader>>){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const appeal=useFetcher<{ok?:true;appealId?:string;operationId?:string;error?:AppealCommandError}>();
  const [argument,setArgument]=useState("");const nonce=useRef("");const ack=useRef("");
  useEffect(()=>{if(appeal.data?.ok&&appeal.data.operationId===nonce.current&&ack.current!==nonce.current){

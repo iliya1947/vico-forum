@@ -2,7 +2,7 @@ import { AttentionNextPage } from "../forum/attention-next-page";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useFetcher,useRevalidator} from "react-router";
 import {complaintStaffFeedback} from "./staff-feedback";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import {ForumShell} from "../forum/ui";
 import {TopicQuickActions} from "../admin/quick-actions";
 import {complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
@@ -16,7 +16,7 @@ function OriginalText({source}:{source:ReviewSource}){
 }
 function PageLinks<T>({locale,id,kind,value,pages}:{locale:string;id:string;kind:keyof ReviewPages;
  value:ReviewPage<T>;pages:ReviewPages}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const link=(n:number)=>{
   const next={...pages,[kind]:n},query=new URLSearchParams();
   for(const [k,v] of Object.entries(next))if(v!==0)query.set(k,String(v));
@@ -29,7 +29,7 @@ function PageLinks<T>({locale,id,kind,value,pages}:{locale:string;id:string;kind
  </nav>;
 }
 function ExpandPost({locale,id,post}:{locale:string;id:string;post:ReviewContextPost}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const fetcher=useFetcher<ReviewFullPost>();
  const path="/"+encodeURIComponent(locale)+"/attention/complaints/"+encodeURIComponent(id)+"/context/"+encodeURIComponent(post.id);
  return <li className="complaint-context-post">
@@ -59,7 +59,7 @@ function CaseQuickActions({item,locale,accountId}:{item:ReviewCase;locale:string
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
 export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const note=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
  const decision=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
  const revalidator=useRevalidator();

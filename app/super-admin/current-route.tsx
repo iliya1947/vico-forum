@@ -1,6 +1,6 @@
 import {useOwnerSnapshot} from "./owner-snapshot";
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { SA02_MONITORS, type Sa02Area, type Sa02MonitorKey } from "../../db/owner-sa02-catalog";
 import type { SuperAdminMonitorScope } from "../administrative-routing/addresses";
@@ -99,7 +99,7 @@ function contextLink(key:Sa02MonitorKey,locale:string,routing:ReturnType<typeof 
 export function SuperAdminSa02Current({locale,area,state,viewerId}:{
   locale:string;area:Sa02Area;state:Sa02CurrentState;viewerId?:string
 }){
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const routing=useAdministrativeRouting();
   if(!useOwnerSnapshot(state,viewerId))return <SuperAdminShell locale={locale} current="monitoring">{null}</SuperAdminShell>;
   const ownPath=area==="accounts" ? routing.superAdmin.accounts(locale) : routing.superAdmin.security(locale);

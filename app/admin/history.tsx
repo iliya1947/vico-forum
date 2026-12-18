@@ -1,7 +1,7 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { Link } from "react-router";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { AdminHistoryEvent, AdminHistoryPage, AdminHistoryChange, UserMeasureHistoryChange, UserMeasureHistoryState } from "../../db/admin-history";
 
 import { actionLabels } from "./history-labels";
@@ -14,14 +14,14 @@ function StructuralTarget({change,locale,canReadForum}:{change:AdminHistoryChang
   return path?<Link to={path}><bdi>{change.targetLabel}</bdi></Link>:<bdi>{change.targetLabel}</bdi>;
 }
 function ModerationDetails({context}: {context:{postId:string;before:string|null;after:string|null}}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const status=(value:string|null)=>t(value==="outdated"?"helpSolutionOutdated":value==="needs-review"?"helpSolutionNeedsReview":"historyNoValue");
   return <p><code dir="ltr">{context.postId}</code>{" · "}{status(context.before)} → {status(context.after)}</p>;
 }
 /** The internal History reader has already checked admin.history.read. Only stored
  * before/after state is displayed; operational fingerprints stay internal. */
 function MeasureHistoryDetails({change,locale}: {change:UserMeasureHistoryChange;locale:string}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {before,after,appealId,outcome,remedy}=change.context;
   const date=(value:string|null)=>{
     if(!value)return t("measuresPermanent");
@@ -66,7 +66,7 @@ function MeasureHistoryDetails({change,locale}: {change:UserMeasureHistoryChange
   </>;
 }
 function ChangeDetails({change,locale}: {change: AdminHistoryChange;locale:string}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   switch (change.action) {
     case "category.created": case "category.renamed": case "category.reordered":
     case "section.created": case "section.renamed": case "section.moved": case "section.reordered":
@@ -120,7 +120,7 @@ function ChangeDetails({change,locale}: {change: AdminHistoryChange;locale:strin
   }
 }
 export function HistoryEvents({events,locale,canReadForum}: {events: AdminHistoryEvent[]; locale: string; canReadForum:boolean}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const date = new Intl.DateTimeFormat(locale, {year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",timeZone:"UTC",timeZoneName:"short"});
   return events.length ? <ol className="admin-history-events">{events.map(event => <li key={event.id}>
     <h3>{t(actionLabels[event.change.action])}</h3>
@@ -132,7 +132,7 @@ export function HistoryEvents({events,locale,canReadForum}: {events: AdminHistor
   </li>)}</ol> : <p>{t("historyEmpty")}</p>;
 }
 export function RecentHistory({recent,locale,canReadForum}: {recent: AdminHistoryPage | null; locale: string; canReadForum:boolean}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const routing = useAdministrativeRouting();
   return <section aria-labelledby="admin-recent-heading">
     <h2 id="admin-recent-heading">{t("historyRecent")}</h2>

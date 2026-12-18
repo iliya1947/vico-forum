@@ -1,5 +1,5 @@
 import {Link} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {UiKey} from "../localization/catalog";
 import type {OwnerOverview} from "../../db/owner-overview-catalog";
 import {OWNER_MONITORS,type OwnerMonitorArea} from "../../db/owner-monitor-catalog";
@@ -28,7 +28,7 @@ const special:Record<string,UiKey<"common">>={
   "integrations.translation:actualPending":"sa07Pending","integrations.translation:actualFailed":"sa07Failed",
 };
 export function SuperAdminOverview({locale,state,viewerId}:{locale:string;state:OwnerOverview;viewerId:string}){
-  const {t}=useTranslation("common"),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="overview"><p role="status">{t("profileSectionUnavailable")}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="overview"><section className="admin-overview" data-owner-overview aria-labelledby="owner-overview-heading">
     <h2 id="owner-overview-heading">{t("superAdminOverview")}</h2><p>{t("sa08Note")}</p><p>{t("sa08SampleNote")}</p><p><Link data-overview-refresh to={routing.superAdmin.overview(locale)}>{t("superAdminRefresh")}</Link></p>

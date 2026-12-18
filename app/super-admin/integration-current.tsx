@@ -1,5 +1,5 @@
 import {Link} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {OwnerIntegrationsCurrent,IntegrationValues,RetainedIntegrationFact} from "../../db/owner-integration-catalog";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import {SuperAdminShell,formatTime} from "./view";
@@ -9,7 +9,7 @@ import {taskLabels} from "./task-labels";
 import {fileLabels} from "./file-labels";
 import type {UiKey} from "../localization/catalog";
 function Fields({locale,values,labels=integrationLabels}:{locale:string;values:IntegrationValues;labels?:Record<string,UiKey<'common'>>}){
-  const {t}=useTranslation('common');
+  const {t}=useCommonTranslation();
   return <dl>{Object.entries(values).map(([key,value])=><div key={key}><dt>{labels[key]?t(labels[key]):<bdi>{key}</bdi>}</dt>
     <dd>{value===null?t('superAdminNotRecorded'):typeof value==='boolean'?t(value?'sa07DYes':'sa07DNo'):
       <bdi>{typeof value==='string'&&/^\d+$/.test(value)?new Intl.NumberFormat(locale).format(BigInt(value)):String(value)}</bdi>}</dd>
@@ -17,7 +17,7 @@ function Fields({locale,values,labels=integrationLabels}:{locale:string;values:I
 }
 function Time({locale,at}:{locale:string;at:string}){return <time dateTime={at}>{formatTime(at,locale)} · <bdi>{at}</bdi></time>;}
 function Fact({locale,title,fact}:{locale:string;title:UiKey<'common'>;fact:RetainedIntegrationFact|null}){
-  const {t}=useTranslation('common'),kind=fact?(integrationLabels[fact.kind]??taskLabels[fact.kind]):undefined;
+  const {t}=useCommonTranslation(),kind=fact?(integrationLabels[fact.kind]??taskLabels[fact.kind]):undefined;
   return <section data-integration-fact={fact?.kind??'unmeasured'}><h4>{t(title)}</h4>{!fact?<p>{t('superAdminNotRecorded')}</p>:<>
     <dl><div><dt>{t('superAdminHistoryIdentity')}</dt><dd><bdi>{fact.id}</bdi></dd></div>
       <div><dt>{t('superAdminHistorySource')}</dt><dd><bdi>{fact.source}</bdi></dd></div>
@@ -27,7 +27,7 @@ function Fact({locale,title,fact}:{locale:string;title:UiKey<'common'>;fact:Reta
   </>}</section>;
 }
 export function SuperAdminIntegrations({locale,state,viewerId}:{locale:string;state:OwnerIntegrationsCurrent;viewerId:string}){
-  const {t}=useTranslation('common'),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t('profileSectionUnavailable')}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="monitoring"><section className="admin-overview" data-integration-current aria-labelledby="integration-heading">
     <h2 id="integration-heading">{t('superAdminAreaIntegrations')}</h2><p>{t('sa07INote')}</p>

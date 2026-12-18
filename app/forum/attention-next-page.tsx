@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { MAX_ATTENTION_PAGE } from "./attention-page-limit";
 
 export function AttentionNextPage({ page, hasMore, link }: {
@@ -7,7 +7,7 @@ export function AttentionNextPage({ page, hasMore, link }: {
   hasMore: boolean;
   link(next: number): string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   if (!hasMore) return null;
   return page < MAX_ATTENTION_PAGE
     ? <Link to={link(page + 1)}>{t("attentionCaseNext")}</Link>

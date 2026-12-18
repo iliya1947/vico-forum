@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { authSessionForRequest } from "../auth/request-context";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
@@ -88,7 +88,7 @@ const groupLabels = {
 
 export default function SettingsAdministratorRoute() {
   const state = useLoaderData<typeof loader>();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   const headerAccountId = useHeaderAuthUser()?.id;
   // A still-mounted route must never read/write account A's browser preferences for B.

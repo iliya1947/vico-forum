@@ -1,7 +1,7 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumAvatar } from "../forum/avatar";
 import { forumProfilePath } from "../forum/paths";
 import { credentialPagePath, credentialReturnPath, safeForumReturnPath } from "./credential-path";
@@ -84,7 +84,7 @@ export function AuthControls({ locale, actions = authClientActions }: {
   const auth = useContext(HeaderAuthContext);
   const location = useLocation();
   const revalidator = useRevalidator();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   const [pending, setPending] = useState(auth?.initialPresentationState === "pending");
   const [error, setError] = useState(auth?.initialPresentationState === "error");

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {Form,Link,useFetcher,useLocation,useMatches,useRevalidator} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {ForumTopicPage,ForumVisibleThreadPost,ForumHiddenThreadPost} from "../../db/forum-repository";
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 type QuickPost =
@@ -89,7 +89,7 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
 }
 
 export function QuickActions({children}: {children:ReactNode}){
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <details className="topic-admin-tools"><summary>{t("quickActions")}</summary><div className="topic-admin-panel">{children}</div></details>;
 }
 
@@ -97,7 +97,7 @@ export function QuickActions({children}: {children:ReactNode}){
 
 function TopicQuickActionForm({locale,topic,action,best,inline,actorId}:{locale:string;topic:QuickTopic;actorId:string;
  action:TopicQuickActionDescriptor;best:Extract<QuickPost,{kind?:"visible"}>|undefined;inline:boolean}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
  const titleSubmitLatch=useRef(false);
  const [titleSubmitted,setTitleSubmitted]=useState(false);
@@ -155,7 +155,7 @@ type ClosureResponse={ok?:boolean;error?:string};
 function TopicClosureQuickActionForm({locale,topic,action}:{
  locale:string;topic:QuickTopic;action:TopicQuickActionDescriptor;
 }){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const fetcher=useFetcher<ClosureResponse>();
  const revalidator=useRevalidator();
  const refreshed=useRef<unknown>(null);
@@ -183,7 +183,7 @@ function TopicClosureQuickActionForm({locale,topic,action}:{
 
 /** All forms retain the existing canonical topic action; closure uses an isolated inline fetcher. */
 export function TopicQuickActions({locale,inline=false,actorId,...input}:TopicQuickActionInput&{locale:string;inline?:boolean;actorId:string|null}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const loaderData=useMatches().at(-1)?.loaderData;
  const snapshot=loaderData&&typeof loaderData==="object"?loaderData:input.topic;
  // Wait for the header to catch up with a fresh load, but never re-trust a

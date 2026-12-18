@@ -1,5 +1,5 @@
 import { Form } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { PermissionKey } from "./catalog";
 import { BLOCK_MANAGE_PRIVILEGED_PERMISSION } from "../../db/user-measure-authority";
 import type { AuthorizationRole, UserAuthorization } from "../../db/authorization-repository";
@@ -23,7 +23,7 @@ export function AuthorizationUserControls({
   canMutateAuthorization: boolean;
   elevatedRoleIds?: readonly string[];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const submit = inline ? { action: inline.action, navigate: false as const, fetcherKey: inline.fetcherKey } : {};
   const elevatedRole = elevatedRoleIds.includes(authorization.role.id);
   const roleAssignmentDisabled = pending || (!canManageElevated && elevatedRole);

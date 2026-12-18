@@ -25,7 +25,7 @@ import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { Form, Link, useLocation, useMatches, useNavigate, useNavigation, useNavigationType, useRevalidator, useBlocker } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useHeaderAuthSessionStamp, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, recordAttentionIndex } from "../settings/administrator-preferences";
 import { TechnicalDetails } from "../settings/technical-details";
@@ -93,7 +93,7 @@ export function HomeView({
   categories: readonly HomepageCategoryOverview[];
   onlinePresence?: ForumOnlinePresence | null;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const totals = categories.reduce(
     (sum, category) => ({
       sections: sum.sections + category.sectionCount,
@@ -169,7 +169,7 @@ export function PopularView({
   locale: string;
   periods: PopularPeriodPresentation;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const columns = [
     { key: "24h" as const, label: t("popularPeriod24h") },
     { key: "7d" as const, label: t("popularPeriod7d") },
@@ -234,7 +234,7 @@ export function UnansweredView({
   routePage?: number;
   topics: readonly UnansweredTopicPresentation[];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
 
   return (
     <ForumShell locale={locale} variant="unanswered">
@@ -313,7 +313,7 @@ export function UnreadView({
   routePage?: number;
   topics: readonly UnreadTopicPresentation[];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const unreadTopics = topics.filter((topic) => topic.state === "unread");
   const newTopics = topics.filter((topic) => topic.state === "new");
 
@@ -420,7 +420,7 @@ export function NotificationsView({
   openError?: NotificationOpenActionError;
   pageError?: NotificationOpenActionError["error"];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const navigation = useNavigation();
   const canGoNext = hasMore && page < MAX_ATTENTION_PAGE;
   const formatter = new Intl.DateTimeFormat(locale, {
@@ -466,7 +466,7 @@ export function NotificationsView({
 }
 
 function ForumSearchForm({locale,initialQuery,queryTruncated}:{locale:string;initialQuery:string;queryTruncated:boolean}) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const [query, setQuery] = useState(initialQuery);
   const [showTruncation, setShowTruncation] = useState(queryTruncated);
   const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
@@ -491,7 +491,7 @@ function NotificationRow({ notification, formatter, openError }: {
   formatter: Intl.DateTimeFormat;
   openError?: NotificationOpenActionError;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const navigation = useNavigation();
   const pending = navigation.state !== "idle"
     && navigation.formData?.get("notificationId") === notification.id;
@@ -562,7 +562,7 @@ export function SearchView({
   queryTooLong?: boolean;
   queryTruncated?: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const location = useLocation();
 
   return (
@@ -642,7 +642,7 @@ export function TagsView({
   routePage?: number;
   tags: readonly ForumTagSummary[];
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   return (
     <ForumShell locale={locale} variant="tags">
       <Breadcrumbs locale={locale} items={[{ label: t("tagsNav") }]} />
@@ -681,7 +681,7 @@ export function TagView({
     topics: readonly (ForumTagPage["topics"][number] & { titleDirection: "ltr" | "rtl" | "auto" })[];
   };
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   return (
     <ForumShell locale={locale} variant="tags">
       <Breadcrumbs locale={locale} items={[
@@ -748,7 +748,7 @@ function HomepageCategoryCard({
   locale: string;
   category: HomepageCategoryOverview;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const categoryLabel = category.id === HELP_SOLUTIONS_CATEGORY_ID ? t("helpSolutionsHeading") : category.name;
   const [expanded, setExpanded] = useState(false);
   const detailsId = `home-category-${category.id.replace(/[^a-zA-Z0-9_-]/g, "-")}-sections`;
@@ -933,7 +933,7 @@ function CategorySectionCard({
   section: CategorySectionPresentation;
   referenceTime: string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const mobileLayout = useCategorySectionMobileLayout();
   const [expanded, setExpanded] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
@@ -1061,7 +1061,7 @@ function CategorySectionTopicList({
   showActivity: boolean;
   pinned?: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   if (topics.length === 0) {
     return (
       <p className="home-topic-empty">
@@ -1209,7 +1209,7 @@ export function HelpSolutionsView({
   canViewDuplicateDispute?: boolean;
   actionData?: HelpQuestionActionData;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const navigation = useNavigation();
   const [cancelledAction, setCancelledAction] = useState<HelpQuestionActionData>();
   const currentAction = actionData === cancelledAction ? undefined : actionData;
@@ -1669,7 +1669,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
   actionData?: ForumMutationError;
   isPreview?: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const authUser = useHeaderAuthUser();
   const safeAccountId = authUser?.id === accountId ? accountId : null;
   const preferences = useAdministratorPreferences(safeAccountId);
@@ -1824,7 +1824,7 @@ function SecurityAttachmentEventCard({ event, locale, accountId }: {
   locale: string;
   accountId: string | null;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const dateLabel = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   }).format(new Date(event.createdAt));
@@ -1861,7 +1861,7 @@ function AttentionCaseCard({ item, locale, isPreview, accountId }: {
   isPreview: boolean;
   accountId: string | null;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const label = item.kind === "appeal" ? t("helpAttentionAppeals")
     : item.kind === "review-status" ? t("attentionCaseReviewStatus")
     : item.kind === "needs-details" ? t("helpSolutionsFilterNeedsDetails")
@@ -1958,7 +1958,7 @@ function HelpQuestionCards({
   canViewSolutionModeration: boolean;
   canViewDuplicateDispute: boolean;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   return (
             <ul className="help-question-list">
               {questions.map((question) => (
@@ -2044,7 +2044,7 @@ export function CategoryView({
   category: CategoryPagePresentation;
   referenceTime: string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const totals = category.totals ?? category.sections.reduce(
     (sum, section) => ({
       topics: sum.topics + section.topicCount,
@@ -2123,7 +2123,7 @@ export function SectionView({
   topicReadStates: Readonly<Record<string, ForumTopicReadKind>> | null;
   actionData?: ForumMutationError;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const navigation = useNavigation();
   const [topicReady, setTopicReady] = useState(false);
   const [composerOpen, setComposerOpen] = useState(true);
@@ -2370,7 +2370,7 @@ function MessagePermalinkControl({
   feedback: MessageLinkFeedback;
   onCopy: (postId: string) => Promise<void>;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const messageLabel = t("postNumber", { number: messageNumber });
   const state = feedback?.postId === postId ? feedback.state : null;
 
@@ -2593,7 +2593,7 @@ export function TopicView({
   // The expanded reply window replaces the compact in-thread links for that parent.
   const inlineReplyIds = (parentId: string) => expandedReplyListFor(parentId)
     ? [] : directRepliesByParent.get(parentId) ?? [];
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   const location = useLocation();
   const navigate = useNavigate();

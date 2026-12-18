@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useMatches, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { forumTopicPath } from "../forum/paths";
 import type { SourceLocaleCorrectionMutationError } from "../forum/mutations.server";
@@ -30,7 +30,7 @@ type CorrectionResponse = {
 function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: string }) {
   const { locale, topicId, postId, revisionId, sourceLocale, actorId,
     canCorrectAnySourceLocale, canCorrectOwnSourceLocale, canReadPostHistory, canHideVisibility, visibilityVersion } = props;
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const correction = useFetcher<CorrectionResponse>();
   const history = useFetcher<HistoryResponse>();
   const revalidator = useRevalidator();

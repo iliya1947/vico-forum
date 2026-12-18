@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { RouterContextProvider } from "react-router";
 import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../app/localization/common-snapshot.server";
 import { uiTranslationStoreContext } from "../app/localization/request-context";
@@ -15,6 +17,7 @@ import { documentCatalogMetaValue, parseDocumentCatalogMeta, restoreDocumentCata
 import { prepareDocumentCatalogs } from "../app/localization/document-catalog-prepare.server";
 import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { createTranslationRuntime } from "../app/localization/runtime";
+import { createServerCommonTranslation } from "../app/localization/common-translation-runtime";
 import { readPreparedCommonBundle } from "../app/localization/prepared-common.server";
 import { TranslationResourceLoader } from "../app/localization/resource-loader";
 import { CanonicalEnglishSource, LocalTranslationSource } from "../app/localization/sources";
@@ -287,4 +290,56 @@ test("verified persisted catalog with the same version keeps the existing compac
   assert.equal(doc.documentCatalogs?.he, prepared.bundleVersion);
   assert.equal(doc.resourcesByLocale.he?.common, undefined);
   assert.deepEqual(restoreDocumentCatalogs(doc), firstFull.resourcesByLocale);
+});
+
+test("read-only server translator only reuses same-build guest Common catalog chains", async () => {
+  const snapshots = await Promise.all(["en", "ru", "he"].map(async tag =>
+    prepareDocumentCatalogs(await loader().load(lc(tag), ["common"]))));
+  for (const doc of snapshots) {
+    const instance = createServerCommonTranslation(doc, true);
+    const second = createServerCommonTranslation({ ...doc }, true);
+    assert.strictEqual(instance, second);
+    assert.notStrictEqual(instance, createServerCommonTranslation(doc, false));
+    assert.equal(instance.t("authEmailHeading"), createTranslationRuntime(doc).t("authEmailHeading"));
+    assert.deepEqual(Object.keys(instance.i18n).sort(), ["dir", "language", "resolvedLanguage"]);
+    assert.ok(Object.isFrozen(instance) && Object.isFrozen(instance.i18n) && Object.isFrozen(instance.t));
+  }
+  assert.notStrictEqual(createServerCommonTranslation(snapshots[0]!, true),
+    createServerCommonTranslation(snapshots[2]!, true));
+});
+
+test("server translator does not share inline, mismatched or altered locales", async () => {
+  const full = await loader().load(lc("he"), ["common"]);
+  const compact = prepareDocumentCatalogs(full);
+  const base = createServerCommonTranslation(compact, true);
+  assert.throws(() => createServerCommonTranslation({ ...compact,
+    documentCatalogs: { ...compact.documentCatalogs, he: "f".repeat(64) },
+  }, true), /catalog identity mismatch/);
+  const alteredFallback = { ...compact, fallbackLocales: [] };
+  const altered = createServerCommonTranslation(alteredFallback, true);
+  assert.notStrictEqual(altered, base);
+  assert.notStrictEqual(altered, createServerCommonTranslation(alteredFallback, true));
+  const dynamic = await loader().load(lc("he"), ["common"]);
+  dynamic.bundleVersions.he!.common = "a".repeat(64);
+  dynamic.resourcesByLocale.he!.common!.authEmailHeading = snapshotMutationSentinel;
+  const mixed = prepareDocumentCatalogs(dynamic);
+  const live = createServerCommonTranslation(mixed, true);
+  assert.notStrictEqual(live, createServerCommonTranslation(mixed, true));
+  assert.equal(live.t("authEmailHeading"), snapshotMutationSentinel);
+  assert.equal(createServerCommonTranslation(compact, true).t("authEmailHeading"), base.t("authEmailHeading"));
+});
+
+test("application components use the shared Common hook on both server and browser", () => {
+  const allowed = new Set(["app/localization/common-translation-context.ts", "app/routes/locale-boundary.tsx"]);
+  function visit(directory: string) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (/\.tsx?$/.test(entry.name) &&
+        /from\s+["']react-i18next["']/.test(readFileSync(path, "utf8"))) {
+        assert.ok(allowed.has(path.replaceAll("\\", "/")), "Common provider bypassed in " + path);
+      }
+    }
+  }
+  visit("app");
 });

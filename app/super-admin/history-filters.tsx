@@ -1,12 +1,12 @@
 import {useState} from "react";
 import {Form,Link,useSubmit} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {OwnerHistoryOptions} from "../../db/owner-sa02-history";
 import type {HistoryFilterCatalog} from "./history-filter-types";
 import {ownerAreaLabels} from "./area-navigation";
 /** The current validated URL owns applied filters; editable state resets on navigation. */
 export function HistoryFilters({path,filters,catalog,scoped=false}:{path:string;filters:OwnerHistoryOptions;catalog:HistoryFilterCatalog;scoped?:boolean}){
-  const {t}=useTranslation("common"),submit=useSubmit();
+  const {t}=useCommonTranslation(),submit=useSubmit();
   const [area,setArea]=useState(filters.area??""),[monitor,setMonitor]=useState(filters.monitorKey??""),[origin,setOrigin]=useState(filters.origin??""),[kind,setKind]=useState(filters.kind??"");
   const choices=catalog.scopes[monitor?"monitor:"+monitor:area?"area:"+area:"*"]??[];
   const kinds=[...new Set(choices.filter(c=>!origin||c.origin===origin).flatMap(c=>c.kinds))];

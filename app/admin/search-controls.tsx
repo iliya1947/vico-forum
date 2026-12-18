@@ -1,6 +1,6 @@
 import {useId,useState} from "react";
 import {Form} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {UiKey} from "../localization/catalog";
 
 export const ADMIN_SEARCH_LIMIT=200;
@@ -10,7 +10,7 @@ export function adminSearchTooLong(value:string) {
 }
 
 export function AdminSearchLimit({id,tooLong}:{id:string;tooLong:boolean}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <p id={id} role={tooLong?"alert":undefined}>
     {t("adminSearchCharacterLimit",{max:ADMIN_SEARCH_LIMIT})}
   </p>;
@@ -19,7 +19,7 @@ export function AdminSearchLimit({id,tooLong}:{id:string;tooLong:boolean}) {
 export function AdminBrowseSearch({path,initialSearch,id,label,submitLabel}:{
   path:string;initialSearch:string;id:string;label:UiKey<"common">;submitLabel:UiKey<"common">;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const hint=useId();
   const [search,setSearch]=useState(initialSearch);
   // List routes trim before counting; keep the original query for submission.

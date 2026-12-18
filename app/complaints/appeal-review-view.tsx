@@ -1,7 +1,7 @@
 import { AttentionNextPage } from "../forum/attention-next-page";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useFetcher} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {AppealReviewPage} from "../../db/complaint-appeal-read";
 import type {ReviewPages,ReviewPage,ReviewContextPost,ReviewFullPost} from "./review-contract";
 import {ForumShell} from "../forum/ui";
@@ -16,7 +16,7 @@ function Source({source}:{source:{originalContent:string;sourceLocale:string;dir
    <time dateTime={iso(source.createdAt)}>{iso(source.createdAt)}</time></div>;
 }
 function Pagination<T>({base,kind,value,pages}:{base:string;kind:keyof ReviewPages;value:ReviewPage<T>;pages:ReviewPages}){
- const {t}=useTranslation("common");
+ const {t}=useCommonTranslation();
  const target=(n:number)=>{const params=new URLSearchParams();for(const [k,v] of Object.entries({...pages,[kind]:n}))
   if(v)params.set(k,String(v));return base+(params.size?"?"+params:"");};
  return <nav aria-label={t("attentionCasePagination")} className="complaint-review-pagination">
@@ -25,7 +25,7 @@ function Pagination<T>({base,kind,value,pages}:{base:string;kind:keyof ReviewPag
  </nav>;
 }
 function Post({locale,caseId,appealId,post}:{locale:string;caseId:string;appealId:string;post:ReviewContextPost}){
- const {t}=useTranslation("common");const fetcher=useFetcher<ReviewFullPost>();
+ const {t}=useCommonTranslation();const fetcher=useFetcher<ReviewFullPost>();
  const url=appealReviewUrl(locale,caseId,appealId)+"/context/"+encodeURIComponent(post.id);
  return <li><strong>#{post.number} · {post.author.name}</strong>
    <p dir={post.direction??"auto"} lang={post.sourceLocale==="und"?undefined:post.sourceLocale}>{post.excerpt}{post.truncated?"…":""}</p>
@@ -34,7 +34,7 @@ function Post({locale,caseId,appealId,post}:{locale:string;caseId:string;appealI
  </li>;
 }
 export function ComplaintAppealReviewView({locale,result,accountId}:{locale:string;result:AppealReviewPage;accountId:string}){
- const {t}=useTranslation("common");const {appeal,caseReview:item}=result;
+ const {t}=useCommonTranslation();const {appeal,caseReview:item}=result;
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const base=appealReviewUrl(locale,item.id,appeal.id);
  const resolve=useFetcher<{ok?:true;operationId?:string;error?:AppealCommandError}>();
