@@ -89,10 +89,22 @@ import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
-const requestHandler = createRequestHandler(
-  () => import("virtual:react-router/server-build"),
-  import.meta.env.MODE,
-);
+const loadServerBuild = () => import("virtual:react-router/server-build");
+const developmentRequestHandler = createRequestHandler(loadServerBuild, import.meta.env.MODE);
+let productionRequestHandler: ReturnType<typeof createRequestHandler> | undefined;
+
+async function requestHandler(request: Request, context: RouterContextProvider): Promise<Response> {
+  if (import.meta.env.DEV) return developmentRequestHandler(request, context);
+
+  if (!productionRequestHandler) {
+    const build = await loadServerBuild();
+    // React Router re-derives routes for a build function. Keep only the
+    // object-backed handler; each invocation still supplies its own context.
+    productionRequestHandler ??= createRequestHandler(build, import.meta.env.MODE);
+  }
+
+  return productionRequestHandler(request, context);
+}
 
 type RequestMailFactory = (env: Env & AuthMailEnvironment, context: RouterContextProvider,
   execution: Parameters<typeof createRequestAuthMailRuntime>[2]) => ReturnType<typeof createRequestAuthMailRuntime>;
