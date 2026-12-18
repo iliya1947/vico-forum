@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { RouterContextProvider } from "react-router";
+import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../app/localization/common-snapshot.server";
+import { uiTranslationStoreContext } from "../app/localization/request-context";
+import { staticCommonBundles } from "../app/localization/generated/static-common";
 import { codeOwnedBundleInputs, compileExactLocaleNamespaceBundle } from "../app/localization/bundles";
 import { catalogDescriptors, canonicalEnglishCatalog } from "../app/localization/catalog";
 import { computeSourceFingerprint } from "../app/localization/fingerprint-computation";
@@ -203,4 +207,84 @@ test("document catalog marker rejects unknown, duplicate and malformed identitie
     assert.throws(() => parseDocumentCatalogMeta(input), /Invalid document catalog manifest/);
   }
   assert.deepEqual(parseDocumentCatalogMeta("he:" + hex), [["he", hex]]);
+});
+
+function makeDocumentSnapshotTestContext() {
+  const ctx = new RouterContextProvider();
+  const count={read:0,approved:0};
+  ctx.set(uiTranslationStoreContext,{read:async()=>{count.read++;return undefined;},readApproved:async()=>{count.approved++;return [];}});
+  return {ctx,count};
+}
+const snapshotMutationSentinel='not authored text test snapshotMutationSentinel';
+for(const tag of ['en','ru','he'] as const) for(const order of ['first-document','first-full'] as const)test(tag+' '+order, async()=>{
+  const {ctx,count}=makeDocumentSnapshotTestContext();
+  const locale=lc(tag);
+  const wanted=staticCommonBundles[tag].resources.skipToContent;
+  const readFull=()=>commonTranslationSnapshot(ctx,locale);
+  const readDoc=()=>commonTranslationDocumentSnapshot(ctx,locale);
+  const [full,doc] = order==='first-document'
+    ? await (async()=>{const b=readDoc(); const a=readFull(); return Promise.all([a,b]);})()
+    : await Promise.all([readFull(),readDoc()]);
+  assert.equal(await readFull(),full);
+  assert.equal(doc.resourcesByLocale[tag]?.common,undefined);
+  assert.equal(doc.documentCatalogs?.[tag],full.bundleVersions[tag]?.common);
+  assert.equal(doc.documentCatalogs?.en,full.bundleVersions.en?.common);
+  assert.ok(documentCatalogMetaValue(doc));
+  assert.deepEqual(restoreDocumentCatalogs(doc),full.resourcesByLocale);
+  assert.notStrictEqual(full.resourcesByLocale[tag]?.common,staticCommonBundles[tag].resources);
+  const parsed=JSON.parse(JSON.stringify(doc)) as typeof doc;
+  assert.deepEqual(restoreDocumentCatalogs(parsed),full.resourcesByLocale);
+  full.resourcesByLocale[tag]!.common!.skipToContent=snapshotMutationSentinel;
+  assert.equal(staticCommonBundles[tag].resources.skipToContent,wanted);
+  const a=createTranslationRuntime(doc),b=createTranslationRuntime(doc),c=createTranslationRuntime(parsed);
+  a.addResource(tag,'common','skipToContent',snapshotMutationSentinel);
+  assert.equal(a.t('skipToContent'),snapshotMutationSentinel);
+  assert.equal(b.t('skipToContent'),wanted);
+  assert.equal(c.t('skipToContent'),wanted);
+  assert.equal((await commonTranslationSnapshot(makeDocumentSnapshotTestContext().ctx,lc(tag))).resourcesByLocale[tag]?.common?.skipToContent,wanted);
+  assert.deepEqual(count,tag==='en'?{read:0,approved:0}:{read:1,approved:1});
+});
+test('dynamic ru remains inline next to the stripped build EN catalog',async()=>{
+  const {ctx}=makeDocumentSnapshotTestContext();
+  const ru={...staticCommonBundles.ru,resources:{...staticCommonBundles.ru.resources,skipToContent:snapshotMutationSentinel},bundleVersion:'runtime-bundle'};
+  ctx.set(uiTranslationStoreContext,{read:async(tag)=>tag==='ru'?ru:undefined,readApproved:async()=>[]});
+  const locale=lc('ru');
+  const [doc,full]=await Promise.all([commonTranslationDocumentSnapshot(ctx,locale),commonTranslationSnapshot(ctx,locale)]);
+  assert.equal(doc.documentCatalogs?.ru,undefined);
+  assert.equal(doc.resourcesByLocale.ru?.common?.skipToContent,snapshotMutationSentinel);
+  assert.ok(doc.documentCatalogs?.en);
+  assert.equal(doc.resourcesByLocale.en?.common,undefined);
+  assert.deepEqual(restoreDocumentCatalogs(doc),full.resourcesByLocale);
+  assert.throws(()=>restoreDocumentCatalogs({...doc,documentCatalogs:{en:'f'.repeat(64)}}),/identity mismatch/);
+  assert.throws(()=>restoreDocumentCatalogs({...doc,resourcesByLocale:{...doc.resourcesByLocale,en:{common:{skipToContent:snapshotMutationSentinel}}}}),/identity mismatch/);
+});
+
+
+test("verified persisted catalog with the same version keeps the existing compact contract", async () => {
+  const { ctx } = makeDocumentSnapshotTestContext();
+  const prepared = staticCommonBundles.he;
+  const persisted = { ...prepared, resources: { ...prepared.resources } };
+  let compiledReads = 0;
+  let approvedReads = 0;
+  ctx.set(uiTranslationStoreContext, {
+    read: async (tag) => {
+      if (tag !== "he") return undefined;
+      compiledReads++;
+      await new Promise<void>((resolve) => setTimeout(resolve, 1));
+      return persisted;
+    },
+    readApproved: async () => { approvedReads++; return []; },
+  });
+  const locale = lc("he");
+  const [firstFull, doc, secondFull] = await Promise.all([
+    commonTranslationSnapshot(ctx, locale),
+    commonTranslationDocumentSnapshot(ctx, locale),
+    commonTranslationSnapshot(ctx, locale),
+  ]);
+  assert.equal(firstFull, secondFull);
+  assert.equal(compiledReads, 1);
+  assert.equal(approvedReads, 0);
+  assert.equal(doc.documentCatalogs?.he, prepared.bundleVersion);
+  assert.equal(doc.resourcesByLocale.he?.common, undefined);
+  assert.deepEqual(restoreDocumentCatalogs(doc), firstFull.resourcesByLocale);
 });
