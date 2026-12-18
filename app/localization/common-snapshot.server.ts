@@ -8,7 +8,7 @@ import { CanonicalEnglishSource, LocalTranslationSource } from "./sources";
 import { readPreparedCommonBundle } from "./prepared-common.server";
 import { prepareDocumentCatalogs } from "./document-catalog-prepare.server";
 import { staticCommonBundles } from "./generated/static-common";
-import { documentCatalogLocales } from "./document-catalog-wire";
+import { documentCatalogLocales, immutableDocumentCatalogSignature, isDocumentCatalogLocale } from "./document-catalog-wire";
 
 const localSource = new LocalTranslationSource(manualTranslationPacks);
 const canonicalEnglishSource = new CanonicalEnglishSource();
@@ -66,4 +66,20 @@ export function commonTranslationSnapshot(context: RouterContextProvider, locale
 /** Compact before owning build catalogs; SSR/hydration still own their restored copies. */
 export function commonTranslationDocumentSnapshot(context: RouterContextProvider, locale: ResolvedLocaleContext) {
   return requestCommonSnapshots(context, locale).source.then(prepareDocumentCatalogs).then(ownPreparedNamespaces);
+}
+
+export async function commonTranslationDataSnapshot(
+  context: RouterContextProvider, locale: ResolvedLocaleContext, versions: ReadonlyMap<string, string>,
+) {
+  const state = requestCommonSnapshots(context, locale);
+  const snapshot = await state.source;
+  // Identity is stricter than equal content: persisted and runtime catalogs stay inline.
+  const chain = [locale.translationLocale, ...snapshot.fallbackLocales];
+  if (chain.every(tag => isDocumentCatalogLocale(tag) &&
+    snapshot.resourcesByLocale[tag]?.common === staticCommonBundles[tag].resources &&
+    snapshot.bundleVersions[tag]?.common === versions.get(tag))) {
+    const compact = prepareDocumentCatalogs(snapshot);
+    if (immutableDocumentCatalogSignature(compact)) return compact;
+  }
+  return state.full ??= state.source.then(ownPreparedNamespaces);
 }

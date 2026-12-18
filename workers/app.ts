@@ -1,4 +1,4 @@
-import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
+import { dataCatalogVersionsContext, isCatalogDataRequest, readDataCatalogVersions, shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { withPostgresCleanup } from "../db/postgres-deadlines";
 import {createHyperdriveOwnerOverview} from "../db/hyperdrive-owner-overview";
 import {ownerOverviewMonitoringContext} from "../app/super-admin/request-context";
@@ -115,6 +115,8 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     const requestStarted = performance.now();
     const context = new RouterContextProvider();
     context.set(compactDocumentCatalogsContext, shouldCompactDocumentCatalogs(request));
+    const catalogData = isCatalogDataRequest(request);
+    if (catalogData) context.set(dataCatalogVersionsContext, readDataCatalogVersions(request.headers.get("X-Vico-Common-Catalogs")));
     context.set(authMailRuntimeContext, createMailRuntime(
       env as Env & AuthMailEnvironment, context, import.meta.env.DEV ? "local" : "production",
     ));
@@ -222,7 +224,12 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(ownerIntegrationsMonitoringContext,createHyperdriveOwnerIntegrations(webConnectionString,ownerUserId,()=>ownerMonitoring.readSystem(),integrationRuntimeFacts,requiredLocalization.current));
     context.set(ownerOverviewMonitoringContext,createHyperdriveOwnerOverview(webConnectionString,localizationConnectionString,ownerUserId,import.meta.env.MODE,integrationRuntimeFacts,requiredLocalization.current));
     const response = await requestHandler(request, context);
-    const finalResponse = protectFrameworkFailure(request, response);
+    let finalResponse = protectFrameworkFailure(request, response);
+    if (catalogData && finalResponse.headers.get("Cache-Control") !== "private, no-store") {
+      const headers = new Headers(finalResponse.headers);
+      headers.set("Cache-Control", "private, no-store");
+      finalResponse = new Response(finalResponse.body, { status: finalResponse.status, statusText: finalResponse.statusText, headers });
+    }
     return recordResponse(withAuthSessionCookies(finalResponse, authHeaders));
     } finally {
       // A failure or early 503 still finalizes the bounded collector. Never

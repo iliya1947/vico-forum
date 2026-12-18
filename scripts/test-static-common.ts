@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RouterContextProvider } from "react-router";
-import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../app/localization/common-snapshot.server";
+import { commonTranslationDataSnapshot, commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../app/localization/common-snapshot.server";
 import { uiTranslationStoreContext } from "../app/localization/request-context";
 import { staticCommonBundles } from "../app/localization/generated/static-common";
 import { codeOwnedBundleInputs, compileExactLocaleNamespaceBundle } from "../app/localization/bundles";
@@ -15,7 +15,7 @@ import { PersistentBundleIntegrityError, verifyPersistedCompiledBundle } from ".
 import { manualTranslationPacks } from "../app/localization/manual-packs";
 import { documentCatalogMetaValue, parseDocumentCatalogMeta, restoreDocumentCatalogs } from "../app/localization/document-catalog-wire";
 import { prepareDocumentCatalogs } from "../app/localization/document-catalog-prepare.server";
-import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
+import { isCatalogDataRequest, readDataCatalogVersions, shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { createTranslationRuntime } from "../app/localization/runtime";
 import { createServerCommonTranslation } from "../app/localization/common-translation-runtime";
 import { readPreparedCommonBundle } from "../app/localization/prepared-common.server";
@@ -342,4 +342,41 @@ test("application components use the shared Common hook on both server and brows
     }
   }
   visit("app");
+});
+
+test("navigation catalogs require an original allowed GET and valid build IDs", () => {
+  const he = "he:" + staticCommonBundles.he.bundleVersion;
+  const en = "en:" + staticCommonBundles.en.bundleVersion;
+  assert.ok(readDataCatalogVersions(he + "," + en));
+  assert.equal(readDataCatalogVersions(he + "," + he), null);
+  assert.equal(readDataCatalogVersions("he:" + "f".repeat(64)), null);
+  for (const path of ["/he/sign-in.data", "/he/_.data", "/ru/categories/help-solutions/_.data"]) {
+    const url = "https://example.invalid" + path;
+    assert.equal(isCatalogDataRequest(new Request(url)), true);
+    assert.equal(isCatalogDataRequest(new Request(url, { method: "POST" })), false);
+  }
+  for (const path of ["/he/sign-in", "/he/admin.data", "/he/sign-in%2Edata"]) {
+    assert.equal(isCatalogDataRequest(new Request("https://example.invalid" + path)), false);
+  }
+});
+
+test("navigation emits only a complete prepared chain, with no extra source reads", async () => {
+  const { ctx, count } = makeDocumentSnapshotTestContext();
+  const locale = lc("he");
+  const he = "he:" + staticCommonBundles.he.bundleVersion;
+  const en = "en:" + staticCommonBundles.en.bundleVersion;
+  const full = await commonTranslationDataSnapshot(ctx, locale, readDataCatalogVersions(en)!);
+  assert.ok(full.resourcesByLocale.he?.common);
+  assert.equal(full, await commonTranslationSnapshot(ctx, locale));
+  const compact = await commonTranslationDataSnapshot(ctx, locale, readDataCatalogVersions(he + "," + en)!);
+  assert.deepEqual(restoreDocumentCatalogs(compact), full.resourcesByLocale);
+  assert.equal(compact.resourcesByLocale.he?.common, undefined);
+  assert.deepEqual(count, { read: 1, approved: 1 });
+
+  const live = makeDocumentSnapshotTestContext().ctx;
+  const persisted = { ...staticCommonBundles.he, resources: { ...staticCommonBundles.he.resources } };
+  live.set(uiTranslationStoreContext, { read: async tag => tag === "he" ? persisted : undefined, readApproved: async () => [] });
+  const fallback = await commonTranslationDataSnapshot(live, locale, readDataCatalogVersions(he + "," + en)!);
+  assert.equal(fallback.resourcesByLocale.he?.common, persisted.resources);
+  assert.ok(fallback.resourcesByLocale.en?.common);
 });
