@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Outlet, redirect, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
-import { prepareDocumentCatalogs } from "../localization/document-catalog-prepare.server";
-import { commonTranslationSnapshot } from "../localization/common-snapshot.server";
+import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../localization/common-snapshot.server";
 import { parseLocaleCandidate } from "../localization/locale";
 import {
   localeContext,
@@ -93,7 +92,9 @@ export async function loader(args: LocaleBoundaryArgs) {
     .map(({ tag, nativeName, direction }) => ({ tag, nativeName, direction }))
     .sort((left, right) => left.tag < right.tag ? -1 : left.tag > right.tag ? 1 : 0);
 
-  const snapshot = await commonTranslationSnapshot(args.context, locale);
+  const snapshot = await (args.context.get(compactDocumentCatalogsContext)
+    ? commonTranslationDocumentSnapshot(args.context, locale)
+    : commonTranslationSnapshot(args.context, locale));
   const session = authSessionForRequest(args.context);
   // Presentation-only link: a missing optional binding in a non-Worker context is not Owner authority.
   let ownerBinding: unknown;
@@ -174,7 +175,7 @@ export async function loader(args: LocaleBoundaryArgs) {
     }
   }
   return {
-    ...(args.context.get(compactDocumentCatalogsContext) ? prepareDocumentCatalogs(snapshot) : snapshot),
+    ...snapshot,
     activeLocales,
     authUser: session
       ? {

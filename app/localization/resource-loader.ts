@@ -29,6 +29,8 @@ export class TranslationResourceLoader {
     private readonly bundleStore?: TranslationBundleReader,
     private readonly generationPolicyVersion: string | null = null,
     private readonly readPrepared?: ReadPreparedTranslationBundle,
+    private readonly materializePrepared: (bundle: PreparedTranslationBundle) => Record<string, string> =
+      (bundle) => ({ ...bundle.resources }),
   ) {}
 
   async load(locale: ResolvedLocaleContext, namespaces: readonly string[]): Promise<TranslationSnapshot> {
@@ -52,8 +54,7 @@ export class TranslationResourceLoader {
         } else {
           const prepared = await this.readPrepared?.(tag, namespace, this.generationPolicyVersion);
           if (prepared) {
-            // The build artifact is shared, but each request owns its resource object.
-            runtimeBundle[namespace] = { ...prepared.resources };
+            runtimeBundle[namespace] = this.materializePrepared(prepared);
             versions[namespace] = prepared.bundleVersion;
             if (prepared.staleKeys.length) (staleKeys[tag] ??= []).push(...prepared.staleKeys);
           } else {
