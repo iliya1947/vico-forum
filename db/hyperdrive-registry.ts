@@ -1,3 +1,4 @@
+import type { LocalizationReadTransport } from "./localization-read-transport";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import {
@@ -32,13 +33,20 @@ export function createHyperdriveRegistryLoader(
   connectionString: string,
   createClient: PostgreSqlClientFactory = defaultClientFactory,
   reportDegraded: RegistryDegradedReporter = defaultDegradedReporter,
+  transport?: LocalizationReadTransport,
 ): () => Promise<LoadedLocaleRegistry> {
   const load = createRequestRegistryLoader({
     async readAll() {
-      const client = createClient(connectionString);
+      const read = (client: Client) => new DrizzleLocaleRepository(drizzle(client)).readAll();
       try {
-        await client.connect();
-        return await new DrizzleLocaleRepository(drizzle(client)).readAll();
+        if (transport) return await transport.run(read);
+        const client = createClient(connectionString);
+        try {
+          await client.connect();
+          return await read(client);
+        } finally {
+          await bestEffortDiscardClient(client);
+        }
       } catch (error) {
         if (
           !isPostgresAvailabilityFailure(error) &&
@@ -46,8 +54,6 @@ export function createHyperdriveRegistryLoader(
           !isPostgresQueryTimeout(error)
         ) throw error;
         throw new RegistryConnectionUnavailableError({ cause: error });
-      } finally {
-        await bestEffortDiscardClient(client);
       }
     },
   });

@@ -1,3 +1,4 @@
+import type { LocalizationReadTransport } from "./localization-read-transport";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import {
@@ -46,6 +47,7 @@ export function createHyperdriveUiTranslationStore(
   connectionString: string,
   createClient: PostgreSqlClientFactory = defaultClientFactory,
   reportDegraded: UiTranslationStoreDegradedReporter = defaultDegradedReporter,
+  transport?: LocalizationReadTransport,
 ): UiTranslationStore & TranslationBundleReader {
   let circuitOpen = false;
   let compiledCircuitOpen = false;
@@ -59,14 +61,18 @@ export function createHyperdriveUiTranslationStore(
   const withStore = async <T>(operation: (store: {
     raw: DrizzleUiTranslationStore; bundles: DrizzleUiTranslationBundleStore;
   }) => Promise<T>): Promise<T> => {
-    const client = createClient(connectionString);
-    try {
-      await connectClient(client);
+    const read = (client: Client) => {
       const database = drizzle(client);
-      return await operation({
+      return operation({
         raw: new DrizzleUiTranslationStore(database),
         bundles: new DrizzleUiTranslationBundleStore(database),
       });
+    };
+    if (transport) return transport.run(read, connectClient);
+    const client = createClient(connectionString);
+    try {
+      await connectClient(client);
+      return await read(client);
     } finally {
       await bestEffortDiscardClient(client);
     }
