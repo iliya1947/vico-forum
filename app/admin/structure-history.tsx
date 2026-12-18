@@ -1,10 +1,10 @@
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {StructureHistoryChange} from "../../db/admin-history";
 
 /** Closed projection of stored structural facts. Never renders arbitrary context
  * or reads the topic source/current names to reconstruct an old event. */
 export function StructureHistoryDetails({change}:{change:StructureHistoryChange}){
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {before,after}=change.context;
   const value=(text:string|null|undefined)=>text===null||text===undefined?t("historyNoValue"):<bdi dir="auto">{text}</bdi>;
   return <dl className="admin-structure-history-change">

@@ -1,5 +1,5 @@
 import {Link} from "react-router";
-import {useTranslation} from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type {OwnerLocalizationCurrent} from "../../db/owner-localization-monitoring";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import {SuperAdminShell,formatTime} from "./view";
@@ -7,7 +7,7 @@ import {useOwnerSnapshot} from "./owner-snapshot";
 import {localizationLabels} from "./localization-labels";
 
 export function SuperAdminLocalization({locale,state,viewerId}:{locale:string;state:OwnerLocalizationCurrent;viewerId:string}){
-  const {t}=useTranslation("common"),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t("profileSectionUnavailable")}</p></SuperAdminShell>;
   const value=(v:string|boolean|null)=>v===null?t("superAdminNotRecorded"):typeof v==="boolean"?t(v?"superAdminSa02FlagEnabled":"superAdminSa02FlagDisabled"):
     /^\d+$/.test(v)?new Intl.NumberFormat(locale).format(BigInt(v)):<bdi>{v}</bdi>;

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { RouterContextProvider } from "react-router";
 import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../app/localization/common-snapshot.server";
 import { uiTranslationStoreContext } from "../app/localization/request-context";
@@ -325,4 +327,19 @@ test("server translator does not share inline, mismatched or altered locales", a
   assert.notStrictEqual(live, createServerCommonTranslation(mixed, true));
   assert.equal(live.t("authEmailHeading"), snapshotMutationSentinel);
   assert.equal(createServerCommonTranslation(compact, true).t("authEmailHeading"), base.t("authEmailHeading"));
+});
+
+test("application components use the shared Common hook on both server and browser", () => {
+  const allowed = new Set(["app/localization/common-translation-context.ts", "app/routes/locale-boundary.tsx"]);
+  function visit(directory: string) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (/\.tsx?$/.test(entry.name) &&
+        /from\s+["']react-i18next["']/.test(readFileSync(path, "utf8"))) {
+        assert.ok(allowed.has(path.replaceAll("\\", "/")), "Common provider bypassed in " + path);
+      }
+    }
+  }
+  visit("app");
 });
