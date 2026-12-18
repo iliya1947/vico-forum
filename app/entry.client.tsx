@@ -9,7 +9,7 @@ const loaders = {
   he: () => import("./localization/generated/document-catalog-he"),
 };
 
-async function prepareDocumentCatalogs(): Promise<void> {
+async function prepareDocumentCatalogs(): Promise<string | undefined> {
   const marker = document.querySelector<HTMLMetaElement>('meta[name="vico-document-catalogs"]');
   if (!marker) return;
   const references = parseDocumentCatalogMeta(marker.content);
@@ -20,13 +20,14 @@ async function prepareDocumentCatalogs(): Promise<void> {
     }
     registerDocumentCatalog(locale, documentCatalog);
   }));
+  return marker.content;
 }
 
-void prepareDocumentCatalogs().then(() => startTransition(() => {
+void prepareDocumentCatalogs().then(catalogs => startTransition(() => {
   hydrateRoot(
     document,
     <StrictMode>
-      <HydratedRouter />
+      <HydratedRouter unstable_vicoCommonCatalogs={() => catalogs} />
     </StrictMode>,
   );
 })).catch(() => {

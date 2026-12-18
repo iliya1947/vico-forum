@@ -159,3 +159,181 @@ index 55db08e4fc3904ec9322f23bbc18feb2f0dbe912..53256ee314f45f7e654d4d7ac039a607
  			staticHandlerContext: context,
  			criticalCss,
  			serverHandoffString: createServerHandoffString({
+diff --git a/dist/development/lib/dom-export/hydrated-router.js b/dist/development/lib/dom-export/hydrated-router.js
+--- a/dist/development/lib/dom-export/hydrated-router.js
++++ b/dist/development/lib/dom-export/hydrated-router.js
+@@ -35,7 +35,7 @@
+ 		};
+ 	}
+ }
+-function createHydratedRouter({ getContext, instrumentations }) {
++function createHydratedRouter({ getContext, instrumentations, vicoCommonCatalogs }) {
+ 	initSsrInfo();
+ 	if (!ssrInfo) throw new Error("You must be using the SSR features of React Router in order to skip passing a `router` prop to `<RouterProvider>`");
+ 	let localSsrInfo = ssrInfo;
+@@ -82,7 +82,7 @@
+ 		mapRouteProperties: UNSAFE_defaultMapRouteProperties,
+ 		hydrationRouteProperties: UNSAFE_hydrationRouteProperties,
+ 		instrumentations,
+-		dataStrategy: UNSAFE_getTurboStreamSingleFetchDataStrategy(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr),
++		dataStrategy: UNSAFE_getTurboStreamSingleFetchDataStrategy(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr, vicoCommonCatalogs),
+ 		patchRoutesOnNavigation: UNSAFE_getPatchRoutesOnNavigationFunction(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, ssrInfo.context.basename)
+ 	});
+ 	ssrInfo.router = router;
+@@ -109,7 +109,8 @@
+ function HydratedRouter(props) {
+ 	if (!router) router = createHydratedRouter({
+ 		getContext: props.getContext,
+-		instrumentations: props.instrumentations
++		instrumentations: props.instrumentations,
++		vicoCommonCatalogs: props.unstable_vicoCommonCatalogs
+ 	});
+ 	let [criticalCss, setCriticalCss] = React$1.useState(process.env.NODE_ENV === "development" ? ssrInfo?.context.criticalCss : void 0);
+ 	React$1.useEffect(() => {
+diff --git a/dist/development/lib/dom-export/hydrated-router.d.ts b/dist/development/lib/dom-export/hydrated-router.d.ts
+--- a/dist/development/lib/dom-export/hydrated-router.d.ts
++++ b/dist/development/lib/dom-export/hydrated-router.d.ts
+@@ -18,6 +18,7 @@
+    * functions.
+    */
+   getContext?: RouterInit["getContext"];
++  unstable_vicoCommonCatalogs?: () => string | undefined;
+   /**
+    * Array of instrumentation objects allowing you to instrument the router and
+    * individual routes prior to router initialization (and on any subsequently
+diff --git a/dist/development/lib/dom/ssr/single-fetch.js b/dist/development/lib/dom/ssr/single-fetch.js
+--- a/dist/development/lib/dom/ssr/single-fetch.js
++++ b/dist/development/lib/dom/ssr/single-fetch.js
+@@ -56,7 +56,7 @@
+ 		nonce
+ 	})));
+ }
+-function getTurboStreamSingleFetchDataStrategy(getRouter, manifest, routeModules, ssr) {
++function getTurboStreamSingleFetchDataStrategy(getRouter, manifest, routeModules, ssr, vicoCommonCatalogs) {
+ 	let dataStrategy = getSingleFetchDataStrategyImpl(getRouter, (match) => {
+ 		let manifestRoute = manifest.routes[match.route.id];
+ 		invariant(manifestRoute, "Route not found in manifest");
+@@ -64,7 +64,7 @@
+ 			hasLoader: manifestRoute.hasLoader,
+ 			hasClientLoader: manifestRoute.hasClientLoader
+ 		};
+-	}, fetchAndDecodeViaTurboStream, ssr);
++	}, (args, targetRoutes) => fetchAndDecodeViaTurboStream(args, targetRoutes, vicoCommonCatalogs), ssr);
+ 	return async (args) => args.runClientMiddleware(dataStrategy);
+ }
+ function getSingleFetchDataStrategyImpl(getRouter, getRouteInfo, fetchAndDecode, ssr, shouldAllowOptOut = () => true) {
+@@ -231,14 +231,23 @@
+ 	else url.pathname = `${url.pathname}.${extension}`;
+ 	return url;
+ }
+-async function fetchAndDecodeViaTurboStream(args, targetRoutes) {
++async function fetchAndDecodeViaTurboStream(args, targetRoutes, vicoCommonCatalogs) {
+ 	let { request } = args;
+ 	let url = singleFetchUrl(request.url, "data");
+ 	if (request.method === "GET") {
+ 		url = stripIndexParam(url);
+ 		if (targetRoutes) url.searchParams.set("_routes", targetRoutes.join(","));
+ 	}
+-	let res = await fetch(url, await createRequestInit(request));
++	let init = await createRequestInit(request);
++	let catalogs = request.method === "GET" && typeof window !== "undefined" && url.origin === window.location.origin && vicoCommonCatalogs?.();
++	let res;
++	if (catalogs) {
++		res = await fetch(url, { ...init, headers: { "X-Vico-Common-Catalogs": catalogs }, redirect: "manual" });
++		// HTTP redirects must not forward this advertisement to another origin.
++		if (res.type === "opaqueredirect") res = await fetch(url, init);
++	} else {
++		res = await fetch(url, init);
++	}
+ 	if (res.status >= 400 && !res.headers.has("X-Remix-Response")) throw new ErrorResponseImpl(res.status, res.statusText, await res.text());
+ 	if (res.status === 204 && res.headers.has("X-Remix-Redirect")) return {
+ 		status: 202,
+diff --git a/dist/production/lib/dom-export/hydrated-router.js b/dist/production/lib/dom-export/hydrated-router.js
+--- a/dist/production/lib/dom-export/hydrated-router.js
++++ b/dist/production/lib/dom-export/hydrated-router.js
+@@ -35,7 +35,7 @@
+ 		};
+ 	}
+ }
+-function createHydratedRouter({ getContext, instrumentations }) {
++function createHydratedRouter({ getContext, instrumentations, vicoCommonCatalogs }) {
+ 	initSsrInfo();
+ 	if (!ssrInfo) throw new Error("You must be using the SSR features of React Router in order to skip passing a `router` prop to `<RouterProvider>`");
+ 	let localSsrInfo = ssrInfo;
+@@ -82,7 +82,7 @@
+ 		mapRouteProperties: UNSAFE_defaultMapRouteProperties,
+ 		hydrationRouteProperties: UNSAFE_hydrationRouteProperties,
+ 		instrumentations,
+-		dataStrategy: UNSAFE_getTurboStreamSingleFetchDataStrategy(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr),
++		dataStrategy: UNSAFE_getTurboStreamSingleFetchDataStrategy(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr, vicoCommonCatalogs),
+ 		patchRoutesOnNavigation: UNSAFE_getPatchRoutesOnNavigationFunction(() => router, ssrInfo.manifest, ssrInfo.routeModules, ssrInfo.context.ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, ssrInfo.context.basename)
+ 	});
+ 	ssrInfo.router = router;
+@@ -109,7 +109,8 @@
+ function HydratedRouter(props) {
+ 	if (!router) router = createHydratedRouter({
+ 		getContext: props.getContext,
+-		instrumentations: props.instrumentations
++		instrumentations: props.instrumentations,
++		vicoCommonCatalogs: props.unstable_vicoCommonCatalogs
+ 	});
+ 	let [criticalCss, setCriticalCss] = React$1.useState(process.env.NODE_ENV === "development" ? ssrInfo?.context.criticalCss : void 0);
+ 	React$1.useEffect(() => {
+diff --git a/dist/production/lib/dom-export/hydrated-router.d.ts b/dist/production/lib/dom-export/hydrated-router.d.ts
+--- a/dist/production/lib/dom-export/hydrated-router.d.ts
++++ b/dist/production/lib/dom-export/hydrated-router.d.ts
+@@ -18,6 +18,7 @@
+    * functions.
+    */
+   getContext?: RouterInit["getContext"];
++  unstable_vicoCommonCatalogs?: () => string | undefined;
+   /**
+    * Array of instrumentation objects allowing you to instrument the router and
+    * individual routes prior to router initialization (and on any subsequently
+diff --git a/dist/production/lib/dom/ssr/single-fetch.js b/dist/production/lib/dom/ssr/single-fetch.js
+--- a/dist/production/lib/dom/ssr/single-fetch.js
++++ b/dist/production/lib/dom/ssr/single-fetch.js
+@@ -56,7 +56,7 @@
+ 		nonce
+ 	})));
+ }
+-function getTurboStreamSingleFetchDataStrategy(getRouter, manifest, routeModules, ssr) {
++function getTurboStreamSingleFetchDataStrategy(getRouter, manifest, routeModules, ssr, vicoCommonCatalogs) {
+ 	let dataStrategy = getSingleFetchDataStrategyImpl(getRouter, (match) => {
+ 		let manifestRoute = manifest.routes[match.route.id];
+ 		invariant(manifestRoute, "Route not found in manifest");
+@@ -64,7 +64,7 @@
+ 			hasLoader: manifestRoute.hasLoader,
+ 			hasClientLoader: manifestRoute.hasClientLoader
+ 		};
+-	}, fetchAndDecodeViaTurboStream, ssr);
++	}, (args, targetRoutes) => fetchAndDecodeViaTurboStream(args, targetRoutes, vicoCommonCatalogs), ssr);
+ 	return async (args) => args.runClientMiddleware(dataStrategy);
+ }
+ function getSingleFetchDataStrategyImpl(getRouter, getRouteInfo, fetchAndDecode, ssr, shouldAllowOptOut = () => true) {
+@@ -231,14 +231,23 @@
+ 	else url.pathname = `${url.pathname}.${extension}`;
+ 	return url;
+ }
+-async function fetchAndDecodeViaTurboStream(args, targetRoutes) {
++async function fetchAndDecodeViaTurboStream(args, targetRoutes, vicoCommonCatalogs) {
+ 	let { request } = args;
+ 	let url = singleFetchUrl(request.url, "data");
+ 	if (request.method === "GET") {
+ 		url = stripIndexParam(url);
+ 		if (targetRoutes) url.searchParams.set("_routes", targetRoutes.join(","));
+ 	}
+-	let res = await fetch(url, await createRequestInit(request));
++	let init = await createRequestInit(request);
++	let catalogs = request.method === "GET" && typeof window !== "undefined" && url.origin === window.location.origin && vicoCommonCatalogs?.();
++	let res;
++	if (catalogs) {
++		res = await fetch(url, { ...init, headers: { "X-Vico-Common-Catalogs": catalogs }, redirect: "manual" });
++		// HTTP redirects must not forward this advertisement to another origin.
++		if (res.type === "opaqueredirect") res = await fetch(url, init);
++	} else {
++		res = await fetch(url, init);
++	}
+ 	if (res.status >= 400 && !res.headers.has("X-Remix-Response")) throw new ErrorResponseImpl(res.status, res.statusText, await res.text());
+ 	if (res.status === 204 && res.headers.has("X-Remix-Redirect")) return {
+ 		status: 202,
