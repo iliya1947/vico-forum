@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumTableCellMarkdown } from "./markdown";
 import { parseTableCellMarkdown } from "./table-code";
 import {
@@ -22,7 +22,7 @@ export function VisualTableCell({ cell, offset, tableStart, row, column, align, 
   cell: TableCell; offset: number; tableStart: number; row: number; column: number; align: MarkdownTable["align"][number]; disabled: boolean; spellCheck: boolean;
   onReplaceRange: (range: SourceSpan, replacement: string) => void; onOpen: OpenCellSource;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const value = useMemo(() => literalValue(cell.text), [cell.text]);
   const range = { start: offset + cell.span.start, end: offset + cell.span.end };
   const Tag = row === 0 ? "th" : "td";
@@ -46,7 +46,7 @@ export function TableCellSourceDialog({ original, disabled, spellCheck, onApply,
   original: string; disabled: boolean; spellCheck: boolean;
   onApply: (draft: string) => CellEditError | null; onDismiss: () => void;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);

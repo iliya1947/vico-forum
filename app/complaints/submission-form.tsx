@@ -1,13 +1,13 @@
 import { useId, useState } from "react";
 import { useFetcher } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintSubmissionResponse } from "./response";
 
 export function ComplaintSubmissionForm({ locale, topicId, postId, revisionId, accountId }: {
   locale: string; topicId: string; postId?: string; revisionId: string; accountId: string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const id = useId();
   const fetcher = useFetcher<ComplaintSubmissionResponse>();
   const [opened,setOpened] = useState(false);

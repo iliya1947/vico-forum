@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Link, useLocation, useNavigationType, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { ProfileOwnerData } from "./sections";
 import { HistoryEntry } from "../super-admin/history-entry";
 import { forumProfilePath } from "../forum/paths";
@@ -14,7 +14,7 @@ function utc(value: string, locale: string) {
 }
 
 export function SectionUnavailable({ id, label }: { id: string; label: string }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const revalidator = useRevalidator();
   return <section id={id} className="profile-card" aria-labelledby={id + "-heading"}>
     <h2 id={id + "-heading"}>{label}</h2>
@@ -27,7 +27,7 @@ export function SectionUnavailable({ id, label }: { id: string; label: string })
 export function OwnerProfileSections({ locale, targetId, owner }: {
   locale: string; targetId: string; owner: ProfileOwnerData;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const location = useLocation();
   const navigationType = useNavigationType();
   const previousLocationKey = useRef(location.key);

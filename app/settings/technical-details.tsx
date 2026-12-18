@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useAdministratorPreferences } from "./administrator-preferences";
 
 /** Only secondary IDs/slugs may be disclosed; reasons, errors and controls stay outside. */
 export function TechnicalDetails({ accountId, children }: {
   accountId: string | null; children: ReactNode;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const prefs = useAdministratorPreferences(accountId);
   const [manual, setManual] = useState<{ accountId: string | null; open: boolean } | null>(null);
   const open = manual?.accountId === accountId ? manual.open : prefs.technicalDetailsExpanded;

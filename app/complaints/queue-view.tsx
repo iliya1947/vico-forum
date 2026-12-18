@@ -2,7 +2,7 @@ import { AttentionNextPage } from "../forum/attention-next-page";
 import {complaintStaffFeedback} from "./staff-feedback";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useFetcher, useLocation, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumShell } from "../forum/ui";
 import { forumTopicPath, forumPostPath } from "../forum/paths";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
@@ -13,7 +13,7 @@ export const complaintReviewPath=(locale:string,id:string)=>`/${encodeURICompone
 export const complaintTriagePath=(locale:string,id:string)=>`/${encodeURIComponent(locale)}/attention/complaints/${encodeURIComponent(id)}`;
 
 export function ComplaintCaseSummary({locale,item,openLink=true}:{locale:string;item:ComplaintQueueCase;openLink?:boolean}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const number=new Intl.NumberFormat(locale);
   const date=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
   return <article className="attention-case complaint-case" data-case-id={item.id}>
@@ -37,7 +37,7 @@ export function ComplaintCaseSummary({locale,item,openLink=true}:{locale:string;
 }
 
 export function ComplaintQueueList({locale,queue}:{locale:string;queue:ComplaintQueuePage}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <div className="complaint-queue">
     <p className="complaint-queue-total">{t("complaintQueueTotal",{total:new Intl.NumberFormat(locale).format(queue.total)})}</p>
     {queue.cases.length?<ul className="attention-case-list">{queue.cases.map(item=><li key={item.id}><ComplaintCaseSummary locale={locale} item={item}/></li>)}</ul>:
@@ -53,7 +53,7 @@ export function ComplaintQueueList({locale,queue}:{locale:string;queue:Complaint
 export function ComplaintActivityBoundary({accountId,locale,caseId,active=true,children}:{
   accountId:string;locale:string;caseId:string;active?:boolean;children:ReactNode;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {pathname,search}=useLocation();
   const [denied,setDenied]=useState(false);
   if(denied)return <ForumShell locale={locale} variant="attention">
@@ -108,7 +108,7 @@ function ComplaintActivity({accountId,locale,caseId,onDenied}:{
 }
 
 export function ComplaintTriageView({accountId,locale,item}:{accountId:string;locale:string;item:ComplaintQueueCase}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
   const nonce=useRef("");
   // A rejected POST retains the same operation even after an earlier successful command.

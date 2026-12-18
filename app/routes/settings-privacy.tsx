@@ -2,7 +2,7 @@ import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/ro
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useState } from "react";
 import { data, useFetcher, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { useHeaderAuthSessionStamp, useHeaderAuthUser } from "../auth/auth-controls";
 import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { authSessionForRequest } from "../auth/request-context";
@@ -107,7 +107,7 @@ type PrivacyEdit = {
 function PrivacyForm({ accountId, sessionStamp, showOnline, documentOutcome }: {
   accountId: string; sessionStamp: string; showOnline: boolean; documentOutcome?: PrivacyOutcome;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const fetcher = useFetcher<PrivacyOutcome>();
   const navigating = useNavigation().state !== "idle";
   const busy = navigating || fetcher.state !== "idle";
@@ -161,7 +161,7 @@ const privacyErrors = {
 export default function SettingsPrivacyRoute() {
   const state = useLoaderData<typeof loader>();
   const outcome = useActionData<typeof action>();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const currentUserId = useHeaderAuthUser()?.id;
   const currentStamp = useHeaderAuthSessionStamp();
   const currentAccount = currentUserId === state.accountId && currentStamp === state.sessionStamp;

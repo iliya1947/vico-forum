@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Outlet, redirect, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
 import { commonTranslationDocumentSnapshot, commonTranslationSnapshot } from "../localization/common-snapshot.server";
@@ -10,6 +10,9 @@ import {
 } from "../localization/request-context";
 import { resolveExplicitLocale } from "../localization/resolver";
 import { createTranslationRuntime } from "../localization/runtime";
+import { commonTranslationContext } from "../localization/common-translation-context";
+import { createServerCommonTranslation } from "../localization/common-translation-runtime";
+import type { DocumentTranslationSnapshot } from "../localization/document-catalog-wire";
 import { authSessionForRequest } from "../auth/request-context";
 import { authSessionPresentationStamp } from "../auth/session-presentation.server";
 import { HeaderAuthProvider } from "../auth/auth-controls";
@@ -195,11 +198,28 @@ export async function loader(args: LocaleBoundaryArgs) {
   };
 }
 
+type TranslationProviderProps = {
+  snapshot: DocumentTranslationSnapshot;
+  isGuest: boolean;
+  children: ReactNode;
+};
+
+function ServerTranslationProvider({ snapshot, isGuest, children }: TranslationProviderProps) {
+  const translation = useMemo(() => createServerCommonTranslation(snapshot, isGuest), [snapshot, isGuest]);
+  return <commonTranslationContext.Provider value={translation}>{children}</commonTranslationContext.Provider>;
+}
+
+function BrowserTranslationProvider({ snapshot, children }: TranslationProviderProps) {
+  const i18n = useMemo(() => createTranslationRuntime(snapshot), [snapshot]);
+  return <I18nextProvider i18n={i18n} defaultNS="common">{children}</I18nextProvider>;
+}
+
+const DocumentTranslationProvider = import.meta.env.SSR ? ServerTranslationProvider : BrowserTranslationProvider;
+
 export default function LocaleBoundary() {
   const snapshot = useLoaderData<typeof loader>();
-  const i18n = useMemo(() => createTranslationRuntime(snapshot), [snapshot]);
   return (
-    <I18nextProvider i18n={i18n} defaultNS="common">
+    <DocumentTranslationProvider snapshot={snapshot} isGuest={snapshot.authUser === null}>
       <AdministrativeRoutingProvider>
       <LocaleNavigationProvider locales={snapshot.activeLocales}>
         <HeaderAuthProvider initialUser={snapshot.authUser}>
@@ -208,6 +228,6 @@ export default function LocaleBoundary() {
         </HeaderAuthProvider>
       </LocaleNavigationProvider>
       </AdministrativeRoutingProvider>
-    </I18nextProvider>
+    </DocumentTranslationProvider>
   );
 }

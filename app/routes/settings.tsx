@@ -7,7 +7,7 @@ import { SettingsShell } from "../settings/shell";
 import { settingsForumPath, settingsUserPath, settingsAdministratorPath, settingsAccountPath, settingsPrivacyPath } from "../settings/paths";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 
 export const settingsPrivateHeaders = { "Cache-Control": "private, no-store" } as const;
 export function headers() { return settingsPrivateHeaders; }
@@ -23,7 +23,7 @@ export function loader({ params, context }: { params: { locale?: string }; conte
 
 export default function SettingsRoute() {
   const { locale, canViewForum } = useLoaderData<typeof loader>();
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const header = useHeaderAuthUser();
   const canViewAdministrator = !!(header?.canViewAdminPanel || header?.canViewModerationAttention);
   return <SettingsShell locale={locale} canViewForum={canViewForum}>

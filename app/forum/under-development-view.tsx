@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 
 import { forumIndexPath } from "./paths";
 import {
@@ -15,7 +15,7 @@ export function UnderDevelopmentView({
   locale: string;
   requestedFeature?: string | null;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const requested = isUnderDevelopmentFeatureId(requestedFeature)
     ? UNDER_DEVELOPMENT_FEATURES.find((feature) => feature.id === requestedFeature)
     : undefined;

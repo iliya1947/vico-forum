@@ -1,7 +1,7 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumShell, Breadcrumbs } from "../forum/ui";
 import {
   superAdminPath, superAdminMonitoringPath, superAdminSystemPath, superAdminEventLogPath,
@@ -27,7 +27,7 @@ export function SuperAdminShell({ locale, current, children }: {
   current: "overview" | "monitoring" | "events" | "infrastructure";
   children: ReactNode;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const routing = useAdministrativeRouting();
   const entries = [
     { id: "overview", href: superAdminPath(locale,routing), label: t("superAdminOverview") },
@@ -64,7 +64,7 @@ function monitorText(state: SystemMonitorState, locale: string) {
   ];
 }
 export function SystemMonitorCards({locale,system}: {locale:string;system:SystemOverview}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const routing = useAdministrativeRouting();
   return <div className="super-admin-monitors" data-monitor-count={system.monitors.length}>
     {system.monitors.map(state=><article className="super-admin-monitor" key={state.key}>
@@ -94,7 +94,7 @@ export function formatTime(value: string,locale:string) {
   return new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"}).format(new Date(value));
 }
 export function Timeline({ page, locale, path,viewerId }: {page:OwnerTimelinePage|OwnerHistoryPage;locale:string;path:(before?:string)=>string;viewerId?:string}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const visible=useOwnerSnapshot(page,viewerId);
   if(!visible)return null;
   return <section aria-labelledby="super-admin-timeline-heading">
@@ -111,7 +111,7 @@ export function Timeline({ page, locale, path,viewerId }: {page:OwnerTimelinePag
   </section>;
 }
 export function SuperAdminMonitoringIndex({locale}: {locale:string}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const routing = useAdministrativeRouting();
   return <SuperAdminShell locale={locale} current="monitoring">
     <section aria-labelledby="super-admin-monitoring-heading" className="admin-overview">

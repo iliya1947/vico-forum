@@ -1,7 +1,7 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumShell, Breadcrumbs } from "../forum/ui";
 import {adminForumPath} from "./forum-paths";
 import {adminUsersPath} from "./users-paths";
@@ -30,7 +30,7 @@ export function adminDestinations(locale: string, access: AdminAccess, routing: 
 }
 
 export function AdminShell({locale,access,children,current="overview"}: {locale: string; access: AdminAccess; children: ReactNode; current?: "overview" | "history" | "roles" | "forum" | "users" | "measures"}) {
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const authUser = useHeaderAuthUser();
   const accountId = access.actorId && authUser?.id === access.actorId ? access.actorId : null;
   const preferences = useAdministratorPreferences(accountId);

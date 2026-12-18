@@ -4,7 +4,7 @@ import { useHeaderAuthUser } from "../auth/auth-controls";
 import type { AdminAccess } from "./access";
 import type { HiddenInspection } from "../../db/private-visibility-queue";
 import { VisibilityRestoreForm } from "./visibility-restore-form";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { AdminShell } from "./shell";
 import { hiddenInspectionPath, hiddenQueuePath } from "./visibility-queue-path";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
@@ -24,7 +24,7 @@ export function canRestoreHiddenInspection(
 export default function VisibilityInspector() {
   const loaderSnapshot=useLoaderData<typeof loader>();
   const {locale,access,canReadPostHistory,canMoveTopic,inspection,revisions}=loaderSnapshot;
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const viewerId=useHeaderAuthUser()?.id??null;
   const canRestore=canRestoreHiddenInspection(access,inspection,viewerId);
   const routing=useAdministrativeRouting();

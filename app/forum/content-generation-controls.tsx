@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useFetcher, useLocation, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { TFunction } from "i18next";
 
 import type { ContentGenerationActionResponse } from "../localization/content-generation-response";
@@ -230,7 +230,7 @@ export function ContentGenerationUnitStatus({
   unit: ContentGenerationUnitView | undefined;
   automaticFeedback?: ContentGenerationAutomaticFeedback;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const explicitFetcher = useFetcher<ContentGenerationActionResponse>();
   const automaticFeedbackByKey = useContext(automaticFeedbackContext);
   if (!unit) return null;

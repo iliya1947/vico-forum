@@ -1,7 +1,7 @@
 import { createContext, memo, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import { remarkForumParagraphDirection, remarkForumStrikethrough } from "../markdown-syntax";
 import { remarkTableCellCode } from "./table-code";
@@ -195,7 +195,7 @@ function ForumCodeBlock({
   language?: string;
   filename?: string;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const [copyState, setCopyState] = useState<"copied" | "error" | null>(null);
   const accountId = useHeaderAuthUser()?.id ?? null;
   const [wrap, setWrap] = useState(false);
@@ -370,7 +370,7 @@ function ForumTable({ table }: { table: MarkdownTable }) {
 }
 
 function ForumMarkdownBody({ children }: { children: string }) {
-  const { t, i18n } = useTranslation("common");
+  const { t, i18n } = useCommonTranslation();
   const segments = segmentTechnicalMarkdown(children);
   return (
     <div className="post-body">

@@ -39,6 +39,22 @@ function prepared(locale: string, bundleVersion: string) {
   return bundle?.bundleVersion === bundleVersion ? bundle : undefined;
 }
 
+/** Only entirely build-owned Common documents may share a private server translator. */
+export function immutableDocumentCatalogSignature(snapshot: DocumentTranslationSnapshot): string | null {
+  const refs = snapshot.documentCatalogs;
+  if (!refs || Object.values(snapshot.resourcesByLocale).some(namespaces => Object.keys(namespaces).length !== 0)) return null;
+  const chain = [snapshot.locale.translationLocale, ...snapshot.fallbackLocales];
+  if (new Set(chain).size !== chain.length || Object.keys(refs).length !== chain.length) return null;
+  const identities: Array<readonly [string, string]> = [];
+  for (const locale of chain) {
+    if (!Object.hasOwn(refs, locale)) return null;
+    const version = refs[locale];
+    if (snapshot.bundleVersions[locale]?.common !== version || !prepared(locale, version)) return null;
+    identities.push([locale, version]);
+  }
+  return JSON.stringify(identities);
+}
+
 /** Keep personalized navigation and dynamic catalogs untouched. */
 export function compactDocumentCatalogs(snapshot: TranslationSnapshot): DocumentTranslationSnapshot {
   const references: Record<string, string> = {};

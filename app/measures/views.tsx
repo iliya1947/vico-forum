@@ -2,7 +2,7 @@ import { ReasonTextarea } from "../forum/reason-textarea";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Form, Link, useNavigation, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { ForumShell } from "../forum/ui";
 import { AdminShell } from "../admin/shell";
 import { ownMeasuresPath, ownMeasurePath, adminMeasuresPath, adminMeasurePath } from "./paths";
@@ -55,7 +55,7 @@ function useMeasurePageState() {
 }
 
 function FeedbackMessage({feedback}:{feedback:Feedback}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   if (!feedback) return null;
   return feedback.error
     ? <p className="profile-feedback is-error" role="alert">{t(errorKeys[feedback.error])}</p>
@@ -69,7 +69,7 @@ function DateText({date,locale}:{date:string;locale:string}) {
   }).format(new Date(date))} UTC</time>;
 }
 function RestrictionList({items}:{items:readonly UserMeasureRestrictionId[]}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <ul>{items.map(id=><li key={id}><span>{t(restrictionKeys[id])}</span></li>)}</ul>;
 }
 type RestrictionGroup = (typeof USER_MEASURE_RESTRICTION_GROUPS)[number];
@@ -78,7 +78,7 @@ function RestrictionGroupChoices({group,chosen,onToggle}:{
   group:RestrictionGroup;chosen:ReadonlySet<string>;
   onToggle:(ids:readonly UserMeasureRestrictionId[],checked:boolean)=>void;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const parent=useRef<HTMLInputElement>(null);
   const count=group.ids.filter(id=>chosen.has(id)).length;
   const all=count===group.ids.length;
@@ -185,7 +185,7 @@ function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>, ready:boolean, fe
 }
 
 function MeasureExpiryField({initial,ready}: {initial?:string|null;ready:boolean}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const [mode,setMode]=useState<MeasureExpiryMode>(initial===undefined?"":initial?"date":"permanent");
   const choices:readonly {value:MeasureExpiryMode;label:string}[]=[
     {value:"permanent",label:t("measuresPermanent")},
@@ -233,7 +233,7 @@ function MeasureExpiryField({initial,ready}: {initial?:string|null;ready:boolean
 function MeasureSummary({measure,locale,admin=false,detailRoute}:{
   measure:UserMeasureSummary;locale:string;admin?:boolean;detailRoute?:"own"|"admin";
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const routing = useAdministrativeRouting();
   const link=(detailRoute??(admin?"admin":"own"))==="admin"
     ?adminMeasurePath(locale,measure.id,routing):ownMeasurePath(locale,measure.id);
@@ -250,7 +250,7 @@ const measureStatusOrder = ["active","expired","lifted"] as const;
 export function GroupedMeasures({measures,locale,admin=false,detailRoute}:{
   measures:readonly UserMeasureSummary[];locale:string;admin?:boolean;detailRoute?:"own"|"admin";
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <>{measureStatusOrder.map(status=>{
     const group=measures.filter(measure=>measure.status===status);
     if(!group.length)return null;
@@ -264,7 +264,7 @@ export function GroupedMeasures({measures,locale,admin=false,detailRoute}:{
   })}</>;
 }
 function MeasureInfo({measure,locale}:{measure:UserMeasureDetail;locale:string}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   return <section aria-labelledby="measure-info-title">
     <h2 id="measure-info-title">{t("measuresDetail")}</h2>
     <p>{t("measuresStatus")}: {t(statusKeys[measure.status])}</p>
@@ -277,7 +277,7 @@ function MeasureInfo({measure,locale}:{measure:UserMeasureDetail;locale:string})
   </section>;
 }
 function AppealsAndTimeline({measure,locale}:{measure:UserMeasureDetail;locale:string}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const actionKeys={
     "measure.created":"historyMeasureCreated","measure.changed":"historyMeasureChanged",
     "measure.lifted":"historyMeasureLifted","measure.appealResolved":"historyMeasureAppealResolved",
@@ -312,7 +312,7 @@ function AppealsAndTimeline({measure,locale}:{measure:UserMeasureDetail;locale:s
 }
 
 export function OwnMeasuresIndex({locale,measures}: {locale:string;measures:UserMeasureSummary[]}) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {pending,refresh}=useMeasurePageState();
   return <ForumShell locale={locale} variant="profile">
     <section className="profile-card">
@@ -325,7 +325,7 @@ export function OwnMeasuresIndex({locale,measures}: {locale:string;measures:User
 export function OwnMeasureDetail({locale,measure,appealId,feedback}:{
   locale:string;measure:UserMeasureDetail;appealId:string;feedback:Feedback;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const {pending,refresh}=useMeasurePageState();
   const canAppeal=measure.status==="active"&&!measure.pendingAppeal&&measure.usedAppeals<3;
   return <ForumShell locale={locale} variant="profile">
@@ -353,7 +353,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,pendingAppealsP
   requestedTarget:string;createId:string;
   access:AdminAccess;maySelectAdministrativeRestrictions?:boolean;feedback:Feedback;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const routing = useAdministrativeRouting();
   const {pending,refresh}=useMeasurePageState();
   const expiryReady=useExpiryReady();
@@ -414,7 +414,7 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
   measure:UserMeasureDetail;appealId:string;ordinal:number;operationId:string;pending:boolean;
   allowAdministration:boolean;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const [outcome,setOutcome]=useState<"accepted"|"rejected">("rejected");
   const [remedy,setRemedy]=useState<""|"change"|"lift">("");
   const accepting=outcome==="accepted";
@@ -463,7 +463,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
   access:AdminAccess;changeId:string;liftId:string;reviewIds:{appealId:string;operationId:string}[];
   maySelectAdministrativeRestrictions?:boolean;feedback:Feedback;
 }) {
-  const {t}=useTranslation("common");
+  const {t}=useCommonTranslation();
   const routing = useAdministrativeRouting();
   const {pending,refresh}=useMeasurePageState();
   const isActive=measure.status==="active";

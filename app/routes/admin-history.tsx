@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import { requireAdminAccess } from "../admin/access.server";
 import { historyForRequest, parseHistoryCursor, presentAdminHistoryPage } from "../admin/history.server";
 import { historyPagePath } from "../admin/history-path";
@@ -23,7 +23,7 @@ export async function loader({request,params,context}: {request: Request; params
 }
 export default function AdminHistoryRoute() {
   const {locale,access,page,paged} = useLoaderData<typeof loader>();
-  const {t} = useTranslation("common");
+  const {t} = useCommonTranslation();
   const routing = useAdministrativeRouting();
   return <AdminShell locale={locale} access={access} current="history">
     <section aria-labelledby="admin-history-heading"><h2 id="admin-history-heading">{t("adminHistory")}</h2>

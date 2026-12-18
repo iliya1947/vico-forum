@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { useTranslation } from "react-i18next";
+import { useCommonTranslation } from "../localization/common-translation-context";
 import type { TopicMuteActionResult, UserBlockActionResult } from "./mutations.server";
 import { forumProfilePath, forumTopicPath } from "./paths";
 
@@ -10,7 +10,7 @@ export function PersonalFilterControl({ kind, targetId, actorId, locale, state }
   kind: "topic" | "user"; targetId: string; actorId: string;
   locale: string; state: PersonalFilterState;
 }) {
-  const { t } = useTranslation("common");
+  const { t } = useCommonTranslation();
   const fetcher = useFetcher<TopicMuteActionResult | UserBlockActionResult>();
   const revalidator = useRevalidator();
   const [needsRefresh, setNeedsRefresh] = useState(false);
