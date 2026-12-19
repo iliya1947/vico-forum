@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { data, Link, useLoaderData } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { credentialPagePath, verificationReturnPath } from "../auth/credential-path";
 import { verificationClientActions, type VerificationResult } from "../auth/auth-client";
@@ -16,7 +16,7 @@ export function loader({ request, params }: { request: Request; params: { locale
 
 export default function ResendVerificationPage() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const busy = useRef(false);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { ForumMutationError, TopicWatchActionResult } from "./mutations.server";
 import { forumTopicPath } from "./paths";
 
@@ -10,7 +10,7 @@ export type TopicWatchState = "on" | "off" | "unavailable";
 export function TopicWatchControl({ topicId, actorId, locale, state }: {
   topicId: string; actorId: string; locale: string; state: TopicWatchState;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const fetcher = useFetcher<TopicWatchActionResult | ForumMutationError>();
   const revalidator = useRevalidator();
   // The server loader is the sole authority for confirmed Watch state.

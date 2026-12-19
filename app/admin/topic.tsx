@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { Link } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { AdminAccess } from "./access";
 import type { AdminTopic } from "./topic-model";
 import type { ContentTranslationPresentation } from "../localization/content-translation-presentation";
@@ -37,7 +37,7 @@ export function AdminTopicView({
   canReadPostHistory = false, actorId,
   canModerateHelpSolution, pendingDuplicateAppeal,
 }: AdminTopicViewProps) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();
   const window = topic.window;
   const numbers = window

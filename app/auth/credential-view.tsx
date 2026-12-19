@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { authClientActions, emailAuthClientActions, type AuthClientActions, type EmailAuthActions } from "./auth-client";
 import { LocaleNavigationProvider, useLocaleNavigation } from "../localization/locale-navigation";
@@ -47,7 +47,7 @@ function CredentialForm({
   locale, mode, returnTo, registrationFlags, callbackError, entry,
   emailActions = emailAuthClientActions, googleActions = authClientActions,
 }: CredentialProps & { entry: string }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const [hydrated, setHydrated] = useState(false);

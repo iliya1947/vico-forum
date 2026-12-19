@@ -1,6 +1,6 @@
 import { ForumAttachmentDisplay } from "./attachment-presentation";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { UiKey } from "../localization/catalog";
 export interface DraftAttachment {
     id: string;
@@ -140,7 +140,7 @@ function likelySecretFile(name: string): boolean {
     return lower === ".env" || lower.startsWith(".env.");
 }
 export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUploads = true, publishedAttachments = [], excludedAttachments, insertImageBatch, removeImage, replaceImage }: Props) {
-    const { t, i18n } = useCommonTranslation();
+    const { t, i18n } = useTranslation("common");
     const [draftId, setOperationId] = useState("");
     const [entries, setEntries] = useState<UploadEntry[]>([]);
     const [publicationWarning, setPublicationWarning] = useState(false);

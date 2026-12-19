@@ -3,7 +3,7 @@ import {Link,useFetcher,useRevalidator,isRouteErrorResponse,useRouteError,useLoc
 import {useEffect,useRef,useState} from "react";
 import type {CategoryCreateResult} from "./structure-actions.server";
 import {ForumRouteError} from "../forum/ui";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import {useTranslation} from "react-i18next";
 import type {AdminBrowseQuery,AdminBrowsePage,AdminStructurePage,AdminForumCategory,AdminForumSection,AdminForumTopic} from "../../db/admin-forum";
 import {HELP_SOLUTIONS_CATEGORY_ID} from "../../db/forum-identifiers";
 import {forumCategoryPath,forumSectionPath} from "../forum/paths";
@@ -15,7 +15,7 @@ import {StructureChangeForm} from "./structure-forms";
 import {AdminBrowseSearch} from "./search-controls";
 
 function Counts({locale,category,section}:{locale:string;category?:AdminForumCategory;section?:AdminForumSection}) {
-  const {t}=useCommonTranslation();const number=new Intl.NumberFormat(locale);
+  const {t}=useTranslation("common");const number=new Intl.NumberFormat(locale);
   return <dl className="admin-forum-counts">
     {category?<div><dt>{t("adminForumSectionCount")}</dt><dd>{number.format(category.sectionCount)}</dd></div>:null}
     <div><dt>{t("adminTopicCount")}</dt><dd>{number.format((category??section)!.topicCount)}</dd></div>
@@ -23,7 +23,7 @@ function Counts({locale,category,section}:{locale:string;category?:AdminForumCat
   </dl>;
 }
 function BrowseControls({path,query,page,locale}:{path:string;query:AdminBrowseQuery;page:AdminBrowsePage<unknown>;locale:string}) {
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   return <>
     <AdminBrowseSearch key={query.search} path={path} id="admin-forum-query" initialSearch={query.search}
       label="adminForumSearch" submitLabel="adminForumSearchSubmit"/>
@@ -31,14 +31,14 @@ function BrowseControls({path,query,page,locale}:{path:string;query:AdminBrowseQ
   </>;
 }
 function Paging({path,query,next}:{path:string;query:AdminBrowseQuery;next:string|null}) {
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   return <nav className="admin-forum-paging" aria-label={t("adminForumPaging")}>
     {query.after?<Link to={adminBrowsePath(path,{search:query.search})}>{t("adminForumFirst")}</Link>:null}
     {next?<Link to={adminBrowsePath(path,{search:query.search,after:next})}>{t("adminForumNext")}</Link>:null}
   </nav>;
 }
 function SectionRows({locale,items}:{locale:string;items:AdminForumSection[]}) {
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const routing = useAdministrativeRouting();
   return <ul className="admin-forum-objects">{items.map(section=><li key={section.id}>
     <h4><Link to={adminSectionPath(locale,section.id,routing)}><bdi>{section.name}</bdi></Link></h4>
@@ -47,7 +47,7 @@ function SectionRows({locale,items}:{locale:string;items:AdminForumSection[]}) {
   </li>)}</ul>;
 }
 function CreateCategoryForm({actorId,version,path}:{actorId:string;version:string;path:string}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const fetcher=useFetcher<CategoryCreateResult>();
   const revalidator=useRevalidator();
   const [name,setName]=useState("");
@@ -100,7 +100,7 @@ function CreateCategoryForm({actorId,version,path}:{actorId:string;version:strin
   </div>;
 }
 export function AdminForumView({locale,access,page,query}:{locale:string;access:AdminAccess;page:AdminStructurePage<AdminForumCategory>;query:AdminBrowseQuery}) {
-  const {t}=useCommonTranslation();const routing = useAdministrativeRouting();const path=adminForumPath(locale,routing);
+  const {t}=useTranslation("common");const routing = useAdministrativeRouting();const path=adminForumPath(locale,routing);
   return <AdminShell locale={locale} access={access} current="forum">
     <section className="admin-forum" aria-labelledby="admin-forum-heading"><h2 id="admin-forum-heading">{t("adminForum")}</h2>
       {access.canManageVisibility
@@ -119,7 +119,7 @@ export function AdminForumView({locale,access,page,query}:{locale:string;access:
   </AdminShell>;
 }
 export function AdminCategoryView({locale,access,category,sections,query,structureVersion}:{locale:string;access:AdminAccess;category:AdminForumCategory;sections:AdminBrowsePage<AdminForumSection>;query:AdminBrowseQuery;structureVersion:string}) {
-  const {t}=useCommonTranslation();const routing = useAdministrativeRouting();const path=adminCategoryPath(locale,category.id,routing);
+  const {t}=useTranslation("common");const routing = useAdministrativeRouting();const path=adminCategoryPath(locale,category.id,routing);
   return <AdminShell locale={locale} access={access} current="forum">
     <section className="admin-forum" aria-labelledby="admin-category-heading">
       <nav className="admin-forum-trail" aria-label={t("adminForumLocation")}><Link to={adminForumPath(locale,routing)}>{t("adminForum")}</Link><span aria-current="page"><bdi>{category.name}</bdi></span></nav>
@@ -143,7 +143,7 @@ export function AdminCategoryView({locale,access,category,sections,query,structu
   </AdminShell>;
 }
 export function AdminSectionView({locale,access,section,topics,query,structureVersion}:{locale:string;access:AdminAccess;section:AdminForumSection;topics:AdminBrowsePage<AdminForumTopic>;query:AdminBrowseQuery;structureVersion:string}) {
-  const {t}=useCommonTranslation();const routing = useAdministrativeRouting();const path=adminSectionPath(locale,section.id,routing);
+  const {t}=useTranslation("common");const routing = useAdministrativeRouting();const path=adminSectionPath(locale,section.id,routing);
   return <AdminShell locale={locale} access={access} current="forum">
     <section className="admin-forum" aria-labelledby="admin-section-heading">
       <nav className="admin-forum-trail" aria-label={t("adminForumLocation")}>
@@ -181,7 +181,7 @@ export function AdminSectionView({locale,access,section,topics,query,structureVe
 /** Old/malformed container cursors can be discarded without losing the literal filter. */
 export function AdminForumBrowseError() {
   const error=useRouteError(),location=useLocation(),params=useParams();
-  const {t}=useCommonTranslation(),routing=useAdministrativeRouting();
+  const {t}=useTranslation("common"),routing=useAdministrativeRouting();
   const query=new URLSearchParams(location.search),search=(query.get("q")??"").trim();
   const locale=params.locale??"en";
   const path=params.categoryId?adminCategoryPath(locale,params.categoryId,routing):adminForumPath(locale,routing);

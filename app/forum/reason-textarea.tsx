@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, type ComponentPropsWithoutRef } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 
 const REASON_CODE_POINT_LIMIT = 2_000;
 
@@ -7,7 +7,7 @@ export function ReasonTextarea({ countMode, onInput, ...props }: Omit<ComponentP
   countMode: "raw" | "trimmed";
 }) {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
-  const { t, i18n } = useCommonTranslation();
+  const { t, i18n } = useTranslation("common");
   const limit = new Intl.NumberFormat(i18n.resolvedLanguage ?? i18n.language ?? "en").format(REASON_CODE_POINT_LIMIT);
   const limitMessage = t("reasonCodePointLimit", { limit });
   const validate = useCallback((field: HTMLTextAreaElement) => {

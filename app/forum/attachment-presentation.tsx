@@ -1,6 +1,6 @@
 import "./attachment-presentation.css";
 import { useState } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 
 interface Attachment {
   id: string;
@@ -16,7 +16,7 @@ export function ForumAttachmentDisplay({ attachment, url, deferImage = false, co
   deferImage?: boolean;
   compact?: boolean;
 }) {
-  const { t, i18n } = useCommonTranslation();
+  const { t, i18n } = useTranslation("common");
   const [expanded, setExpanded] = useState(false);
   const raster = ["png", "jpeg", "gif", "webp"].includes(attachment.detectedType);
   const textPreview = attachment.detectedType === "text" && attachment.byteSize <= 1_000_000;

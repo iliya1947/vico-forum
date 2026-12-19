@@ -1,5 +1,5 @@
 import {Link} from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import {useTranslation} from "react-i18next";
 import type {OwnerFilesCurrent,FileCurrentMonitor} from "../../db/owner-file-monitoring";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import {SuperAdminShell,formatTime} from "./view";
@@ -8,7 +8,7 @@ import {fileLabels} from "./file-labels";
 import {attentionEntryPath} from "../settings/workspace-access";
 
 export function FileMonitorCard({locale,monitor,children}:{locale:string;monitor:FileCurrentMonitor;children?:React.ReactNode}){
-  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),m=monitor;
+  const {t}=useTranslation("common"),routing=useAdministrativeRouting(),m=monitor;
   const scope=m.key==='background.attachments'?{area:"background" as const,monitorKey:m.key}:{area:"files" as const,monitorKey:m.key};
   return <article className="super-admin-monitor" data-monitor-key={m.key}>
     <h3>{t(fileLabels[m.key])}</h3><dl>{Object.entries(m.values).map(([name,value])=><div key={name}>
@@ -28,7 +28,7 @@ export function FileMonitorCard({locale,monitor,children}:{locale:string;monitor
   </article>;
 }
 export function SuperAdminFiles({locale,state,viewerId}:{locale:string;state:OwnerFilesCurrent;viewerId:string}){
-  const {t}=useCommonTranslation(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useTranslation("common"),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t("profileSectionUnavailable")}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="monitoring"><section className="admin-overview" data-file-current aria-labelledby="files-heading">
     <h2 id="files-heading">{t("superAdminAreaFiles")}</h2><p>{t("sa07FNote")}</p>

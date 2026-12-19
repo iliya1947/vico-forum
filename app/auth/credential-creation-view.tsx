@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { useRevalidator } from "react-router";
 import { credentialRequest, takeCredentialProof, type CredentialRequestResult } from "./credential-recovery-client";
 
 export function CredentialCreationView({ enabled, locale, userId, sessionId }: {
   enabled: boolean; locale: string; userId: string; sessionId: string;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const revalidator = useRevalidator();
   const proof = useRef<string | null>(null);
   const busy = useRef(false);

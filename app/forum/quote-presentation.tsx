@@ -1,5 +1,5 @@
 import { Children, isValidElement, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 
 interface QuoteGeometry {
   lines: number;
@@ -117,7 +117,7 @@ export function ForumQuotedBlock({
   children: ReactNode;
   attributed: boolean;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const contentId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const clipRef = useRef<HTMLDivElement>(null);

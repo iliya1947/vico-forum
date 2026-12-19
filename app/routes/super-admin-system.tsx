@@ -1,7 +1,7 @@
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, useLoaderData, Link, type RouterContextProvider } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { requireSuperAdmin, superAdminPrivateHeaders } from "../super-admin/access.server";
 import { ownerMonitoringForRequest } from "../super-admin/request-context";
 import { OwnerSystemUnavailableError } from "../../db/hyperdrive-owner-system";
@@ -21,7 +21,7 @@ export async function loader({params,context}:{params:{locale?:string};context:R
 }
 export default function SuperAdminSystemRoute() {
   const {accountId,locale,system}=useLoaderData<typeof loader>();
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
   if(!useOwnerSnapshot(system,accountId))return null;
   return <SuperAdminShell locale={locale} current="monitoring">

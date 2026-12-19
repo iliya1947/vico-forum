@@ -2,7 +2,7 @@ import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Form, useActionData, useFetcher, useLoaderData, useNavigation, useRevalidator, type RouterContextProvider } from "react-router";
 import { useLayoutEffect, useEffect, useRef } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationOwnerContext } from "../authorization/request-context";
 import { isBoundOwner } from "../authorization/owner";
@@ -115,7 +115,7 @@ function RegistrationControls({ registration }: {
       void revalidator.revalidate();
     }
   }, [navigation.state, result, revalidator]);
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const pending=navigation.state!=="idle"||revalidator.state!=="idle";
   const conflictBlocked=result?.error==="conflict"
     &&(result.rejectedVersion===undefined||registration.version<=result.rejectedVersion);

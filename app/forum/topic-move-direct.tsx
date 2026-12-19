@@ -1,6 +1,6 @@
 import { useLoaderData, useParams } from "react-router";
 import { useRef } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { ForumShell } from "./ui";
 import { TopicMoveDirectForm } from "./topic-move-control";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -10,7 +10,7 @@ import type { loader } from "../routes/admin-topic-move";
 export default function TopicMoveRoute(){
   const context=useLoaderData<typeof loader>();
   const locale=useParams().locale??"en";
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const viewer=useHeaderAuthUser()?.id??null;
   const lifetime=useRef({snapshot:context,invalidated:false});
   if(lifetime.current.snapshot!==context)lifetime.current={snapshot:context,invalidated:false};

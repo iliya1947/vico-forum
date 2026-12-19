@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {readBoundedFormData} from "../forum/bounded-form.server";
 import { data, redirect, useActionData, useLoaderData, useNavigation, Form, type RouterContextProvider } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { useEditorPreferenceSnapshot, writeEditorPreference } from "../settings/editor-preferences";
 import { authSessionForRequest } from "../auth/request-context";
@@ -103,7 +103,7 @@ function PreferredLocaleSelect({ saved, options, disabled, confirmed }: {
   saved: string; options: { tag: string; nativeName: string; direction: "ltr" | "rtl" }[];
   disabled: boolean; confirmed: string | null;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const [draft, setDraft] = useState<string | null>(null);
   const lastReceipt = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -126,7 +126,7 @@ export default function SettingsUserRoute() {
   const state = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const { preference, setPreference } = useThemePreference();
   const displayedUserId = useHeaderAuthUser()?.id;
   // A stale loader must never expose or change another account's browser preferences.

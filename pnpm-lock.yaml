@@ -105,9 +105,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  react-router@8.3.1: b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70
-
 importers:
 
   .:
@@ -153,7 +150,7 @@ importers:
         version: 10.1.0(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       react-router:
         specifier: 8.3.1
-        version: 8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+        version: 8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       tinyld:
         specifier: 1.3.4
         version: 1.3.4
@@ -166,7 +163,7 @@ importers:
         version: 10.0.1(eslint@10.10.0(supports-color@10.2.2))
       '@react-router/dev':
         specifier: 8.3.1
-        version: 8.3.1(react-router@8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.2.2(@types/node@22.20.2)(esbuild@0.28.1)(tsx@4.23.13))(wrangler@4.130.0)
+        version: 8.3.1(react-router@8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.2.2(@types/node@22.20.2)(esbuild@0.28.1)(tsx@4.23.13))(wrangler@4.130.0)
       '@types/node':
         specifier: 22.20.2
         version: 22.20.2
@@ -3252,14 +3249,14 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@react-router/dev@8.3.1(react-router@8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.2.2(@types/node@22.20.2)(esbuild@0.28.1)(tsx@4.23.13))(wrangler@4.130.0)':
+  '@react-router/dev@8.3.1(react-router@8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(supports-color@10.2.2)(typescript@5.9.3)(vite@8.2.2(@types/node@22.20.2)(esbuild@0.28.1)(tsx@4.23.13))(wrangler@4.130.0)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/generator': 7.29.8
       '@babel/parser': 7.29.8
       '@babel/traverse': 7.29.8(supports-color@10.2.2)
       '@babel/types': 7.29.8
-      '@react-router/node': 8.3.1(react-router@8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@5.9.3)
+      '@react-router/node': 8.3.1(react-router@8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@5.9.3)
       '@remix-run/node-fetch-server': 0.14.1
       babel-dead-code-elimination: 1.0.12(supports-color@10.2.2)
       chokidar: 5.0.0
@@ -3274,7 +3271,7 @@ snapshots:
       picocolors: 1.1.1
       pkg-types: 2.3.3
       react-refresh: 0.18.0
-      react-router: 8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react-router: 8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       semver: 7.8.5
       tinyglobby: 0.2.17
       valibot: 1.4.2(typescript@5.9.3)
@@ -3286,10 +3283,10 @@ snapshots:
       - babel-plugin-macros
       - supports-color
 
-  '@react-router/node@8.3.1(react-router@8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@5.9.3)':
+  '@react-router/node@8.3.1(react-router@8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(typescript@5.9.3)':
     dependencies:
       '@remix-run/node-fetch-server': 0.14.1
-      react-router: 8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      react-router: 8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     optionalDependencies:
       typescript: 5.9.3
 
@@ -4127,15 +4124,6 @@ snapshots:
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.2
 
-  micromark-extension-gfm-strikethrough@2.1.0:
-    dependencies:
-      devlop: 1.1.0
-      micromark-util-chunked: 2.0.1
-      micromark-util-classify-character: 2.0.1
-      micromark-util-resolve-all: 2.0.1
-      micromark-util-symbol: 2.0.1
-      micromark-util-types: 2.0.2
-
   micromark-factory-destination@2.0.1:
     dependencies:
       micromark-util-character: 2.1.1
@@ -4165,6 +4153,15 @@ snapshots:
     dependencies:
       micromark-factory-space: 2.0.1
       micromark-util-character: 2.1.1
+      micromark-util-symbol: 2.0.1
+      micromark-util-types: 2.0.2
+
+  micromark-extension-gfm-strikethrough@2.1.0:
+    dependencies:
+      devlop: 1.1.0
+      micromark-util-chunked: 2.0.1
+      micromark-util-classify-character: 2.0.1
+      micromark-util-resolve-all: 2.0.1
       micromark-util-symbol: 2.0.1
       micromark-util-types: 2.0.2
 
@@ -4420,7 +4417,7 @@ snapshots:
 
   react-refresh@0.18.0: {}
 
-  react-router@8.3.1(patch_hash=b89d2613bab2b38ae1a141d3e124cfebfa96aaddde56b0ea72c3f4658f976a70)(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
+  react-router@8.3.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0):
     dependencies:
       cookie-es: 3.1.1
       react: 19.3.0
