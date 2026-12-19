@@ -1,4 +1,3 @@
-import { createLocalizationReadTransport, type LocalizationReadTransport } from "../db/localization-read-transport";
 import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { withPostgresCleanup } from "../db/postgres-deadlines";
 import {createHyperdriveOwnerOverview} from "../db/hyperdrive-owner-overview";
@@ -143,7 +142,6 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       () => createHyperdriveAuthFactWriter(webConnectionString),
       count => collector.recordGap("auth", count),
     );
-    let localizationTransport: LocalizationReadTransport | undefined;
     try {
     const auth = withAttemptObservation(
       createHyperdriveAuthRuntime(
@@ -176,18 +174,9 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       (env as Env & { VICO_ATTACHMENT_MAX_BYTES?: string }).VICO_ATTACHMENT_MAX_BYTES,
     ));
     context.set(privateAttachmentBucketContext, attachmentBucket ? privateAttachmentBucket(attachmentBucket,operational.storageCapture) : null);
-    // The sign-in HTML route awaits registry and Common reads before SSR allReady.
-    if (request.method === "GET" && new URL(request.url).pathname === "/he/sign-in" &&
-        !authSessionForRequest(context)) {
-      localizationTransport = createLocalizationReadTransport(localizationConnectionString, request.signal);
-    }
-    const requiredLocalization=observeRequiredLocalizationRead(createHyperdriveRegistryLoader(
-      localizationConnectionString, undefined, undefined, localizationTransport,
-    ));
+    const requiredLocalization=observeRequiredLocalizationRead(createHyperdriveRegistryLoader(localizationConnectionString));
     context.set(registryLoaderContext,requiredLocalization.load);
-    context.set(uiTranslationStoreContext, createHyperdriveUiTranslationStore(
-      localizationConnectionString, undefined, undefined, localizationTransport,
-    ));
+    context.set(uiTranslationStoreContext, createHyperdriveUiTranslationStore(localizationConnectionString));
     context.set(
       contentTranslationPresentationContext,
       new ContentTranslationPresentationService(
@@ -236,7 +225,6 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     const finalResponse = protectFrameworkFailure(request, response);
     return recordResponse(withAuthSessionCookies(finalResponse, authHeaders));
     } finally {
-      await localizationTransport?.close();
       // A failure or early 503 still finalizes the bounded collector. Never
       // replace the original HTTP response/exception with telemetry failure.
       const task = facts.flush()
