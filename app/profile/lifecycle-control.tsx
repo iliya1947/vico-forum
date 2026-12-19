@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { OwnerUserProfileSnapshot } from "../../db/owner-user-profile";
 import type { OwnerAccountDeactivationResult } from "../../db/owner-account-lifecycle";
 import type { UiKey } from "../localization/catalog";
@@ -20,7 +20,7 @@ function errorLabel(status: number): UiKey<"common"> {
 export function OwnerLifecycleControl({ locale, viewerId, account }: {
   locale: string; viewerId: string; account: OwnerUserProfileSnapshot;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const revalidator = useRevalidator();
   const [confirmation, setConfirmation] = useState(false);
   const [operationId, setOperationId] = useState("");

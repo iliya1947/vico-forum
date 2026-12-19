@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts, ScrollRestoration, useMatches } from "react-router";
 import type { ResolvedLocaleContext } from "./localization/locale";
 import type { TranslationSnapshot } from "./localization/resource-loader";
-import { documentCatalogMetaValue } from "./localization/document-catalog-wire";
 import { THEME_BOOTSTRAP_SCRIPT } from "./theme";
 import "./styles.css";
 
@@ -25,9 +24,7 @@ function localeFromLoaderData(value: unknown): ResolvedLocaleContext | undefined
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const matches = useMatches();
-  const catalogs = documentCatalogMetaValue(matches.find(match => match.id === "routes/locale-boundary")?.loaderData);
-  const locale = matches
+  const locale = useMatches()
     .map((match) => localeFromLoaderData(match.loaderData))
     .find((candidate) => candidate !== undefined);
 
@@ -40,7 +37,6 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {catalogs ? <meta name="vico-document-catalogs" content={catalogs} /> : null}
         <Meta />
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
         <Links />

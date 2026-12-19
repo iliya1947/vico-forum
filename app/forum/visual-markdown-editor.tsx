@@ -1,7 +1,7 @@
 import { isEditorCompositionKey } from "./editor-keyboard";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { parseForumMarkdown } from "../markdown-syntax";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { visibleProseBlocks, includeVisualWhitespace, inlineEditorContinuation, spoilerBlankLeaf, hasTrailingProseSeparator, type EditorSelection } from "./editor-document";
 import { ForumMarkdown, ForumInlineImage } from "./markdown";
 import { canAddTableDimension, segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
@@ -439,7 +439,7 @@ function VisualTextLeaf({
       element.removeEventListener("beforeinput", beforeNativeInput);
     };
   }, [raw]);
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const spellCheck = useContext(visualSpellcheckContext);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -538,7 +538,7 @@ function VisualNodeView({
 }: { node: VisualNode; markdown: string; disabled: boolean; baseOffset: number; inlineContent?: EditorSelection[] } & Pick<
 VisualEditorProps, "proseInput" | "onTextEdit" | "onSelection" | "onInsertParagraph" | "onJoinParagraph" | "onEditTechnical" | "onReplaceRange" | "onTableDimension" | "onPasteTable" | "onPasteFallback"
 > & { resolveSurfaceSelection(): EditorSelection | null }): ReactNode {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const first = node.children?.[0], last = node.children?.at(-1);
   const firstRange = first && sourceRange(first), lastRange = last && sourceRange(last);
   const childInline = firstRange && lastRange && ["strong", "emphasis", "delete"].includes(node.type)
@@ -685,7 +685,7 @@ function VisualTable({
 }: Pick<VisualEditorProps, "onReplaceRange" | "onTableDimension" | "onOpenCellSource"> & {
   table: MarkdownTable; offset: number; disabled: boolean;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const spellCheck = useContext(visualSpellcheckContext);
   const cells = (row: MarkdownTable["headers"], rowIndex: number) => row.map((cell, column) => (
     <VisualTableCell key={column} cell={cell} offset={offset} tableStart={table.span.start + offset}
@@ -714,7 +714,7 @@ function VisualTable({
 
 export function VisualMarkdownEditor(props: VisualEditorProps & { sourceBase?: number; spellCheck?: boolean; spoilerBody?: boolean }) {
   const { markdown, disabled = false, sourceBase = 0, spellCheck, spoilerBody = false, ...actions } = props;
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const inheritedSpellCheck = useContext(visualSpellcheckContext);
   const forcePlainPasteRef = useRef(false);
   const surfaceRef = useRef<HTMLElement>(null);

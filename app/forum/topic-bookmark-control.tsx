@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { ForumMutationError, TopicBookmarkActionResult } from "./mutations.server";
 import { forumTopicPath } from "./paths";
 
@@ -10,7 +10,7 @@ export type TopicBookmarkState = "on" | "off" | "unavailable";
 export function TopicBookmarkControl({ topicId, actorId, locale, state }: {
   topicId: string; actorId: string; locale: string; state: TopicBookmarkState;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const fetcher = useFetcher<TopicBookmarkActionResult | ForumMutationError>();
   const revalidator = useRevalidator();
   // The route loader owns confirmed Bookmark state; ACK is not a second authority.

@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 
 import { ForumMarkdown, ForumInlineAttachmentProvider } from "./markdown";
 import {
@@ -125,7 +125,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     },
     forwardedRef,
   ) {
-    const { t } = useCommonTranslation();
+    const { t } = useTranslation("common");
     const authUser = useHeaderAuthUser();
     const visualSelectionRef = useRef<EditorSelection | null>(null);
     const visualSelectionKnownRef = useRef(false);

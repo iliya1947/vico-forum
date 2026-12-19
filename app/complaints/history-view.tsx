@@ -1,12 +1,12 @@
 import { AttentionNextPage } from "../forum/attention-next-page";
 import { Link } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import type { ComplaintResolvedHistoryPage,ComplaintTimelinePage,ComplaintTimelineEvent } from "../../db/complaint-history-read";
 import { complaintReviewPath } from "./queue-view";
 const historyPath=(locale:string,id:string)=>`/${encodeURIComponent(locale)}/attention/complaints/${encodeURIComponent(id)}/history`;
 export function ComplaintResolvedHistoryList({locale,history}:{locale:string;history:ComplaintResolvedHistoryPage}){
- const {t}=useCommonTranslation();
+ const {t}=useTranslation("common");
  return <div className="complaint-history">
   <p>{t("complaintHistoryTotal",{total:history.total})}</p>
   <ul className="attention-case-list">{history.cases.map(item=><li key={item.id}>
@@ -32,7 +32,7 @@ function historicalPriorityLabel(priority:ComplaintTimelineEvent["priorityOverri
  throw new Error("Invalid historical complaint priority");
 }
 export function ComplaintTimelineEventItem({event}:{event:ComplaintTimelineEvent}){
- const {t}=useCommonTranslation();
+ const {t}=useTranslation("common");
  const label=event.kind==="submitted"?t("complaintReviewReports"):
  event.kind==="noted"?t("complaintReviewNotes"):
  event.kind==="decided"?t("complaintReviewDecision"):
@@ -63,7 +63,7 @@ export function ComplaintTimelineEventItem({event}:{event:ComplaintTimelineEvent
  </article></li>;
 }
 export function ComplaintTimelineView({locale,timeline}:{locale:string;timeline:ComplaintTimelinePage}){
- const {t}=useCommonTranslation();
+ const {t}=useTranslation("common");
  return <ForumShell locale={locale} variant="attention"><section className="complaint-review">
   <Link to={`/${encodeURIComponent(locale)}/attention?mode=complaints&group=group3`}>{t("complaintHistoryHeading")}</Link>
   <h1>{t("complaintHistoryHeading")}</h1>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 import { useHeaderAuthSessionStamp } from "../auth/auth-controls";
 import type { ForumMutationError, TopicBookmarkActionResult } from "./mutations.server";
@@ -88,7 +88,7 @@ function BookmarkListRow({ item, actorId, locale, formatDate }: {
   locale: string;
   formatDate: Intl.DateTimeFormat;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const fetcher = useFetcher<TopicBookmarkActionResult | ForumMutationError>();
   const revalidator = useRevalidator();
   const [requiresRefresh, setRequiresRefresh] = useState(false);
@@ -167,7 +167,7 @@ interface BookmarkPagePresentation {
 }
 
 export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const matchesOwner = useOwnerSnapshot(page, page.actorId);
   const headerSessionStamp = useHeaderAuthSessionStamp();
   const showPage = matchesOwner && headerSessionStamp === page.sessionStamp;
@@ -185,7 +185,7 @@ export function BookmarksView({ page }: { page: BookmarkPagePresentation }) {
 
 function BookmarkList({ locale, actorId, sessionStamp, items, next, olderPage }:
   BookmarkPagePresentation & { olderPage: boolean }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const formatDate = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   });

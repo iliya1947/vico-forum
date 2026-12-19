@@ -1,6 +1,6 @@
 import { complaintStaffFeedback } from "./staff-feedback";
 import { Link, useFetcher } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintPrioritySettings } from "./queue-contract";
@@ -8,7 +8,7 @@ import { complaintQueuePath } from "./queue-view";
 
 export const complaintPrioritySettingsPath=(locale:string)=>`/${encodeURIComponent(locale)}/attention/complaints/settings`;
 export function ComplaintPrioritySettingsView({locale,settings,canReview}:{locale:string;settings:ComplaintPrioritySettings;canReview:boolean}) {
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
   return <ForumShell locale={locale} variant="attention"><section className="complaint-triage">
     {canReview&&<Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link>}

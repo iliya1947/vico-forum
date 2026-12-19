@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {useFetcher,useRevalidator} from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import {useTranslation} from "react-i18next";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import type {DestinationPage,StructureDestination} from "../../db/forum-structure-reader";
 import type {StructureChangeResult,StructureIntent} from "./structure-actions.server";
@@ -15,7 +15,7 @@ interface FormProps {
 function CategoryPicker({locale,actorId,selected,onChange}:{
   locale:string;actorId:string;selected:string;onChange:(value:string)=>void;
 }){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
   const fetcher=useFetcher<(DestinationPage&{readId:string})|StructureInlineError>();
   const [query,setQuery]=useState("");
@@ -98,7 +98,7 @@ function CategoryPicker({locale,actorId,selected,onChange}:{
 
 /** Isolated actor/object/intent fetcher. No optimistic writes or automatic POST retries. */
 export function StructureChangeForm({locale,path,actorId,version,targetId,operation,initialName="",currentCategoryId}:FormProps){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const fetcher=useFetcher<StructureChangeResult>();
   const revalidator=useRevalidator();
   const renaming=operation==="renameCategory"||operation==="renameSection";

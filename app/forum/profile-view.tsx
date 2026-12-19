@@ -1,7 +1,7 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { Form, Link, useNavigation } from "react-router";
 import { useRef } from "react";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { ForumProfile } from "./profile";
 import { safeHttpUrl, PROFILE_BIO_LIMIT, PROFILE_URL_LIMIT } from "./profile";
 import type { ProfileActionData } from "../routes/profile";
@@ -28,7 +28,7 @@ export function ProfileView({ locale, profile, isSelf = false, canEditProfile = 
   onBeginSaveReceipt?: (token: string) => void;
   blockActorId?: string | null; blockState?: PersonalFilterState | null;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();
   const currentSessionUser = useHeaderAuthUser();
   const navigation = useNavigation();

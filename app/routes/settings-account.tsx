@@ -4,7 +4,7 @@ import { AccountLifecycleView } from "../auth/account-security-view";
 import { useEffect, useState } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
 import { data, Form, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { UiKey } from "../localization/catalog";
 import { CredentialCreationView } from "../auth/credential-creation-view";
 import { GoogleAccountLink } from "../auth/google-account-link";
@@ -176,7 +176,7 @@ export default function SettingsAccountRoute() {
   const state = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const navigation = useNavigation();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
   const stamp = useHeaderAuthSessionStamp();
   const currentAccount = header?.id === state.accountId && stamp === state.sessionStamp;

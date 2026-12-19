@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { Link } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { AdminBrowsePage, AdminBrowseQuery } from "../../db/admin-forum";
 import type { AdminUserSummary } from "../../db/admin-users";
 import { ForumAvatar } from "../forum/avatar";
@@ -13,7 +13,7 @@ import { adminUsersPath, adminUsersBrowsePath } from "./users-paths";
 import { AdminBrowseSearch } from "./search-controls";
 
 function Joined({ date, locale }: { date: string; locale: string }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   return <span>{t("profileJoined")}: <time dateTime={date}>{new Intl.DateTimeFormat(locale, {
     year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
   }).format(new Date(date))}</time></span>;
@@ -22,7 +22,7 @@ function Joined({ date, locale }: { date: string; locale: string }) {
 export function AdminUsersIndex({ locale, access, query, page }: {
   locale: string; access: AdminAccess; query: AdminBrowseQuery; page: AdminBrowsePage<AdminUserSummary>;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;
   const routing = useAdministrativeRouting();

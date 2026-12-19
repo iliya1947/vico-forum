@@ -1,4 +1,3 @@
-import { shouldCompactDocumentCatalogs } from "../app/localization/document-catalog-request.server";
 import { withPostgresCleanup } from "../db/postgres-deadlines";
 import {createHyperdriveOwnerOverview} from "../db/hyperdrive-owner-overview";
 import {ownerOverviewMonitoringContext} from "../app/super-admin/request-context";
@@ -22,7 +21,6 @@ import {
   contentGenerationAdmissionContext,
   DISABLED_CONTENT_GENERATION_ACTION_RUNTIME,
   registryLoaderContext,
-  compactDocumentCatalogsContext,
   uiTranslationStoreContext,
 } from "../app/localization/request-context";
 import { createHyperdriveRegistryLoader } from "../db/hyperdrive-registry";
@@ -89,22 +87,10 @@ import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
-const loadServerBuild = () => import("virtual:react-router/server-build");
-const developmentRequestHandler = createRequestHandler(loadServerBuild, import.meta.env.MODE);
-let productionRequestHandler: ReturnType<typeof createRequestHandler> | undefined;
-
-async function requestHandler(request: Request, context: RouterContextProvider): Promise<Response> {
-  if (import.meta.env.DEV) return developmentRequestHandler(request, context);
-
-  if (!productionRequestHandler) {
-    const build = await loadServerBuild();
-    // React Router re-derives routes for a build function. Keep only the
-    // object-backed handler; each invocation still supplies its own context.
-    productionRequestHandler ??= createRequestHandler(build, import.meta.env.MODE);
-  }
-
-  return productionRequestHandler(request, context);
-}
+const requestHandler = createRequestHandler(
+  () => import("virtual:react-router/server-build"),
+  import.meta.env.MODE,
+);
 
 type RequestMailFactory = (env: Env & AuthMailEnvironment, context: RouterContextProvider,
   execution: Parameters<typeof createRequestAuthMailRuntime>[2]) => ReturnType<typeof createRequestAuthMailRuntime>;
@@ -114,7 +100,6 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
   createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory): Promise<Response> {
     const requestStarted = performance.now();
     const context = new RouterContextProvider();
-    context.set(compactDocumentCatalogsContext, shouldCompactDocumentCatalogs(request));
     context.set(authMailRuntimeContext, createMailRuntime(
       env as Env & AuthMailEnvironment, context, import.meta.env.DEV ? "local" : "production",
     ));

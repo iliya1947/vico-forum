@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { data, useLoaderData } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { credentialPagePath, verificationPagePath, verificationReturnPath } from "../auth/credential-path";
 import { verificationClientActions, type VerificationResult } from "../auth/auth-client";
 
@@ -17,7 +17,7 @@ export function loader({ request, params }: { request: Request; params: { locale
 type State = "loading" | "ready" | "confirming" | "confirmed" | Exclude<VerificationResult, "ok">;
 export default function VerifyEmailPage() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const token = useRef<string | null | undefined>(undefined);
   const [state, setState] = useState<State>("loading");
   const busy = useRef(false);

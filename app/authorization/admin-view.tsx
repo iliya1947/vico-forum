@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 import { Form, Link, useLocation } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 
 import { roleGrantsSnapshot, type PermissionKey } from "./catalog";
 import { AuthorizationUserControls, type InlineAuthorizationSubmission } from "./user-controls";
@@ -46,7 +46,7 @@ export function AuthorizationAdminView(props: AuthorizationManagementProps) {
 export function AuthorizationManagementContent({
   access, permissions, roles, users, canManageElevated = false, canMutateAuthorization, result, inline, pending = false,
 }: AuthorizationManagementProps) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const { pathname, search } = useLocation();
   const header = useHeaderAuthUser();
   const accountId = access.actorId && header?.id === access.actorId ? access.actorId : null;

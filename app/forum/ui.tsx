@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
 import { Link, isRouteErrorResponse, useLocation, useMatches, useNavigate, useParams, useRouteError } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { forumAttentionPath, forumBookmarksPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumSearchPath, forumTagsPath, forumUnansweredPath, forumUnreadPath, underDevelopmentPath } from "./paths";
 import { AuthControls, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, selectAttentionEntry } from "../settings/administrator-preferences";
@@ -12,7 +12,7 @@ import vicoForumLogoLight from "../assets/vico-forum-logo-light.webp";
 import vicoForumLogoDark from "../assets/vico-forum-logo-dark.webp";
 
 export function ThemeToggle() {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const { theme, setPreference } = useThemePreference();
   const targetTheme = theme === "dark" ? "light" : "dark";
 
@@ -168,7 +168,7 @@ export function ForumShell({
   children: ReactNode;
   variant?: "attention" | "home" | "search" | "popular" | "unanswered" | "unread" | "bookmarks" | "notifications" | "tags" | "category" | "section" | "topic" | "admin" | "profile" | "system";
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const authUser = useHeaderAuthUser();
   const administratorPreferences = useAdministratorPreferences(authUser?.id ?? null);
   const useApprovedHeader = variant === "home"
@@ -371,7 +371,7 @@ export function Breadcrumbs({ locale, items }: {
   locale: string;
   items: Array<{ label: string; to?: string; lang?: string; dir?: "ltr" | "rtl" | "auto" }>;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   return (
     <nav className="breadcrumbs" aria-label={t("breadcrumbsLabel")}>
       <Link to={forumIndexPath(locale)}>{t("forumHomeNav")}</Link>
@@ -393,7 +393,7 @@ export function EmptyState({ children }: { children: ReactNode }) {
 
 export function ForumRouteError({ recoveryAction }: { recoveryAction?: ReactNode } = {}) {
   const error = useRouteError();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const params = useParams();
   const location = useLocation();
   const status = isRouteErrorResponse(error) ? error.status : 500;

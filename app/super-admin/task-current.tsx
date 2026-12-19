@@ -1,7 +1,7 @@
 import {FileMonitorCard} from "./file-current";
 import type {FileCurrentMonitor} from "../../db/owner-file-monitoring";
 import {Link} from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import {useTranslation} from "react-i18next";
 import type {OwnerTaskCurrent} from "../../db/owner-task-monitoring";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import {SuperAdminShell,formatTime} from "./view";
@@ -9,7 +9,7 @@ import {useOwnerSnapshot} from "./owner-snapshot";
 import {taskLabels} from "./task-labels";
 
 export function SuperAdminBackground({locale,state,viewerId,cleanup}:{locale:string;state:OwnerTaskCurrent;viewerId:string;cleanup?:FileCurrentMonitor}){
-  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useTranslation("common"),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t("profileSectionUnavailable")}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="monitoring"><section className="admin-overview" data-task-current aria-labelledby="background-heading">
     <h2 id="background-heading">{t("superAdminAreaBackground")}</h2><p>{t("sa07Note")}</p>

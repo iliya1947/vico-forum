@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLoaderData } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { credentialPagePath } from "../auth/credential-path";
 import { credentialRequest, takeCredentialProof, type CredentialRequestResult } from "../auth/credential-recovery-client";
 import { headers, loader } from "./forgot-password";
@@ -8,7 +8,7 @@ export { headers, loader };
 
 export default function ResetPasswordPage() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const proof = useRef<string | null>(null);
   const busy = useRef(false);
   const [ready, setReady] = useState(false);

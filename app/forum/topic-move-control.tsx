@@ -1,7 +1,7 @@
 import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Link, useFetcher, useMatches, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { forumTopicPath, forumSectionPath } from "./paths";
@@ -23,7 +23,7 @@ type Attempt={actorId:string;topicId:string;sectionId:string;structureVersion:st
 export function TopicMoveForm({locale,context:newContext,contextReadId,onRefresh,suspended=false,contextUnavailable=false}:{
   locale:string;context:TopicMoveContext;contextReadId:string;onRefresh:()=>string;suspended?:boolean;contextUnavailable?:boolean;
 }){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
   const viewer=useHeaderAuthUser()?.id??null;
   const destinationFetcher=useFetcher<InlineRead<InlinePage>>();
@@ -274,7 +274,7 @@ function useMoveContext(locale:string,topicId:string,actorId:string,initial?:Top
 
 /** Direct entry keeps the same explicit-read fence as the inline control. */
 export function TopicMoveDirectForm({locale,context}:{locale:string;context:TopicMoveContext}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
   const {valid,error,pending,refresh,acceptedReadId}=useMoveContext(locale,context.topicId,context.actorId,context);
   return valid?<>{!pending&&!error?<p><Link to={valid.isHidden
@@ -287,7 +287,7 @@ export function TopicMoveDirectForm({locale,context}:{locale:string;context:Topi
 
 /** Inline GET/POST fetchers do not navigate away from mounted editors. */
 export function TopicMoveControl({locale,topicId,actorId}:{locale:string;topicId:string;actorId:string;}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const viewer=useHeaderAuthUser()?.id??null;
   const loaderSnapshot=useMatches().at(-1)?.loaderData;
   const lifetime=useRef({snapshot:loaderSnapshot,invalidated:false});

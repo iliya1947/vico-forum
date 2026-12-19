@@ -1,19 +1,19 @@
 import {Link} from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import {useTranslation} from "react-i18next";
 import type {DataCheck,DataValues,OwnerDataCurrent} from "../../db/owner-data-catalog";
 import {useAdministrativeRouting} from "../administrative-routing/provider";
 import {SuperAdminShell,formatTime} from "./view";
 import {useOwnerSnapshot} from "./owner-snapshot";
 import {dataLabels} from "./data-labels";
 function DataFields({locale,values}:{locale:string;values:DataValues}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation('common');
   return <dl>{Object.entries(values).map(([key,value])=><div key={key}>
     <dt>{dataLabels[key]?t(dataLabels[key]):<bdi>{key}</bdi>}</dt><dd>{value===null?t('superAdminNotRecorded'):typeof value==='boolean'?t(value?'sa07DYes':'sa07DNo'):
       <bdi>{typeof value==='string'&&/^\d+$/.test(value)?new Intl.NumberFormat(locale).format(BigInt(value)):String(value)}</bdi>}</dd>
   </div>)}</dl>;
 }
 function Check({locale,check}:{locale:string;check:DataCheck}){
-  const {t}=useCommonTranslation(),failed=check.status==='incompatible'||check.status==='unavailable';
+  const {t}=useTranslation('common'),failed=check.status==='incompatible'||check.status==='unavailable';
   return <details data-data-check={check.id} data-status={check.status} open={failed||undefined}>
     <summary>{dataLabels[check.id]?t(dataLabels[check.id]):<bdi>{check.id}</bdi>} · {t(dataLabels[check.status])}</summary>
     <p>{t('superAdminHistorySource')}: <bdi>{check.source}</bdi></p>
@@ -23,7 +23,7 @@ function Check({locale,check}:{locale:string;check:DataCheck}){
   </details>;
 }
 export function SuperAdminData({locale,state,viewerId}:{locale:string;state:OwnerDataCurrent;viewerId:string}){
-  const {t}=useCommonTranslation(),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
+  const {t}=useTranslation('common'),routing=useAdministrativeRouting(),visible=useOwnerSnapshot(state,viewerId);
   if(!visible)return <SuperAdminShell locale={locale} current="monitoring"><p role="status">{t('profileSectionUnavailable')}</p></SuperAdminShell>;
   return <SuperAdminShell locale={locale} current="monitoring"><section className="admin-overview" data-data-current aria-labelledby="data-heading">
     <h2 id="data-heading">{t('superAdminAreaData')}</h2><p>{t('sa07DNote')}</p>

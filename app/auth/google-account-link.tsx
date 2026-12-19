@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { linkGoogleAccount } from "./auth-client";
 
 /** Explicit linking requires an authenticated local identity and provider ownership. */
@@ -9,7 +9,7 @@ export function GoogleAccountLink({ callbackURL, expectedUserId, link = linkGoog
   expectedUserId: string;
   link?: (callbackURL: string, expectedUserId: string) => Promise<boolean>;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const [query] = useSearchParams();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(query.has("linkError"));

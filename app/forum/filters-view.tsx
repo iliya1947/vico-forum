@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useLocation, useNavigate, useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import type { TopicMuteActionResult, UserBlockActionResult } from "./mutations.server";
 import { forumFiltersPath, forumTopicPath, forumProfilePath } from "./paths";
@@ -20,7 +20,7 @@ export type FilterListItem =
 function FilterRow({ item, actorId, locale, formatDate }: {
   item: FilterListItem; actorId: string; locale: string; formatDate: Intl.DateTimeFormat;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const fetcher = useFetcher<TopicMuteActionResult | UserBlockActionResult>();
   const revalidator = useRevalidator();
   const [uncertain, setUncertain] = useState(false);
@@ -101,7 +101,7 @@ export function FiltersView({ locale, actorId, tab, items, next }: {
   items: readonly FilterListItem[];
   next: { beforeCreatedAt: string; beforeTargetId: string } | null;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const location = useLocation();
   const navigate = useNavigate();
   const headerActor = useHeaderAuthUser()?.id;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRevalidator } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import { settingsAccountPath } from "../settings/paths";
 import { takeCredentialProof } from "./credential-recovery-client";
 import { accountCommandRefusal, type AccountCommand, type AccountCommandRefusal } from "./account-command-refusal";
@@ -10,7 +10,7 @@ export function AccountLifecycleView({ locale, userId, sessionId, email, verifie
   locale: string; userId: string; sessionId: string; email: string; verified: boolean; enabled: boolean;
   googleAccountId?: string; canUnlinkGoogle?: boolean; pending?: { phase: "old-address" | "new-address"; expiresAt: string } | null;
 }) {
-  const { t } = useCommonTranslation();
+  const { t } = useTranslation("common");
   const revalidator = useRevalidator();
   const proof = useRef<string | null | undefined>(undefined);
   const busy = useRef(false);

@@ -1,6 +1,6 @@
 import {integrationLabels} from "./integration-labels";
 import {dataLabels} from "./data-labels";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { UiKey } from "../localization/catalog";
 import type { OwnerHistoryEntry, OwnerHistoryOrigin, OwnerHistoryValue } from "../../db/owner-sa02-history";
 import type { OwnerTimelineEntry } from "../../db/owner-system-monitoring";
@@ -165,7 +165,7 @@ function readableTime(value:string,locale:string):string {
   return new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"}).format(date);
 }
 function Value({name,value,locale}: {name:string;value:OwnerHistoryValue;locale:string}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   if(value===null) return <span>{t("superAdminHistoryUnknown")}</span>;
   if(typeof value==="boolean")
     return <span>{t(value?"superAdminHistoryYes":"superAdminHistoryNo")}</span>;
@@ -191,7 +191,7 @@ function Value({name,value,locale}: {name:string;value:OwnerHistoryValue;locale:
 
 /** Display the original safe source entry; no inferred actors, links to raw IPs, or copied events. */
 export function HistoryEntry({entry,locale}: {entry:HistoryItem;locale:string}){
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const grouped=entry.origin==="attempt-pattern" || entry.origin==="attempt-state";
   const observed=entry.origin==="system-observation";
   const timeKey=grouped?"superAdminHistoryAdmittedAt":

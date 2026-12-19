@@ -2,13 +2,13 @@ import { useAdministrativeRouting } from "../administrative-routing/provider";
 import type { AdminHistoryPage } from "../../db/admin-history";
 import { RecentHistory } from "./history";
 import { Link } from "react-router";
-import { useCommonTranslation } from "../localization/common-translation-context";
+import { useTranslation } from "react-i18next";
 import type { ForumAdminOverviewCounts } from "../../db/forum-repository";
 import { AdminShell, adminDestinations } from "./shell";
 import type { AdminAccess } from "./access";
 
 export function AdminOverview({locale,access,counts,recent}: {locale: string; access: AdminAccess; counts?: ForumAdminOverviewCounts | null; recent?: AdminHistoryPage | null}) {
-  const {t}=useCommonTranslation();
+  const {t}=useTranslation("common");
   const number=new Intl.NumberFormat(locale);
   const routing = useAdministrativeRouting();
   return <AdminShell locale={locale} access={access}>
