@@ -14,6 +14,7 @@
     "db:reconcile-ui-bundles": "tsx scripts/reconcile-ui-translation-bundles.ts",
     "dev": "react-router dev",
     "preview": "pnpm build && vite preview",
+    "ui-preview:build": "vite build --config app/ui-preview/vite.config.ts",
     "lint": "eslint .",
     "typecheck": "wrangler types && react-router typegen && tsc -b"
   },
