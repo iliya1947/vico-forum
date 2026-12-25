@@ -1,0 +1,514 @@
+/* Approved header change: show locale code in a circular native select. */
+.site-header .language-switcher {
+  position: relative; display: inline-flex; box-sizing: border-box; flex: 0 0 auto;
+  width: 2.45rem; height: 2.45rem; min-width: 2.45rem; min-height: 2.45rem;
+  justify-content: center; align-items: center; padding: 0; border-radius: 50%; cursor: pointer;
+}
+.site-header .language-switcher .ui-icon { display: none; }
+.site-header .language-switcher .language-switcher-code {
+  display: inline; font-size: .78rem; font-weight: 900; line-height: 1;
+  letter-spacing: .02em; direction: ltr; unicode-bidi: isolate; pointer-events: none;
+}
+.site-header .language-switcher select {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0; cursor: pointer;
+}
+/* Approved account button: one circle, initials, full name kept accessible. */
+.site-header .auth-controls .auth-user {
+  position: relative; box-sizing: border-box; flex: 0 0 auto; display: inline-flex;
+  align-items: center; justify-content: center; width: 2.45rem; height: 2.45rem;
+  min-width: 2.45rem; min-height: 2.45rem; max-width: 2.45rem; gap: 0;
+  padding: 0; border-radius: 50%; border-color: var(--color-accent); background: var(--color-accent);
+}
+.site-header .auth-controls .auth-user:hover,
+.site-header .auth-controls .auth-user:focus-visible {
+  background: var(--color-accent); border-color: var(--color-accent-hover);
+}
+.site-header .auth-controls .auth-user:focus-visible {
+  outline: .18rem solid var(--color-focus); outline-offset: .15rem;
+}
+.site-header .auth-user .auth-avatar {
+  width: 100%; height: 100%; border-radius: 50%; font-size: .85rem; line-height: 1;
+  background: var(--color-accent); color: var(--color-action-on-accent);
+}
+.site-header .auth-user > span:last-child:not(.auth-avatar) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  white-space: nowrap; padding: 0; margin: 0;
+}
+
+/* Approved physical order right-to-left:
+   Settings | Language | Theme
+   Login/logout | Account | Notifications */
+.site-header .site-header-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 2.45rem);
+  grid-template-rows: repeat(2, 2.45rem);
+  grid-auto-rows: auto;
+  gap: .4rem;
+  justify-items: center;
+  align-items: center;
+  width: max-content;
+  direction: ltr;
+  flex: none;
+}
+.site-header .site-header-actions .site-account-actions,
+.site-header .site-header-actions .auth-controls,
+.site-header .site-header-actions .auth-controls-main { display: contents; }
+.site-header .site-header-actions .theme-toggle { grid-column: 1; grid-row: 1; }
+.site-header .site-header-actions .language-switcher { grid-column: 2; grid-row: 1; }
+.site-header .site-header-actions .auth-settings-link { grid-column: 3; grid-row: 1; }
+.site-header .site-header-actions .notification-link { grid-column: 1; grid-row: 2; }
+.site-header .site-header-actions .auth-user { grid-column: 2; grid-row: 2; }
+.site-header .site-header-actions .auth-sign-in,
+.site-header .site-header-actions .auth-sign-out { grid-column: 3; grid-row: 2; }
+.site-header .site-header-actions .auth-sign-up { grid-column: 2; grid-row: 2; }
+.site-header .site-header-actions .auth-admin-link { grid-column: 1 / -1; grid-row: 3; }
+.site-header .site-header-actions .header-attention-link { grid-column: 1 / -1; grid-row: 4; }
+.site-header .site-header-actions .auth-feedback { grid-column: 1 / -1; grid-row: 5; }
+.site-header .site-header-actions .theme-toggle,
+.site-header .site-header-actions .header-icon-link,
+.site-header .site-header-actions .auth-settings-link,
+.site-header .site-header-actions .auth-action {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-grid;
+  width: 2.45rem; height: 2.45rem;
+  min-width: 2.45rem; min-height: 2.45rem;
+  max-width: 2.45rem; max-height: 2.45rem;
+  padding: 0; gap: 0; border-radius: 50%;
+  place-items: center;
+}
+.site-header .site-header-actions .theme-toggle > span:last-child { display: none; }
+.site-header .site-header-actions .header-round-icon { width: 1.15rem; height: 1.15rem; }
+.site-header .site-header-actions .header-round-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; padding: 0; margin: 0;
+}
+@media(max-width:29.99rem) {
+  .home-shell .site-header-actions { gap: .3rem; padding-inline-end: .5rem; }
+  .home-shell .site-header .site-search { grid-row: 2; }
+  .home-shell .site-header .site-primary-nav { grid-column: 1 / -1; grid-row: 3; }
+}
+/* Long translated category names must fit the viewport without truncation. */
+@media(max-width:29.99rem) {
+  .home-category-copy h2 { min-width: 0; flex: 0 1 auto; overflow-wrap: anywhere; }
+}
+
+/* Approved revision: one horizontal row of six circular tools, search below. */
+.forum-shell .site-header .site-header-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 1rem;
+  row-gap: .6rem;
+}
+.forum-shell .site-header .brand-lockup { grid-column: 1; grid-row: 1; }
+.forum-shell .site-header .site-header-actions {
+  grid-column: 2; grid-row: 1;
+  grid-template-columns: repeat(6, 2.45rem);
+  grid-template-rows: 2.45rem;
+  justify-self: end;
+  align-self: center;
+  padding: 0;
+}
+.forum-shell .site-header .site-search {
+  grid-column: 1 / -1; grid-row: 2;
+  width: 100%; max-width: none; justify-self: stretch;
+  margin: 0;
+}
+.site-header .site-header-actions .auth-settings-link { grid-column: 6; grid-row: 1; }
+.site-header .site-header-actions .language-switcher { grid-column: 5; grid-row: 1; }
+.site-header .site-header-actions .theme-toggle { grid-column: 4; grid-row: 1; }
+.site-header .site-header-actions .auth-sign-in,
+.site-header .site-header-actions .auth-sign-out { grid-column: 3; grid-row: 1; }
+.site-header .site-header-actions .auth-user,
+.site-header .site-header-actions .auth-sign-up { grid-column: 2; grid-row: 1; }
+.site-header .site-header-actions .notification-link { grid-column: 1; grid-row: 1; }
+.site-header .site-header-actions .auth-admin-link { grid-row: 2; }
+.site-header .site-header-actions .header-attention-link { grid-row: 3; }
+.site-header .site-header-actions .auth-feedback { grid-row: 4; }
+@media(max-width: 39rem) {
+  .forum-shell .site-header .site-header-top {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: auto auto auto;
+    gap: .6rem;
+    padding: .7rem;
+  }
+  .forum-shell .site-header .brand-lockup { grid-column: 1; grid-row: 1; padding: 0; }
+  .forum-shell .site-header .site-header-actions {
+    grid-column: 1; grid-row: 2; justify-self: end; padding: 0;
+    gap: .3rem;
+  }
+  .forum-shell .site-header .site-search { grid-column: 1; grid-row: 3; }
+}
+@media(max-width:29.99rem) {
+  .home-shell .site-header { display: block; }
+  .home-shell .site-header-lower { display:flex; }
+  .home-shell .site-header .site-primary-nav { grid-column:auto; grid-row:auto; }
+}
+
+/* Approved revision: account menu groups profile, settings and sign-out. */
+.forum-shell .site-header { overflow: visible; position: relative; z-index: 2; }
+.forum-shell .site-header .site-header-actions {
+  grid-template-columns: repeat(4, 2.45rem);
+}
+.site-header .site-header-actions .language-switcher { grid-column: 4; grid-row: 1; }
+.site-header .site-header-actions .theme-toggle { grid-column: 3; grid-row: 1; }
+.site-header .site-header-actions .header-account-menu { grid-column: 2; grid-row: 1; position: relative; width: 2.45rem; height: 2.45rem; list-style: none; }
+.site-header .site-header-actions .notification-link { grid-column: 1; grid-row: 1; }
+.site-header .site-header-actions .auth-sign-in { grid-column: 2; grid-row: 1; }
+.site-header .site-header-actions .auth-sign-up { grid-column: 1; grid-row: 1; }
+.site-header .header-account-menu summary { cursor:pointer; list-style:none; }
+.site-header .header-account-menu summary::-webkit-details-marker { display:none; }
+.site-header .header-account-menu[open] summary { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.header-account-dropdown {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + .4rem);
+  right: 0;
+  min-width: 10rem;
+  max-width: min(15rem, calc(100vw - 2rem));
+  padding: .3rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .65rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+  direction: ltr;
+}
+html[dir=rtl] .header-account-dropdown { right:auto; left:0; direction:rtl; }
+.site-header .header-account-dropdown .header-account-item {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: .4rem .55rem;
+  border: 0; border-radius: .35rem;
+  background: transparent; color: var(--color-text);
+  font: inherit; font-size: .85rem; font-weight: 700;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: normal;
+}
+.site-header .header-account-dropdown .header-account-item:hover,
+.site-header .header-account-dropdown .header-account-item:focus-visible {
+  color: var(--color-accent-hover); background: var(--color-accent-soft);
+}
+
+/* Approved section highlight: an accent line above as well as below. */
+.home-category-section-row:hover::before,
+.home-category-section-row:focus-visible::before {
+  position: absolute;
+  inset-inline-start: 2.05rem;
+  inset-inline-end: 3rem;
+  inset-block-start: 0;
+  height: 1px;
+  z-index: 2;
+  background: var(--color-accent);
+  content: "";
+  pointer-events: none;
+}
+
+/* Approved final order, physically from right to left. */
+.site-header .site-header-actions .header-account-menu { grid-column: 4; grid-row: 1; }
+.site-header .site-header-actions .notification-link { grid-column: 3; grid-row: 1; }
+.site-header .site-header-actions .language-switcher { grid-column: 2; grid-row: 1; }
+.site-header .site-header-actions .theme-toggle { grid-column: 1; grid-row: 1; }
+.site-header .site-header-actions .auth-sign-in { grid-column: 4; grid-row: 1; }
+.site-header .site-header-actions .auth-sign-up { grid-column: 3; grid-row: 1; }
+
+/* Approved full-width frameless header with reserved side space at home. */
+.forum-shell,
+.forum-shell.home-shell {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+.forum-shell > .site-header {
+  align-self: stretch;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.forum-shell .site-header .site-header-top {
+  padding-inline: calc(clamp(.75rem, 2vw, 1.5rem) + 1rem);
+}
+.forum-shell .site-header .site-header-lower {
+  padding-inline: calc(clamp(.75rem, 2vw, 1.5rem) + 1rem);
+}
+.forum-shell .site-header .site-search {
+  width: 100%;
+  max-width: 42rem;
+  justify-self: center;
+}
+.forum-shell > .forum-content,
+.forum-shell > .site-footer {
+  width: min(calc(100% - 2 * clamp(.75rem, 2vw, 1.5rem)), 77rem);
+  margin-inline: auto;
+}
+@media(min-width:70rem) {
+  .forum-shell > .forum-content:has(> .home-forum-categories) {
+    max-width: 65rem;
+  }
+}
+@media(max-width:39rem) {
+  .forum-shell .site-header .site-header-top,
+  .forum-shell .site-header .site-header-lower {
+    padding-inline: 1rem;
+  }
+  .forum-shell > .forum-content,
+  .forum-shell > .site-footer { width: calc(100% - 1rem); }
+}
+
+/* The navigation strip has only full-width horizontal borders. */
+.forum-shell .site-header .site-header-lower {
+  border-block: 1px solid var(--color-border);
+  border-inline: 0;
+  border-radius: 0;
+  margin-inline: 0;
+}
+
+/* Leave room for 160px vertical ad formats with gutters on wide screens. */
+@media(min-width: 70rem) {
+  .forum-shell > .forum-content:has(> .home-forum-categories) { max-width: 56rem; }
+}
+
+/* Approved search location: collapsible search at the left of the nav strip. */
+.forum-shell .site-header .site-header-top {
+  grid-template-rows: auto;
+}
+.forum-shell .site-header .site-header-lower {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  direction: ltr;
+}
+.forum-shell .site-header .site-primary-nav {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  width: auto;
+}
+html[dir=rtl] .forum-shell .site-header .site-primary-nav {
+  direction: rtl;
+  justify-content: flex-start;
+}
+.header-inline-search {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: .45rem;
+  min-width: 0;
+  max-width: 100%;
+  list-style: none;
+}
+.header-search-toggle {
+  display: inline-flex;
+  flex: none;
+  gap: .4rem;
+  align-items: center;
+  min-height: 2.1rem;
+  padding: .35rem .6rem;
+  color: var(--color-accent-hover);
+  background: var(--color-surface);
+  font-size: .82rem;
+  font-weight: 750;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .4rem;
+  list-style: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.header-search-toggle::-webkit-details-marker { display: none; }
+.header-search-toggle:hover { border-color: var(--color-accent); }
+.header-inline-search[open] .header-search-toggle { border-color: var(--color-accent); }
+.header-search-form {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.header-search-form input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: clamp(8rem, 22vw, 16rem);
+  max-width: 100%;
+  height: 2.1rem;
+  border-radius: .4rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  padding-inline: .55rem;
+  color: var(--color-text);
+  font: inherit;
+  font-size: .85rem;
+}
+.header-search-form button {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border-radius: .4rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+  cursor: pointer;
+}
+@media(max-width:39rem) {
+  .forum-shell .site-header .site-header-top { grid-template-rows: auto auto; }
+  .header-search-toggle > span { display: none; }
+  .header-search-toggle { width: 2.1rem; justify-content: center; padding: 0; }
+  .header-inline-search[open] { flex-basis: 100%; }
+  .header-inline-search[open] .header-search-form { flex: 1 1 auto; }
+  .header-inline-search[open] .header-search-form input { width: 100%; flex: 1 1 auto; }
+}
+
+/* Keep the search and remaining navigation in the same horizontal strip. */
+.forum-shell .site-header .site-header-lower { flex-direction: row; }
+.forum-shell .site-header .site-primary-nav { flex: 1 1 0; }
+@media(max-width:39rem) {
+  .forum-shell .site-header .site-header-lower { gap:.25rem; }
+  .forum-shell .site-header .site-primary-nav { padding-inline: 0; }
+  .forum-shell .site-header .site-primary-nav .home-discovery-link { flex: 0 0 auto; }
+}
+
+/* Approved search morph: only the circular magnifier or the original-style field. */
+.header-inline-search .header-search-toggle {
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 2.45rem;
+  min-width: 2.45rem;
+  height: 2.45rem;
+  min-height: 2.45rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+.header-inline-search[data-expanded="true"] {
+  flex: 0 1 min(28rem, 38vw);
+}
+.header-inline-search .header-search-expanded {
+  display: flex;
+  flex: 1 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.45rem;
+  padding: .25rem .5rem;
+  gap: .4rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: .5rem;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+}
+.header-inline-search .header-search-expanded:focus-within {
+  border-color: var(--color-accent);
+}
+.header-inline-search .header-search-expanded input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+}
+.header-inline-search .header-search-expanded button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+@media(max-width:39rem) {
+  .header-inline-search[data-expanded="true"] { flex-basis: 100%; }
+}
+
+/* Approved full-width online/statistics strip, flush with the footer. */
+.forum-shell > .forum-content:has(> .home-information) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  padding: 0;
+}
+.forum-shell > .forum-content > .home-forum-categories {
+  width: min(calc(100% - 2 * clamp(.75rem, 2vw, 1.5rem)), 77rem);
+  margin-inline: auto;
+}
+@media(min-width:70rem) {
+  .forum-shell > .forum-content > .home-forum-categories { max-width: 56rem; }
+}
+@media(max-width:39rem) {
+  .forum-shell > .forum-content > .home-forum-categories { width: calc(100% - 1rem); }
+}
+.forum-shell .home-information {
+  width: 100%;
+  margin: auto 0 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-block-start: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface);
+}
+.forum-shell .home-information-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding-inline: clamp(.75rem, 2vw, 2.5rem);
+}
+.forum-shell .home-information-card + .home-information-card {
+  border-inline-start: 1px solid var(--color-border);
+}
+.forum-shell:has(> .forum-content > .home-information) > .site-footer {
+  width: 100%;
+  margin: 0;
+  border-inline: 0;
+  border-radius: 0;
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* Approved removal: the full section row is the only navigation target. */
+.home-category-section-row {
+  grid-template-columns: 2.05rem minmax(0, 1fr) auto;
+}
+.home-category-section-row .home-category-section-enter { display: none; }
+.home-category-card:has(.home-category-details) .home-category-header::after,
+.home-category-section-row::after,
+.home-category-section-row:hover::before,
+.home-category-section-row:focus-visible::before {
+  inset-inline-end: 0;
+}
+.home-category-section-stats { border-inline-end: 1px solid var(--color-border); }
+@media(max-width:29.99rem) {
+  .home-category-section-row { grid-template-columns: 1.9rem minmax(0, 1fr); }
+  .home-category-section-copy { border-inline-end: 1px solid var(--color-border); }
+  .home-category-section-row:hover .home-category-section-copy,
+  .home-category-section-row:focus-visible .home-category-section-copy { border-color: var(--color-accent); }
+}
+
+/* Approved footer: flush to both viewport edges on every forum page. */
+.forum-shell > .site-footer {
+  width: 100%;
+  margin-inline: 0;
+  border-inline: 0;
+  border-radius: 0;
+}
