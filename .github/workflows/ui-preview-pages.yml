@@ -2,6 +2,11 @@ name: UI preview Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'visual-preview/**'
+      - '.github/workflows/ui-preview-pages.yml'
 
 permissions:
   contents: read
@@ -26,6 +31,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm ui-preview:build
+      - name: Add standalone new forum preview
+        run: |
+          mkdir -p dist/ui-preview/visual-preview
+          cp visual-preview/index.html visual-preview/demo.js visual-preview/styles.css visual-preview/demo.css visual-preview/approved-header.css dist/ui-preview/visual-preview/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload GitHub Pages artifact
