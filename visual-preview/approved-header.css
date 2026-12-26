@@ -616,3 +616,14 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 @media(max-width:29.99rem) {
   .home-category-section-row { --section-icon-join: calc(1.9rem - 1px); }
 }
+
+/* Match the far-side section gutter to the visible near-side icon inset. */
+.home-category-card { --section-symmetric-inset: calc(2.35rem - 2px); }
+.home-category-section-list { padding-inline-end: var(--section-symmetric-inset); }
+.home-category-card:has(.home-category-details) .home-category-header::after { inset-inline-end: var(--section-symmetric-inset); }
+@media(max-width:44rem) {
+  .home-category-card { --section-symmetric-inset: calc(2.3rem - 2px); }
+}
+@media(max-width:29.99rem) {
+  .home-category-card { --section-symmetric-inset: calc(1.65rem - 2px); }
+}
