@@ -628,10 +628,11 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
   .home-category-card { --section-symmetric-inset: calc(1.65rem - 2px); }
 }
 
-/* Light review: darker, quieter header and forum information strip only. */
+/* Light review: matching header, forum information strip and footer. */
 :root[data-theme="light"] .forum-shell > .site-header,
 :root[data-theme="light"] .forum-shell .site-header .site-header-top,
-:root[data-theme="light"] .forum-shell .home-information {
+:root[data-theme="light"] .forum-shell .home-information,
+:root[data-theme="light"] .forum-shell > .site-footer {
   background: #d2d8dc;
 }
 :root[data-theme="light"] .forum-shell .site-header .site-header-lower {
