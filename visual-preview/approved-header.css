@@ -643,3 +643,8 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 :root[data-theme="light"] .home-forum-categories {
   --color-surface: #e6e9eb;
 }
+
+/* Same desktop content width as the already approved Home. */
+@media(min-width:70rem) {
+  .forum-shell > .forum-content:not(:has(> .home-information)) { max-width: 56rem; }
+}
