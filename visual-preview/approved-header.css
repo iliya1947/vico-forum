@@ -804,3 +804,49 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 :is(.popular-heading,.unanswered-heading,.search-heading,.tags-heading,.category-heading,.section-heading,.under-development-page,.notifications-heading) h1 { color:var(--color-accent-hover); }
 :is(.bookmarks-shell,.profile-shell,.system-shell) .forum-content h1 { color:var(--color-accent-hover); }
 :is(.popular-heading,.unanswered-heading,.search-heading,.tags-heading) h1 { margin-block-start:0; }
+
+/* Profile: consistent inner column, avatar, separate actions and three clear statistics. */
+.profile-shell .profile-breadcrumb { margin-inline:1rem; }
+.profile-shell .profile-card { margin-inline:1rem; }
+.profile-shell .profile-eyebrow { display:none; }
+.profile-shell .profile-identity { gap:1rem; }
+.profile-shell .profile-avatar { inline-size:5.2rem; block-size:5.2rem; flex-basis:5.2rem; border:2px solid var(--color-accent); box-shadow:0 0 0 4px var(--color-accent-soft); }
+.profile-shell .profile-identity-copy { display:grid; justify-items:start; gap:.35rem; }
+.profile-shell .profile-identity h1 { margin:0; }
+.profile-shell .profile-identity + nav,
+.profile-shell .profile-card > nav:not(.profile-links) { display:flex; flex-wrap:wrap; gap:.55rem; margin-block:1.1rem 0; }
+.profile-shell .profile-card > nav:not(.profile-links) a { display:inline-flex; align-items:center; padding:.45rem .7rem; border:1px solid var(--color-border); border-radius:.4rem; background:var(--color-surface-muted); color:var(--color-text); text-decoration:none; font-size:.82rem; }
+.profile-shell .profile-card > nav:not(.profile-links) a:hover { border-color:var(--color-accent); color:var(--color-accent-hover); }
+.profile-shell .profile-statistics { gap:.65rem; }
+.profile-shell .profile-statistics > div { padding:.8rem .9rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-surface-muted); }
+.profile-shell .profile-statistics dd { font-size:1.25rem; }
+.profile-shell .profile-about h2 { margin-block-start:0; }
+
+/* Known-empty pinned previews do not occupy a separate box. */
+.category-shell .home-section-pinned:has(.home-topic-empty) { display:none; }
+@media(min-width:44.01rem) {
+  .category-shell .home-section-card:has(.home-section-pinned .home-topic-empty) .home-section-identity { grid-column:1 / 3; }
+}
+
+/* Settings share the forum panels, selected controls and compact tab styling. */
+.settings-panel { margin-inline:1rem; }
+.settings-panel .admin-panel-heading { margin-block:0 .75rem; padding:.85rem 1rem; border:1px solid var(--color-border); border-radius:.6rem; background:var(--color-surface); box-shadow:var(--shadow-panel); }
+.settings-panel .admin-panel-heading h1 { margin:0; }
+.settings-panel .breadcrumbs { background:transparent; border:0; padding-inline:0; }
+.settings-panel .settings-panel-nav { display:flex; flex-wrap:wrap; gap:.45rem; margin-block:.65rem; }
+.settings-panel .settings-panel-nav a { padding:.55rem .9rem; border:1px solid var(--color-border); border-radius:.45rem; background:var(--color-surface); color:var(--color-text); text-decoration:none; font-size:.85rem; }
+.settings-panel .settings-panel-nav a[aria-current="page"] { color:var(--color-accent-hover); background:var(--color-accent-soft); border-color:var(--color-accent); font-weight:700; }
+.settings-panel .settings-overview { display:grid; gap:.8rem; }
+.settings-panel .settings-overview > h2 { margin:.35rem 0 .1rem; font-size:1.2rem; }
+.settings-panel .settings-overview > :is(fieldset,section,.settings-privacy-form) { margin:0; padding:1rem; border:1px solid var(--color-border); border-radius:.6rem; background:var(--color-surface); box-shadow:var(--shadow-panel); }
+.settings-panel .settings-overview > section > h3 { margin-block:0 .45rem; }
+.settings-panel .settings-overview > section p { color:var(--color-text-muted); line-height:1.5; }
+.settings-panel .settings-theme-fieldset { min-inline-size:0; }
+.settings-panel .settings-theme-fieldset legend { padding-inline:.4rem; font-weight:700; }
+.settings-panel .settings-theme-options { display:flex; flex-wrap:wrap; gap:.5rem; }
+.settings-panel :is(.settings-theme-choice,.settings-privacy-choice) { padding:.65rem .85rem; border:1px solid var(--color-border); border-radius:.45rem; background:var(--color-surface-muted); }
+.settings-panel .settings-theme-choice:has(input:checked),.settings-panel .settings-privacy-choice:has(input:checked) { border-color:var(--color-accent); background:var(--color-accent-soft); }
+.settings-panel input:is([type="radio"],[type="checkbox"]) { accent-color:var(--color-accent); }
+.settings-panel select { min-block-size:2.5rem; padding:.5rem .7rem; border:1px solid var(--color-border-strong); border-radius:.45rem; color:var(--color-text); background:var(--color-surface-muted); font:inherit; }
+.settings-panel button { min-block-size:2.45rem; padding:.5rem .8rem; border:1px solid var(--color-accent); border-radius:.45rem; background:var(--color-accent); color:var(--color-action-on-accent); font:inherit; font-weight:650; cursor:pointer; }
+.settings-panel button:disabled { opacity:.55; cursor:default; }
