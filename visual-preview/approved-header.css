@@ -627,3 +627,18 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 @media(max-width:29.99rem) {
   .home-category-card { --section-symmetric-inset: calc(1.65rem - 2px); }
 }
+
+/* Light review: darker, quieter header and forum information strip only. */
+:root[data-theme="light"] .forum-shell > .site-header,
+:root[data-theme="light"] .forum-shell .site-header .site-header-top,
+:root[data-theme="light"] .forum-shell .home-information {
+  background: #d2d8dc;
+}
+:root[data-theme="light"] .forum-shell .site-header .site-header-lower {
+  background: #dbe0e3;
+}
+
+/* Slightly mute the light category and section surfaces as requested. */
+:root[data-theme="light"] .home-forum-categories {
+  --color-surface: #e6e9eb;
+}
