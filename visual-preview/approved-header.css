@@ -541,3 +541,16 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
     inset-inline-start: calc(2.45rem - .58rem - 1px);
   }
 }
+
+/* Light-theme review: reduced glare; surfaces remain distinct. */
+:root[data-theme="light"],
+:root[data-theme="light"] .home-shell {
+  --color-canvas: #e0e4e6;
+  --color-surface: #eef0f1;
+  --color-surface-muted: #e6e9eb;
+  --color-surface-subtle: #d5dbe0;
+  --color-text-muted: #52616c;
+  --color-border: #bcc4c9;
+  --color-border-strong: #a4afb6;
+  --color-accent-soft: #eee3da;
+}
