@@ -598,3 +598,19 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
     border-block-end: 0;
   }
 }
+
+/* Hide the section separator's left endpoint beneath the round section icon. */
+.home-category-section-row { --section-icon-join: calc(2.05rem - 1px); }
+.home-category-section-icon { z-index: 3; }
+.home-category-section-row::after,
+.home-category-section-row:hover::before,
+.home-category-section-row:focus-visible::before {
+  inset-inline-start: var(--section-icon-join);
+  z-index: 2;
+}
+@media(max-width:44rem) {
+  .home-category-section-row { --section-icon-join: calc(2rem - 1px); }
+}
+@media(max-width:29.99rem) {
+  .home-category-section-row { --section-icon-join: calc(1.9rem - 1px); }
+}
