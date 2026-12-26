@@ -911,3 +911,9 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 .demo-settings-session-row { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.8rem 0; border-block-end:1px solid var(--color-border); }
 .demo-settings-session-row small { display:block; margin-block-start:.3rem; color:var(--color-text-muted); }
 .demo-settings-sessions > button { margin-block-start:.75rem; }
+
+/* Keep expanded discovery previews independently scrollable, leaving the toggle in view. */
+.demo-home-discover:has(.demo-home-discover-toggle[aria-expanded="true"]) .demo-home-discover-card ul {
+  max-block-size:14rem; overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
