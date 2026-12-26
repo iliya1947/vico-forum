@@ -883,3 +883,8 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 .demo-profile-report-form { display:grid; gap:.55rem; margin-block:1rem; padding:1rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-surface-muted); }
 .demo-profile-report-form label { display:grid; gap:.35rem; }
 .demo-profile-report-form select { color:var(--color-text); background:var(--color-surface); border:1px solid var(--color-border); padding:.55rem; border-radius:.35rem; }
+
+/* Visitor profile: contact actions on one side, safety actions together on the other. */
+.demo-visitor-action-group { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
+.demo-visitor-safety-group { margin-inline-start:auto; }
+.demo-visitor-safety-group .demo-profile-report { margin-inline-start:0; }
