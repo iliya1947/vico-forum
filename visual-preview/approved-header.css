@@ -512,3 +512,32 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
   border-inline: 0;
   border-radius: 0;
 }
+
+/* User-approved: keep the original right-hand inset after removing row arrows. */
+.home-category-section-list { padding-inline-end: 3rem; }
+.home-category-card:has(.home-category-details) .home-category-header::after { inset-inline-end: 3rem; }
+@media(max-width:44rem) {
+  .home-category-section-list { padding-inline-end: 2.7rem; }
+  .home-category-card:has(.home-category-details) .home-category-header::after { inset-inline-end: 2.7rem; }
+}
+@media(max-width:29.99rem) {
+  .home-category-section-list { padding-inline-end: 2.6rem; }
+  .home-category-card:has(.home-category-details) .home-category-header::after { inset-inline-end: 2.6rem; }
+}
+
+/* User-approved category seam: extend the row lines to the rounded icon. */
+.home-category-header::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(2.45rem - .58rem - 1px);
+  inline-size: calc(.58rem + 1px);
+  block-size: 1px;
+  background: var(--color-border);
+  content: "";
+  pointer-events: none;
+}
+@media(min-width:44.01rem) {
+  .home-category-card:has(.home-category-details) .home-category-header::after {
+    inset-inline-start: calc(2.45rem - .58rem - 1px);
+  }
+}
