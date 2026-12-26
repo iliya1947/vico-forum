@@ -35,6 +35,9 @@ jobs:
         run: |
           mkdir -p dist/ui-preview/visual-preview
           cp visual-preview/index.html visual-preview/demo.js visual-preview/styles.css visual-preview/demo.css visual-preview/approved-header.css dist/ui-preview/visual-preview/
+          mkdir -p dist/ui-preview/visual-preview/source/assets
+          cp visual-preview/source/index.html visual-preview/source/demo.js visual-preview/source/styles.css dist/ui-preview/visual-preview/source/
+          cp visual-preview/source/assets/vico-forum-logo-light.webp visual-preview/source/assets/vico-forum-logo-dark.webp dist/ui-preview/visual-preview/source/assets/
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - name: Upload GitHub Pages artifact
