@@ -730,3 +730,77 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
   .section-shell .section-topic-card { grid-template-columns:minmax(0,1fr); }
   .section-shell .section-topic-count { border-inline-start:0; border-block-start:1px solid var(--color-border); }
 }
+
+/* Demo mail: a self-contained desktop messenger using the forum palette. */
+.demo-mail-workspace {
+  display:grid; grid-template-columns:minmax(13rem,30%) minmax(0,1fr);
+  block-size:clamp(23rem,calc(100dvh - 22.5rem),40rem);
+  margin:0 1rem 1rem; overflow:hidden;
+  border:1px solid var(--color-border); border-radius:.7rem;
+  background:var(--color-surface); box-shadow:var(--shadow-panel);
+}
+.demo-mail-sidebar { min-inline-size:0; min-block-size:0; overflow:auto; border-inline-end:1px solid var(--color-border); background:var(--color-surface); }
+.demo-mail-contacts,.demo-mail-history { list-style:none; margin:0; padding:0; }
+.demo-mail-contact { display:flex; align-items:center; gap:.65rem; padding:.85rem .75rem; min-inline-size:0; border-block-end:1px solid var(--color-border); text-decoration:none; color:inherit; }
+.demo-mail-contact:hover { background:var(--color-surface-raised,var(--color-surface)); }
+.demo-mail-contact.is-selected { background:var(--color-accent-soft); box-shadow:inset 3px 0 var(--color-accent); }
+.demo-mail-contact-copy { min-inline-size:0; flex:1; display:grid; gap:.2rem; }
+.demo-mail-contact-copy strong,.demo-mail-contact-copy small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.demo-mail-contact-copy small { color:var(--color-text-muted); font-size:.74rem; }
+.demo-mail-unread-dot { inline-size:.55rem; block-size:.55rem; flex:none; border-radius:50%; background:var(--color-accent); }
+.demo-mail-dialog { display:flex; flex-direction:column; min-inline-size:0; min-block-size:0; }
+.demo-mail-dialog-heading { display:flex; align-items:center; gap:.65rem; min-block-size:3.5rem; padding:.55rem .95rem; border-block-end:1px solid var(--color-border); }
+.demo-mail-dialog-heading strong { font-size:1rem; }
+.demo-mail-history { display:flex; flex-direction:column; gap:.75rem; flex:1; min-block-size:0; overflow-y:auto; overscroll-behavior:contain; padding:1rem; direction:ltr; background:color-mix(in srgb,var(--color-surface) 61%,var(--color-bg,#11191b)); }
+.demo-mail-message { max-inline-size:80%; align-self:flex-start; min-inline-size:0; }
+.demo-mail-message.is-own { align-self:flex-end; }
+.demo-mail-bubble { padding:.6rem .8rem; border:1px solid var(--color-border); border-radius:0 .8rem .8rem .8rem; background:var(--color-surface); box-shadow:0 1px 2px #0000000d; }
+.demo-mail-message.is-own .demo-mail-bubble { border-color:color-mix(in srgb,var(--color-accent) 28%,var(--color-border)); background:color-mix(in srgb,var(--color-accent) 12%,var(--color-surface)); border-radius:.8rem 0 .8rem .8rem; }
+.demo-mail-sender { display:block; font-size:.7rem; font-weight:700; color:var(--color-text-muted); margin-block-end:.25rem; }
+.demo-mail-bubble p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.94rem; line-height:1.45; }
+.demo-mail-composer { display:flex; gap:.65rem; align-items:center; padding:.65rem .85rem; border-block-start:1px solid var(--color-border); background:var(--color-surface); }
+.demo-mail-composer textarea { min-inline-size:0; flex:1; resize:none; max-block-size:6rem; border:1px solid var(--color-border); border-radius:1rem; padding:.65rem .85rem; font:inherit; color:var(--color-text); background:var(--color-surface); }
+.demo-mail-composer button { display:grid; place-items:center; inline-size:2.65rem; block-size:2.65rem; flex:none; border:0; border-radius:50%; background:var(--color-accent); color:var(--color-action-on-accent); cursor:pointer; }
+.demo-mail-composer button:disabled { opacity:.55; cursor:default; }
+.demo-mail-composer button svg { inline-size:1.35rem; block-size:1.35rem; }
+.demo-mail-hidden-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.demo-mail-empty { flex:1; display:flex; gap:.8rem; flex-direction:column; align-items:center; justify-content:center; color:var(--color-text-muted); }
+.demo-mail-empty svg { inline-size:3rem; block-size:3rem; color:var(--color-accent); }
+@media(max-width:44rem) {
+  .demo-mail-workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr); }
+  .demo-mail-sidebar { max-block-size:8rem; border-inline-end:0; border-block-end:1px solid var(--color-border); }
+  .demo-mail-contact { padding:.4rem .65rem; }
+}
+
+/* List rows already navigate: remove only the redundant forward arrow track. */
+.unanswered-shell .unanswered-topic-enter,
+.tags-shell .tag-topics .section-topic-enter,
+.search-shell .search-result-card .section-topic-enter,
+.notifications-shell .notification-card .notification-enter { display:none; }
+.unanswered-shell .unanswered-topic-card { grid-template-columns:minmax(0,1fr) minmax(12rem,17rem) 10.5rem; }
+.tags-shell .tag-topics .section-topic-card,
+.search-shell .search-result-card { grid-template-columns:minmax(0,1fr) minmax(12rem,16rem) 5.5rem; }
+.notifications-shell .notification-card { grid-template-columns:3.25rem minmax(0,1fr) auto; }
+.notifications-shell .notification-card.is-system { grid-template-columns:minmax(0,1fr) auto; }
+.notifications-shell .notification-card .notification-state { margin-inline-end:.9rem; }
+@media(max-width:52rem) {
+  .unanswered-shell .unanswered-topic-card { grid-template-columns:minmax(0,1fr); }
+  .tags-shell .tag-topics .section-topic-card,
+  .search-shell .search-result-card { grid-template-columns:minmax(0,1fr) auto; }
+  .notifications-shell .notification-card { grid-template-columns:3rem minmax(0,1fr); }
+  .notifications-shell .notification-card.is-system { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Popular topics: one readable list with an explicit period selector. */
+.popular-period-tabs { display:flex; flex-wrap:wrap; gap:.45rem; margin:0 1rem .65rem; }
+.popular-period-tab { padding:.55rem .95rem; border:1px solid var(--color-border); border-radius:.45rem; color:var(--color-text); background:var(--color-surface); font:inherit; font-size:.85rem; cursor:pointer; }
+.popular-period-tab.is-active { border-color:var(--color-accent); background:var(--color-accent-soft); color:var(--color-accent-hover); font-weight:700; }
+.popular-columns.popular-single-list { grid-template-columns:minmax(0,1fr); }
+.popular-single-list .popular-topic-copy strong { white-space:normal; overflow-wrap:anywhere; font-size:.94rem; }
+.popular-single-list .popular-topic-card { grid-template-columns:2rem minmax(0,1fr) auto; }
+
+/* Page headings carry the orange accent instead of redundant type labels. */
+:is(.popular-heading,.unanswered-heading,.search-heading,.tags-heading,.category-heading,.section-heading,.under-development-page) .eyebrow { display:none; }
+:is(.popular-heading,.unanswered-heading,.search-heading,.tags-heading,.category-heading,.section-heading,.under-development-page,.notifications-heading) h1 { color:var(--color-accent-hover); }
+:is(.bookmarks-shell,.profile-shell,.system-shell) .forum-content h1 { color:var(--color-accent-hover); }
+:is(.popular-heading,.unanswered-heading,.search-heading,.tags-heading) h1 { margin-block-start:0; }
