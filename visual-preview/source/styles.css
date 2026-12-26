@@ -1718,15 +1718,28 @@ body:has(>.vico-masthead):not(:has(.account-panel:target))>main:has(>.home-infor
   display:flex; flex-direction:column; flex:1 0 auto;
   inline-size:100%; max-inline-size:none; margin:0; padding:0;
 }
+/* Shared content column: reserve the same desktop side rails as Home.
+   Keep the Home information strip, masthead and footer edge-to-edge. */
+:root { --forum-content-max:77rem; }
+@media(min-width:70rem) {
+  :root { --forum-content-max:56rem; }
+}
+body > main:not(:has(>.home-information)), body > .account-shell {
+  max-inline-size:var(--forum-content-max);
+}
+body > main:has(>.home-information) > :not(h1,.home-information) {
+  inline-size:min(calc(100% - 2 * clamp(.75rem,2vw,1.5rem)),var(--forum-content-max));
+  max-inline-size:var(--forum-content-max);
+  margin-inline:auto;
+}
 body > main:has(>.home-information) .category-map.home-forum-categories {
   --panel:var(--review-card);
-  inline-size:min(calc(100% - 2 * clamp(.75rem,2vw,1.5rem)),77rem); margin-inline:auto;
 }
-@media(min-width:70rem) {
-  body > main:has(>.home-information) .category-map.home-forum-categories{max-inline-size:56rem;}
+body > main:has(>.home-information) > .other > .category-map.home-forum-categories {
+  inline-size:100%; margin-inline:0;
 }
 @media(max-width:39rem){
-  body > main:has(>.home-information) .category-map.home-forum-categories{inline-size:calc(100% - 1rem);}
+  body > main:has(>.home-information) > :not(h1,.home-information){inline-size:calc(100% - 1rem);}
 }
 body > main > .home-information.lower {
   inline-size:100%; margin:auto 0 0; padding:0;
