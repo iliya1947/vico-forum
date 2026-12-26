@@ -888,3 +888,26 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 .demo-visitor-action-group { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem; }
 .demo-visitor-safety-group { margin-inline-start:auto; }
 .demo-visitor-safety-group .demo-profile-report { margin-inline-start:0; }
+
+/* The collapsed discovery row has title + statistic only; the excerpt spans both columns when expanded. */
+.demo-home-discover-card li a { grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.demo-home-discover-card li a .demo-home-discover-meta { color:var(--color-text-muted); font-size:.72rem; white-space:nowrap; }
+.demo-home-discover-card li a > span { grid-column:1/-1; }
+
+/* Additional demonstration settings use existing theme tokens and clear control groups. */
+.demo-settings-indicator { display:block; margin-block-end:.65rem; color:var(--color-text-muted); font-size:.72rem; font-weight:700; letter-spacing:.04em; }
+.demo-settings-toggle { display:flex; gap:1rem; justify-content:space-between; align-items:center; padding:.85rem 0; border-block-end:1px solid var(--color-border); font-size:.92rem; }
+.demo-settings-toggle:last-child { border-block-end:0; }
+.demo-settings-toggle input { appearance:none; inline-size:2.5rem; block-size:1.35rem; flex:none; margin:0; border:1px solid var(--color-border-strong); border-radius:1rem; background:var(--color-surface-subtle); cursor:pointer; position:relative; }
+.demo-settings-toggle input::before { content:""; position:absolute; inset-block-start:.14rem; inset-inline-start:.16rem; inline-size:1rem; block-size:1rem; border-radius:50%; background:var(--color-text-muted); transition:inset-inline-start .15s; }
+.demo-settings-toggle input:checked { background:var(--color-accent); border-color:var(--color-accent); }
+.demo-settings-toggle input:checked::before { inset-inline-start:1.13rem; background:var(--color-action-on-accent); }
+.demo-settings-toggle input:focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }
+.demo-settings-field { display:grid; gap:.35rem; margin-block:.7rem; max-inline-size:34rem; }
+.demo-settings-field input,.demo-settings-field select { min-block-size:2.5rem; padding:.55rem .7rem; border:1px solid var(--color-border-strong); border-radius:.45rem; background:var(--color-surface-muted); color:var(--color-text); font:inherit; }
+.demo-settings-avatar-row { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+.demo-settings-avatar-row label { display:grid; gap:.4rem; }
+.demo-settings-avatar-row .profile-avatar { border:2px solid var(--color-accent); }
+.demo-settings-session-row { display:flex; align-items:center; justify-content:space-between; gap:.8rem; padding:.8rem 0; border-block-end:1px solid var(--color-border); }
+.demo-settings-session-row small { display:block; margin-block-start:.3rem; color:var(--color-text-muted); }
+.demo-settings-sessions > button { margin-block-start:.75rem; }
