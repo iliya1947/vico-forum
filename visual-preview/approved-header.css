@@ -850,3 +850,36 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
 .settings-panel select { min-block-size:2.5rem; padding:.5rem .7rem; border:1px solid var(--color-border-strong); border-radius:.45rem; color:var(--color-text); background:var(--color-surface-muted); font:inherit; }
 .settings-panel button { min-block-size:2.45rem; padding:.5rem .8rem; border:1px solid var(--color-accent); border-radius:.45rem; background:var(--color-accent); color:var(--color-action-on-accent); font:inherit; font-weight:650; cursor:pointer; }
 .settings-panel button:disabled { opacity:.55; cursor:default; }
+
+/* Home discovery previews: same central column as the categories. */
+.demo-home-discover {
+  width:min(calc(100% - 2 * clamp(.75rem,2vw,1.5rem)),77rem);
+  box-sizing:border-box; margin:.7rem auto 0; padding-inline:0 .7rem;
+}
+@media(min-width:70rem) { .demo-home-discover { max-width:56rem; } }
+.demo-home-discover-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.demo-home-discover-card { min-width:0; overflow:hidden; border:1px solid var(--color-border); border-radius:.6rem; background:var(--color-surface); }
+.demo-home-discover-card h2 { margin:0; font-size:1rem; padding:.6rem .8rem; border-block-end:1px solid var(--color-border); }
+.demo-home-discover-card h2 a { color:var(--color-accent-hover); text-decoration:none; }
+.demo-home-discover-card h2 a:hover { text-decoration:underline; }
+.demo-home-discover-card ul { list-style:none; margin:0; padding:0; }
+.demo-home-discover-card li+li { border-block-start:1px solid var(--color-border); }
+.demo-home-discover-card li a { display:grid; gap:.2rem; padding:.55rem .8rem; color:var(--color-text); text-decoration:none; min-width:0; }
+.demo-home-discover-card li a:hover { background:var(--color-surface-muted); color:var(--color-accent-hover); }
+.demo-home-discover-card li strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.87rem; }
+.demo-home-discover-card li span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:.75rem; color:var(--color-text-muted); }
+.demo-home-discover-toggle { margin-block-start:.35rem; }
+@media(max-width:44rem) { .demo-home-discover-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:39rem) { .demo-home-discover { width:calc(100% - 1rem); } }
+:root[data-theme="light"] .demo-home-discover { --color-surface:#e6e9eb; }
+
+/* Visitor profile actions are grouped beneath the identity, separate from profile editing. */
+.demo-visitor-actions { display:flex; flex-wrap:wrap; gap:.55rem; align-items:center; margin-block:1rem .25rem; }
+.demo-visitor-actions .profile-button { min-block-size:2.55rem; padding:.5rem .85rem; }
+.demo-profile-action { display:inline-flex; min-block-size:2.55rem; align-items:center; padding:.5rem .8rem; background:var(--color-surface-muted); border:1px solid var(--color-border); border-radius:.4rem; font:inherit; color:var(--color-text); cursor:pointer; }
+.demo-profile-action[aria-pressed="true"],.demo-profile-action:hover { border-color:var(--color-accent); color:var(--color-accent-hover); }
+.demo-profile-action:disabled,.demo-visitor-actions .profile-button:disabled { opacity:.55; cursor:default; }
+.demo-profile-report { margin-inline-start:auto; }
+.demo-profile-report-form { display:grid; gap:.55rem; margin-block:1rem; padding:1rem; border:1px solid var(--color-border); border-radius:.5rem; background:var(--color-surface-muted); }
+.demo-profile-report-form label { display:grid; gap:.35rem; }
+.demo-profile-report-form select { color:var(--color-text); background:var(--color-surface); border:1px solid var(--color-border); padding:.55rem; border-radius:.35rem; }
