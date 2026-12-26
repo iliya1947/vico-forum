@@ -554,3 +554,47 @@ html[dir=rtl] .forum-shell .site-header .site-primary-nav {
   --color-border-strong: #a4afb6;
   --color-accent-soft: #eee3da;
 }
+
+/* User-approved category outline and softer section ends. */
+.home-category-icon {
+  position: relative;
+  z-index: 1;
+}
+.home-category-summary {
+  border-block-end: 1px solid var(--color-border);
+}
+.home-category-section-row {
+  --section-end-radius: .95rem;
+}
+.home-category-section-stats {
+  border-block: 1px solid var(--color-border);
+  border-start-end-radius: var(--section-end-radius);
+  border-end-end-radius: var(--section-end-radius);
+  overflow: hidden;
+}
+.home-category-section-row::after,
+.home-category-section-row:hover::before,
+.home-category-section-row:focus-visible::before {
+  inset-inline-end: var(--section-end-radius);
+}
+@media(max-width:29.99rem) {
+  .home-category-section-copy {
+    border-block: 1px solid var(--color-border);
+    border-start-end-radius: var(--section-end-radius);
+    border-end-end-radius: var(--section-end-radius);
+  }
+}
+
+/* Fill only the concave seam behind the rounded category icon. */
+.home-category-header::before {
+  block-size: 100%;
+  background: var(--color-surface);
+  border-block-start: 1px solid var(--color-border);
+  border-block-end: 1px solid var(--color-border);
+}
+@media(max-width:44rem) {
+  .home-category-header::before {
+    block-size: 2.45rem;
+    border-block-end: 0;
+  }
+}
