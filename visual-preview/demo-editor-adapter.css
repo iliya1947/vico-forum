@@ -1,0 +1,7 @@
+[data-demo-editor-host],[data-demo-editor-slot]{display:contents}
+[data-demo-editor-host]{--control:var(--color-border-strong);--panel:var(--color-surface);--ink:var(--color-text);--focus:var(--color-focus);--muted:var(--color-text-muted)}
+.home-shell [data-demo-editor-slot] .vico-publication-editor-box{background:var(--color-surface-muted);border-radius:.45rem}
+.home-shell [data-demo-editor-slot] .vico-publication-editor-box:focus-within{background:var(--color-surface)}
+.home-shell [data-demo-editor-slot] .cm-content{font-weight:500;line-height:1.45}
+[data-demo-editor-slot] vico-emoji-picker{display:block;inline-size:min(100%,18rem)}
+
