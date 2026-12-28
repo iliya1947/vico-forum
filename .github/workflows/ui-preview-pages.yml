@@ -35,6 +35,9 @@ jobs:
         run: |
           mkdir -p dist/ui-preview/visual-preview
           cp visual-preview/index.html visual-preview/demo.js visual-preview/styles.css visual-preview/demo.css visual-preview/approved-header.css dist/ui-preview/visual-preview/
+          cp visual-preview/demo-editor-adapter.css visual-preview/demo-editor-adapter.js visual-preview/demo-editor-boot.js visual-preview/locale-pack.json dist/ui-preview/visual-preview/
+          mkdir -p dist/ui-preview/visual-preview/assets
+          cp visual-preview/assets/vico-publication-editor.js visual-preview/assets/vico-publication-emoji.js visual-preview/assets/vico-publication-editor.LICENSE.txt dist/ui-preview/visual-preview/assets/
           mkdir -p dist/ui-preview/visual-preview/source/assets
           cp visual-preview/source/index.html visual-preview/source/demo.js visual-preview/source/styles.css dist/ui-preview/visual-preview/source/
           cp visual-preview/source/assets/vico-forum-logo-light.webp visual-preview/source/assets/vico-forum-logo-dark.webp dist/ui-preview/visual-preview/source/assets/
